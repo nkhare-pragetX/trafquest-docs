@@ -1,0 +1,80 @@
+# F05 Routing, auth shell and data layer
+
+**Branch:** `feature/fe-f05-routing-auth-data` · **Depends on:** F04 · **Status:** see [README](README.md) §2
+
+## Goal
+Signed-out users can reach only `/login`. Every screen session gets the same pattern for server data, mocks, version conflicts and errors.
+
+## Design
+- `project/S00-ScreenMap.dc.html`: screen order and links between screens.
+- `project/Main.dc.html`: after sign-in "everyone opens the RFP workspace".
+
+## Route
+- `/login` is public. Every other route needs a signed-in user.
+- A signed-out user on a protected route goes to `/login?next=<path>`. After sign-in, go to `next` only if it is a relative path inside the app (starts with `/`, not `//`); otherwise `/rfps`.
+- A signed-in user on `/login` goes to `/rfps`.
+
+## Build
+1. **Auth (proposal, confirm with the backend auth session before merging):**
+   - Session cookie set by the backend: `HttpOnly`, `Secure`, `SameSite=Lax`. The frontend never sees or stores a token. `apiClient` uses `withCredentials: true`.
+   - If the backend asks for a CSRF header on unsafe methods, add it in `apiClient`.
+   - `useCurrentUser()` (query on `GET /auth/me`), `useSignIn()`, `useSignOut()`.
+   - `RequireAuth` route element: shows a full-page spinner while `/auth/me` loads; redirects on 401.
+   - Any 401 from any call: clear the query cache and go to `/login?next=…`.
+   - Sign out: `POST /auth/logout`, clear the query cache, go to `/login`.
+   - Connect the F04 layout hook to the real user and deployment mode.
+2. **Data layer conventions** (write them into `src/features/README.md`):
+   - `src/features/<area>/api.js`: plain functions that call `apiClient` and return data.
+   - `src/features/<area>/queries.js`: TanStack Query hooks. Query keys are arrays starting with the area, for example `['rfps', rfpId, 'review']`.
+   - Mutations invalidate the keys they change. No optimistic updates unless the session says so.
+3. **Known error codes** in `src/lib/api/errors.js`, used by screens:
+   - `UNAUTHENTICATED` (401): handled globally.
+   - `VERSION_CONFLICT` (409): someone else saved first (S06.8, S08.5). The screen reloads the data and shows its banner.
+   - `VALIDATION_ERROR` (422): field errors in `details`; `Field` shows them.
+   - `GATE_FAILED`: the server gate refused (S06.9, S08 Approve).
+   - Agree the codes with the backend error envelope `{ error: { code, message, details, request_id } }`.
+4. **Mocks in development.** Decide with the user:
+   - **MSW** (recommended): one set of handlers for dev and tests. New dev dependency, needs approval.
+   - A small Axios adapter switched on by `VITE_USE_MOCKS=true`.
+   - Either way: mocks load only when `import.meta.env.DEV` and the flag are both true, and the production build contains no mock code or data (check `dist/`).
+5. **Route code splitting:** each screen route uses the router's `lazy`, so admin code is not loaded on the workspace.
+6. Route `errorElement` uses the `ErrorBoundary` fallback.
+
+## API (proposed)
+| Method | Path | Use |
+|---|---|---|
+| POST | `/auth/login` | `{ email, password }` → user; sets the cookie |
+| POST | `/auth/logout` | Ends the session |
+| GET | `/auth/me` | Current user `{ id, name, email }` or 401 |
+| GET | `/settings/deployment` | `{ mode: 'cloud' | 'local' }` for the top bar badge |
+
+## Mock data
+One user: name "Test Engineer", email `engineer@example.test`. Deployment mode `cloud`, with a toggle to `local`.
+
+## States
+- Loading `/auth/me`: full-page spinner with the label "Loading".
+- `/auth/me` network error: full-page `ErrorState` with "Try again".
+
+## Validation
+`next` must be a same-app relative path (see Route).
+
+## Accessibility
+The full-page spinner has a text label. Redirects do not trap focus; after redirect, focus is on the page `<h1>`.
+
+## Tests
+- Signed out on `/rfps/1/review` → `/login?next=%2Frfps%2F1%2Freview`.
+- `next=https://evil.example` and `next=//evil.example` → `/rfps` after sign-in.
+- A 401 on any query sends the user to `/login` and clears the cache.
+- `VERSION_CONFLICT` maps from a 409 envelope.
+- Production build has no mock files (a script or test checks `dist/`).
+
+## Out of scope
+- The sign-in form itself (S01).
+- Password reset (S01, blocked by Q1).
+- User roles: there are none.
+
+## Done
+- [ ] README §5 checklist
+- [ ] Auth approach confirmed with the backend and written into this file
+- [ ] Mock approach approved by the user and written into this file
+- [ ] `src/features/README.md` written

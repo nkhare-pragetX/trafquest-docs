@@ -1,0 +1,72 @@
+# C01 Source panel
+
+**Branch:** `feature/fe-c01-source-panel` · **Depends on:** C02, F03 · **Status:** see [README](README.md) §2
+
+## Goal
+Show the evidence behind one value: the document page and quote it was read from, how it was calculated, which documents disagree, or why it has no source. Engineers check values here before confirming.
+
+## Design
+- `project/C01-SourcePanel.dc.html` (all four kinds).
+- Inline column on S06: `Review-SourceStated.dc.html` (S06.1), `Review-SourceConflict.dc.html` (S06.2), `Review-SourceNone.dc.html` (S06.3).
+- Drawer (460px) on S04 and S08: `NeedsInput.dc.html`, `Output-RowSource.dc.html` (S08.6).
+
+## Route
+None. The open value can be kept in the URL by the host screen (`?source=<valueId>`) so a link can open it; the host decides.
+
+## Build
+`src/components/SourcePanel/`, one content component used in two hosts:
+- **Inline** (`<aside aria-label="Source panel">`) for S06.
+- **Drawer** (F03 `Drawer`, heading "Source") for S04 and S08.
+
+Content:
+1. Header "Source". "Close" button, `aria-label="Close source panel"`, shown when a value is open.
+2. Empty state (inline only): "Select any source line under a value to open the document at the page it was read from."
+3. "Value" and the label; `ConfidenceParts` (C06) with the backend's note.
+4. "Set by rule {ruleId} v{version}" link to `/admin/rules/history?rule={ruleId}` when `setByRule` is present.
+5. By kind:
+   - **stated**: document viewer: file name; "Prev" / "Page {n} of {m}" / "Next" (`aria-label` "Previous page" / "Next page"); page preview with the quote highlighted, or "The referenced text is on page {n}." when the user pages away. Below: Quote, Section, Model reading, Basis. Button "Open full file" opens the file at that page in a new tab.
+   - **derived**: "Derived. {explanation}", then "Calculated from" with one C02-style button per input; activating one opens that input in the same panel (keep a Back button to the previous value).
+   - **conflict**: "Two documents give different values. Pick the one to use." One tab per option, "{fileName}: {value}" (F02 `Tabs`); viewer for the active tab; button "Use {value}". The panel calls `onUseOption(valueId, optionIndex)`; the **screen** runs the change and shows its result.
+   - **none**: "No source. {text}" and "Untraceable values are raised as flags and must be acknowledged before you proceed."
+
+## API (proposed)
+| Method | Path | Use |
+|---|---|---|
+| GET | `/rfps/{rfpId}/values/{valueId}` | One value in the C02 shape (if the screen did not already load it) |
+| GET | `/rfps/{rfpId}/documents/{documentId}/pages/{page}` | Page image plus highlight boxes for the quote |
+| GET | `/rfps/{rfpId}/documents/{documentId}/file` | Original file, opened in a new tab (`#page={n}` for PDF) |
+
+Security: open files with `rel="noopener noreferrer"`. If page images are served from the API origin, add that origin to `img-src` in the CSP in `vite.config.js` and in the production server config.
+
+## Mock data
+Invented, in the shape of the design: `Affection_Plan.pdf`, 3 pages, quote "Plot No. 0000000, Community: Example Marina, Emirate: Dubai", section "Plot details", 97 (parts 100/99/100/100). A conflict between `Area_Sheet.pdf` (600 sqm, p2 of 3) and "RFP email body" (650 sqm, p1 of 1), score 55, agreement 30. An assumed value, score 30, all parts 0. Use a plain grey placeholder image for page previews.
+
+## States
+- Loading value or page: skeleton in the viewer; the rest of the panel stays usable.
+- Page image error: show the quote as text and "The page preview could not be loaded." with "Try again".
+- "Use {value}" running: button busy; on error an `Alert` inside the panel.
+
+## Validation
+Page buttons disabled at the first and last page.
+
+## Accessibility
+- Inline panel is a labelled `aside`; drawer follows F03 focus rules.
+- When a value opens in the inline panel, move focus to the panel heading; Close returns focus to the source line that opened it.
+- The highlighted quote is also given as text (the image is `alt`-described as "Page {n} of {fileName}").
+- Conflict tabs follow the tabs pattern.
+
+## Tests
+- S06.1: stated value shows file, "Page 1 of 3", quote, section, model reading, basis; Next/Prev change the page and show "The referenced text is on page 1." away from it.
+- S06.2: two tabs; switching tabs changes the viewer; "Use 650 sqm" calls `onUseOption` with index 1.
+- S06.3: no viewer, "No source. …" text and the flag sentence, score "30 (Low)".
+- Derived: input buttons open the input; Back returns.
+- Drawer host: focus trap and return.
+- Empty state text; Close.
+
+## Out of scope
+- Running the conflict pick or any change (the screen does it).
+- Editing documents. Annotating documents.
+
+## Done
+- [ ] README §5 checklist
+- [ ] Page image endpoint agreed with the backend; CSP updated if needed

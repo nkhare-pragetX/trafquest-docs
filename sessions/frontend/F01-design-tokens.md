@@ -1,0 +1,68 @@
+# F01 Design tokens and base styles
+
+**Branch:** `feature/fe-f01-design-tokens` · **Depends on:** project setup · **Status:** see [README](README.md) §2
+
+## Goal
+Every colour, font, radius and control size in the app comes from one token file that matches the design. Fonts are served from our own origin.
+
+## Design
+- Any screen file. The token values are in the `theme()` function of each file, for example `project/Main.dc.html`. Use the **Mockup** theme only.
+- Shared classes to mirror: `.app`, `.card`, `.btn`, `.pill`, `.badge`, `.alert`, `.note`, `.t` (table), `.drop`, `.toast`, `.modal`, `.lbl`.
+
+## Route
+None.
+
+## Build
+1. `src/styles/tokens.css`, with `:root` custom properties copied from the design:
+
+   | Token | Value | Token | Value |
+   |---|---|---|---|
+   | `--bg` | `#F4F6F9` | `--warn` | `#7A4E00` |
+   | `--surf` | `#FFFFFF` | `--warnBg` | `#FCEFD0` |
+   | `--surf2` | `#F7F9FB` | `--bad` | `#9E2B1C` |
+   | `--ink` | `#15212C` | `--badBg` | `#FBE6E2` |
+   | `--mute` | `#52606D` | `--ok` | `#1D6338` |
+   | `--line` | `#D8DEE5` | `--okBg` | `#E1F1E7` |
+   | `--line2` | `#E8ECF0` | `--info` | `#174C99` |
+   | `--acc` | `#1F63C6` | `--infoBg` | `#E5EEFB` |
+   | `--accInk` | `#FFFFFF` | `--font` | `'IBM Plex Sans', system-ui, sans-serif` |
+   | `--accWash` | `#E5EEFB` | `--mono` | `'IBM Plex Mono', ui-monospace, monospace` |
+   | `--accDeep` | `#174C99` | `--backdrop` | `rgba(21, 33, 44, 0.45)` |
+
+   Also add:
+   - Radii: `--r-sm 8px` (inputs, nav links), `--r-md 10px` (alerts, notes, toast), `--r-lg 12px` (cards, drop zone), `--r-pill 999px`. Buttons use 9px in the design; round it to `--r-sm` or keep 9px, and write the choice down.
+   - Control heights: `--control 44px`, `--control-sm 36px`.
+   - Layout: `--page-max 1360px`, `--page-pad 24px`.
+   - Focus: `--focus` = `2px solid var(--acc)`, with a 2px offset. The design has no focus style, so this is ours.
+2. Fonts: IBM Plex Sans (400, 500, 600, 700) and IBM Plex Mono (400, 500, 600), woff2, **self-hosted**. The CSP is `font-src 'self'`, so the design's Google Fonts link must not be copied. Two options; ask the user which one before adding anything:
+   - `@fontsource/ibm-plex-sans` and `@fontsource/ibm-plex-mono`. These are new dependencies and need approval.
+   - woff2 files from the IBM Plex release in `src/assets/fonts/`, plus its OFL licence file.
+3. `src/styles/index.css`: import the tokens and fonts. Base rules from `.app`: body background `--bg`, colour `--ink`, font `--font` 14px/1.45. Links `--acc`, hover `--accDeep`. `.mono` helper. `:focus-visible` uses `--focus`. `prefers-reduced-motion` turns transitions off.
+4. Keep the existing reset. Do not add a CSS framework.
+
+## API and mock data
+None.
+
+## States
+Not applicable.
+
+## Validation
+Not applicable.
+
+## Accessibility
+- Check contrast (WCAG AA, 4.5:1 for text) for `--mute` on `--surf` and `--surf2`, and for each badge pair (`--warn`/`--warnBg`, `--bad`/`--badBg`, `--ok`/`--okBg`, `--info`/`--infoBg`). Record the ratios in the PR.
+- The focus ring must be visible on every background token.
+
+## Tests
+- A test imports `tokens.css?raw` and checks that every token in the table above is defined.
+- The build output contains the font files and makes no request to `fonts.googleapis.com` (search `dist/`).
+
+## Out of scope
+- The design's **Wireframe** theme (`.wf`, Balsamiq font): it is a design tool view, not a product feature.
+- Dark mode.
+- Components (F02).
+
+## Done
+- [ ] README §5 checklist
+- [ ] Font choice approved by the user and written into this file
+- [ ] Contrast ratios recorded in the PR
