@@ -2,7 +2,7 @@
 
 **Branch:** `feature/fe-s10a-rates-editor` · **Depends on:** S09 · **Status:** see [README](README.md) §2
 
-> **Q4 open** (README §4): the FRD blocks rate changes while an RFP is processing ("Rate change is blocked till the current process is completed"). The design does not show it. Build the editor so that a server refusal with that message is shown clearly; confirm the exact behaviour before merging.
+> **Q4 decided** (README §4, FRD update): while any RFP is processing, the rate edit and publish controls are **disabled** and "Rate change is blocked till the current process is completed" is shown; the controls return when processing ends. The design does not show it.
 
 ## Goal
 Admins browse an emirate manual's land-use classes and edit a class and its trip rates in a **draft**. Published rates never change in place.
@@ -30,7 +30,7 @@ Admins browse an emirate manual's land-use classes and edit a class and its trip
 ## API (proposed)
 | Method | Path | Use |
 |---|---|---|
-| GET | `/manuals` | Published manuals with version and draft flag |
+| GET | `/manuals` | Published manuals with version, draft flag and `ratesLocked` (true while any RFP is processing) |
 | GET | `/manuals/{id}/classes?version=draft\|published` | Tree |
 | GET | `/manuals/{id}/classes/{code}?version=` | Class detail with variables, factors, parking, weekday/weekend rates |
 | PUT | `/manuals/{id}/draft/classes/{code}` | Save to draft `{ ..., baseVersion }`; 423 `RATES_LOCKED` while an RFP is processing (Q4) |
@@ -42,7 +42,8 @@ Invented: two manuals (Dubai with 1 parking field, Abu Dhabi with 3), a small tr
 ## States
 - Tree loading, empty search ("No class matches '{q}'."), error.
 - Editor loading; class not found (bad URL) → message and clear selection.
-- Save error per field; `RATES_LOCKED` → `Alert` "Rate change is blocked till the current process is completed." and fields read-only.
+- Locked (`ratesLocked` true): `Alert` "Rate change is blocked till the current process is completed.", fields read-only, Add class / Import / Review and publish / Discard disabled. Refetch every 10 seconds while locked so the controls return when processing ends.
+- Save error per field; a 423 `RATES_LOCKED` on save (lock started after load) switches to the locked state.
 - 409 → reload the class with a banner.
 
 ## Validation
@@ -69,4 +70,4 @@ Add class, import, review and publish (S10b).
 
 ## Done
 - [ ] README §5 checklist
-- [ ] Q4 behaviour confirmed and written here
+- [ ] Locked state (Q4) built and tested: disabled controls, message, controls return when unlocked

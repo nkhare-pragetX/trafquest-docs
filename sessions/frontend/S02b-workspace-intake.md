@@ -32,12 +32,13 @@ Intake panel with F02 `Tabs`: "New RFP", "Add late document", "Revision or re-qu
 | GET | `/developments?q=` | Find developments |
 | POST | `/developments` | `{ name }` → created |
 | POST | `/rfps` | multipart: files + `developmentId` → `{ id }` (server validates file types) |
+| — | ZIP upload | A ZIP goes straight to document storage, not through the API server (FRD CR-01). Agree the flow with the backend (for example a signed upload URL, then a call that registers the stored file) |
 | POST | `/rfps/{id}/documents` | multipart: late documents |
 | GET | `/studies?developmentId=` | Prior studies on the platform |
 | POST | `/rfps/{id}/revisions` or `POST /rfps` with `revisionOf` | Revision or re-quote (agree with the backend) |
 
 ## Mock data
-Invented developments "Example Tower", "Sample Gardens"; invented PDF and XLSX file names.
+Invented developments "Example Tower", "Sample Gardens"; invented PDF, XLSX and ZIP file names; one DWG to show the refusal.
 
 ## States
 - Uploading: progress per file (percentage text, not only a bar); Cancel per upload.
@@ -46,7 +47,10 @@ Invented developments "Example Tower", "Sample Gardens"; invented PDF and XLSX f
 - Submit error: `Alert`; the chosen files are kept.
 
 ## Validation
-- At least one file; allowed types and size limit from the backend (show them under the drop zone; ask the backend for the list, likely PDF, DOCX, XLSX, images, email files).
+- At least one file. Accepted (FRD E2, CR-01, CR-02): PDF (native or scanned), DOCX, XLSX, and ZIP up to 100 MB. Show this under the drop zone; take the exact list and limits from the backend.
+- A ZIP over 100 MB is refused in the browser before transfer: "This zip is larger than 100 MB." The server still checks.
+- A DWG on its own is refused: "Drawings (DWG) are not read. Upload a PDF export of the drawing." Files inside a zip are checked by the server and listed on S03 and S06 if not readable.
+- The same rules apply to late documents and revision uploads.
 - Development required.
 - Late document: RFP required.
 - Revision: prior study (on platform) or prior TIS file (outside) required.
@@ -61,6 +65,7 @@ Invented developments "Example Tower", "Sample Gardens"; invented PDF and XLSX f
 - S02.1: late document needs an RFP; posts to the right RFP.
 - S02.2 and S02.3: each path asks for the right inputs.
 - File rejected by the server shows the reason on the chip.
+- A 140 MB zip is refused before upload; a DWG on its own is refused with the PDF-export message.
 - Submit disabled reasons shown for missing inputs.
 
 ## Out of scope

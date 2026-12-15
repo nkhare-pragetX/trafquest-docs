@@ -42,7 +42,7 @@ Copy exact labels and texts from each case file.
 | GET | `/manuals` | Manuals for Force manual (shared with C03c) |
 
 ## Mock data
-Invented: one gap for professional figure; an RFP whose plot is in an emirate with no manual ("Example Emirate").
+Invented: one gap for professional figure; an RFP whose plot is in an emirate with no default manual (the FRD names Ajman, Umm Al Quwain and Fujairah; use "Example Emirate" in mocks).
 
 ## States
 - Each submit: busy button; error `Alert` in its panel; `VERSION_CONFLICT` reloads with a banner.

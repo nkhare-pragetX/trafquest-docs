@@ -22,7 +22,7 @@ None.
    - Sending an unknown command: reply "Unknown command. Type / to see the list."
 2. **/help**: a local reply listing the available commands for this screen, ending with "Without a command I only answer questions; I never change data."
 3. **/correct card**, inside the message list: heading "Correct a value on this RFP only"; field pills from the screen's correctable fields; "New value"; "Note (required)"; button "Apply to this RFP".
-   - Success reply: "Corrected for this RFP only, with your note. Confirmations from the owning step reset and the RFP recalculated, the same as the change dialog. To use this on future RFPs, type /teach."
+   - Success reply: "Corrected for this RFP only, with your note. The RFP recalculated from the owning step, the same as the change dialog. To use this on future RFPs, type /teach."
    - After success, refresh the screen's data (invalidate the RFP queries).
 4. **/source card**: "Open the source of" with one button per value the screen registered; a button opens C01 for that value through the screen.
 

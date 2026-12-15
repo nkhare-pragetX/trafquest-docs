@@ -18,12 +18,12 @@ Engineers see the options and the TG sheet with the study level, decide the leve
 1. **Section 7 Options in the RFP**. Subtitle "Governing is worked out per option before an option is chosen." Text, for example "One option in this RFP. Governing PM 527 trips." with a source line. Read-only. If there are several options, list each with its governing figure.
 2. **Section 8 TG sheet and study level**. Subtitle "Step 6. Weekday rates; PHG is shown and never governs."
    - Totals table: AM | LT | PM | PHG, with a derived source line. Mark the governing period (the highest of AM, LT and PM) in text, for example "PM (governing)". **PHG is never marked governing.**
-   - Study level, for example "Level 2 (calculated)".
+   - Study level, for example "Level 2 (calculated)". A governing figure exactly on a threshold is already in the upper band (server-decided, every manual) and still shows the review band box below.
    - Review band box, only when the server says governing is inside the review band: heading "Governing is within the review band of the {threshold} threshold"; text with the swing inputs; "Keep Level {n}" → "Level {n} (calculated, kept)" and toast "Calculated level kept."; or "Set level" select + "Reason (audited)" + "Set level" → "Level set by engineer, reason audited" and toast "Level set. Reason saved to the audit log."
 3. **Section 9 Flags**. Subtitle "Step 7. Every flag must be acknowledged before you proceed."
    - Flag cards: title, detail, source line, "Open section {n}" (goes to that section), "Acknowledge" → badge "Acknowledged".
    - Flags come from the server, including automatic low-confidence flags. **Do not compute flags in the browser** (the design's mock adds one itself).
-   - Assumption block when the server reports an assumption sent to the client: heading "Assumption sent to the client: {text}"; explanation "The calculation already ran on this assumption. The client is asked to confirm it, unlike Needs input, where nothing could be calculated."; C04 email draft "Clarification email, drafted from the clarification email template" (Copy only; out-of-date banner and Redraft, S06.6); "Client reply (paste text)" textarea; "Apply reply as a change" → "Reply applied as a quantity change. Confirmations from Step 5 reset; recalculated from Step 6."; "No answer: keep assumption, add fee-basis clause" → "Assumption kept. The fee-basis clause will be added to the proposal."
+   - Assumption block when the server reports an assumption sent to the client: heading "Assumption sent to the client: {text}"; explanation "The calculation already ran on this assumption. The client is asked to confirm it, unlike Needs input, where nothing could be calculated."; C04 email draft "Clarification email, drafted from the clarification email template" (Copy only; out-of-date banner and Redraft, S06.6); "Client reply (paste text)" textarea; "Apply reply as a change" → "Reply applied as a quantity change. Recalculated from Step 6."; "No answer: keep assumption, add fee-basis clause" → "Assumption kept. The fee-basis clause will be added to the proposal."
 4. Ask the backend whether a change resets flag acknowledgements; the design never resets them. Show what the server returns.
 
 ## API (proposed)
@@ -54,7 +54,7 @@ Design-shaped, invented: totals AM 312, LT 401, PM 527, PHG 540 (PHG higher than
 - "Open section {n}" moves focus to that section's heading.
 
 ## Tests
-- Section 8: PHG 540 above PM 527 does not change governing; review band keep and set (reason required).
+- Section 8: PHG 540 above PM 527 does not change governing; review band keep and set (reason required); governing exactly 500 shows Level 2 and the review band box.
 - Section 9: six flags; acknowledging updates "x of 6" in the nav; "Open section 6" switches section.
 - S06.6: out-of-date banner, Redraft, Copy (no Send); apply reply and keep assumption messages.
 - No flags state.

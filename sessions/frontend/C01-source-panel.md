@@ -3,7 +3,7 @@
 **Branch:** `feature/fe-c01-source-panel` · **Depends on:** C02, F03 · **Status:** see [README](README.md) §2
 
 ## Goal
-Show the evidence behind one value: the document page and quote it was read from, how it was calculated, which documents disagree, or why it has no source. Engineers check values here before confirming.
+Show the evidence behind one value: the document page and quote it was read from, how it was calculated, which documents disagree, or why it has no source. Engineers check flagged values here during the review.
 
 ## Design
 - `project/C01-SourcePanel.dc.html` (all four kinds).
@@ -28,6 +28,7 @@ Content:
    - **derived**: "Derived. {explanation}", then "Calculated from" with one C02-style button per input; activating one opens that input in the same panel (keep a Back button to the previous value).
    - **conflict**: "Two documents give different values. Pick the one to use." One tab per option, "{fileName}: {value}" (F02 `Tabs`); viewer for the active tab; button "Use {value}". The panel calls `onUseOption(valueId, optionIndex)`; the **screen** runs the change and shows its result.
    - **none**: "No source. {text}" and "Untraceable values are raised as flags and must be acknowledged before you proceed."
+6. **Workbook and zip sources** (FRD CR-01, CR-02; not in the design): a value read from an XLSX shows file, sheet name and cell or row reference instead of a page (no page preview, no paging; "Open full file" downloads the workbook). A file that came from a zip shows its folder path under the file name, so two files with the same name stay distinguishable.
 
 ## API (proposed)
 | Method | Path | Use |
@@ -39,7 +40,7 @@ Content:
 Security: open files with `rel="noopener noreferrer"`. If page images are served from the API origin, add that origin to `img-src` in the CSP in `vite.config.js` and in the production server config.
 
 ## Mock data
-Invented, in the shape of the design: `Affection_Plan.pdf`, 3 pages, quote "Plot No. 0000000, Community: Example Marina, Emirate: Dubai", section "Plot details", 97 (parts 100/99/100/100). A conflict between `Area_Sheet.pdf` (600 sqm, p2 of 3) and "RFP email body" (650 sqm, p1 of 1), score 55, agreement 30. An assumed value, score 30, all parts 0. Use a plain grey placeholder image for page previews.
+Invented, in the shape of the design: `Affection_Plan.pdf`, 3 pages, quote "Plot No. 0000000, Community: Example Marina, Emirate: Dubai", section "Plot details", 97 (parts 100/99/100/100). A stated value from `Area_Statement.xlsx`, sheet "Areas", cell C7, folder path `Pack/Schedules/`. A conflict between `Area_Sheet.pdf` (600 sqm, p2 of 3) and "RFP email body" (650 sqm, p1 of 1), score 55, agreement 30. An assumed value, score 30, all parts 0. Use a plain grey placeholder image for page previews.
 
 ## States
 - Loading value or page: skeleton in the viewer; the rest of the panel stays usable.
@@ -60,6 +61,7 @@ Page buttons disabled at the first and last page.
 - S06.2: two tabs; switching tabs changes the viewer; "Use 650 sqm" calls `onUseOption` with index 1.
 - S06.3: no viewer, "No source. …" text and the flag sentence, score "30 (Low)".
 - Derived: input buttons open the input; Back returns.
+- XLSX value: shows sheet and cell, no paging; zip file shows its folder path.
 - Drawer host: focus trap and return.
 - Empty state text; Close.
 

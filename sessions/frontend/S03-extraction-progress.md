@@ -20,11 +20,12 @@ While the platform reads an RFP's documents, show which step it is on, and move 
 - Poll every 3 seconds while running.
 - When finished, go to the screen for the new status (Needs input → S04, Awaiting review → S06) with a status message "Extraction finished." Do not jump without telling the user: show the message and a "Continue" link, and auto-move after 3 seconds only if the user has not interacted (confirm with the user; the design does not say).
 - On failure: `Alert` with the reason and "Retry extraction" (same call as S02a).
+- **Files not read** (FRD CR-01, CR-02; not in the design): below the steps, list every file the platform could not read with its folder path and reason (for example DWG, password protected, corrupt, hidden sheet, .xls). Show "{read} files read, {notRead} not read". Never hide this list.
 
 ## API (proposed)
 | Method | Path | Use |
 |---|---|---|
-| GET | `/rfps/{id}/extraction` | `{ status, steps: [{ key, name, state, detail? }], error? }` |
+| GET | `/rfps/{id}/extraction` | `{ status, steps: [{ key, name, state, detail? }], files: { read, notRead: [{ fileName, folderPath, reason }] }, error? }` |
 | POST | `/rfps/{id}/extraction/retry` | Retry |
 
 ## Mock data
@@ -46,6 +47,7 @@ None.
 ## Tests
 - Steps advance with polls (fake timers); finished → link to S06.
 - Failure → alert and retry.
+- Files not read: list with reasons and the read / not-read counts.
 - 404 → error state.
 - Status already Awaiting review → redirect.
 

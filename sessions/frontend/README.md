@@ -1,6 +1,6 @@
 # Frontend build sessions: TrafQuest platform
 
-**Repo:** `Trafquest-frontend` · **Last updated:** 11 December 2026
+**Repo:** `Trafquest-frontend` · **Last updated:** 15 December 2026
 
 One session = one PR into `develop`. Do the sessions in the order below. Start a session only when every session it depends on is **Done**. Update the status here in the same PR.
 
@@ -9,7 +9,7 @@ One session = one PR into `develop`. Do the sessions in the order below. Start a
 | Source | Use it for |
 |---|---|
 | Design: "TrafQuest Platform Screens" artifact, https://claude.ai/artifact/ADYK55XTPHeHtSc8xo9S79 | Layout, text, states. **Read-only: never edit or comment on it.** Start at S00 (screen map). |
-| `../../Business_documents/TrafQuest Trip-Gen FRD.docx.pdf` | Behaviour and rules (FR-/AC- IDs). |
+| `../../Business_documents/TrafQuest Trip-Gen FRD.docx` | Behaviour and rules (FR-/AC- IDs, CR-01 and CR-02). |
 | `../../Business_documents/TG Rule Book (1).md.pdf` | Domain words: manual, class, unit, Plan B, level, flags. |
 
 **How to read the design**
@@ -85,11 +85,27 @@ Sessions with the same dependencies can run in parallel (for example S11–S15 a
 | Q1 | Password reset | S01.2–S01.4: emailed reset link (72 hours), expired-link page | E1/A3: no email; a colleague sets a new password in Admin, Settings, Users | S01 cases 2–4 |
 | Q2 | Where a rule conflict is decided | S06.13: in the chat, on the conflict card (Keep / Replace / Narrow / Decide later) | E13/A2: the chat only reports the clash and links to Admin, Rules, Open conflicts | C05, C03c, S16 |
 | Q3 | Chat threads | One message stream per screen | One thread per RFP plus one general thread (FR-CL-01) | C03a |
-| Q4 | Rate edits while an RFP is processing | Not shown | A1: rate changes blocked with "Rate change is blocked till the current process is completed" | S10a, S10b |
+| Q4 | Rate edits while an RFP is processing | Not shown | **Decided (FRD update):** while any RFP is processing, the rate edit and publish controls are disabled and "Rate change is blocked till the current process is completed" is shown; the controls return when processing ends | S10a, S10b |
 | Q5 | Template assets | S14: front page, letterhead and footer uploads | Not in the FRD | S14 |
 | Q6 | "Notified" when an emirate goes live (S11.4) | Says waiting RFPs were notified | No email; in-app only | S11 |
+| Q7 | Where the CBD sector list is edited | S12 treats a CBD as a location exception | E5: the final CBD list (rule book Step 1 table, ITC Circular 2024-TIS-0078) is "held in Admin"; no screen is named. Location exceptions resolve a location to an emirate (Al Marjan, Al Hamra → Ras Al Khaimah) | S12, S10 |
 
 Until a question is answered, build the parts that do not depend on it, and mark the rest as **Blocked** in §2.
+
+### Decided by the FRD update of 15 December 2026 (the design was drawn before it; follow the FRD)
+
+| Topic | Design shows | Build this (FRD) | Sessions |
+|---|---|---|---|
+| Section confirmation | "Confirm section" on Review sections 1 and 2; gate needs them confirmed | No confirmation steps. Jurisdiction, development type, grouping and clear class matches are applied and shown; the engineer reviews only flags and can override. Gate: no early stop open and every flag reviewed (FR-OP) | S06a, S06b, S06e, C01, C03b |
+| Override reason | Change emirate / development type without a reason | Overrides of emirate, manual, rate variant, classification or grouping need a reason (audited) | S06b |
+| Manual and rate variant override | Only "Change emirate" | The engineer can also override the manual and the rate variant (E5) | S06b |
+| "Resets confirmations" texts | Change dialogs and toasts say confirmations reset | Nothing to reset; a change recalculates from its step | S06a–S06d, C03b |
+| Jurisdiction facts | Emirate, manual, variant, exceptions | Al Ain and Al Dhafra are regions of Abu Dhabi. Five Abu Dhabi rate variants (Abu Dhabi CBD / non-CBD, Al Ain CBD / non-CBD, Al Dhafra); Ras Al Khaimah uses Al Ain non-CBD rates with its own levels; Sharjah uses the Dubai manual. Show region and the sector that decided the variant | S06b |
+| Upload types | PDF, DOCX, XLSX | PDF, scanned PDF, DOCX, XLSX (CR-02) and ZIP up to 100 MB (CR-01). A DWG on its own is refused with a message asking for a PDF export | S02b |
+| Files not read | Not shown | Every file the platform cannot read (DWG in a zip, password protected, corrupt, hidden sheet, old .xls) is listed with its reason on Extraction progress and Review; never skipped silently | S03, S06a |
+| Workbook sources | Page numbers only | An XLSX value shows file, sheet and cell instead of a page; a file from a zip shows its folder path | C01 |
+| Threshold edge | Not shown | A governing figure exactly on a threshold goes to the upper band and is still flagged (review band) | S06d |
+| Early stops | Missing data and no manual | Only four missing-data stops (no GFA or units at all, BUA with no parking shown, marina with no berth count, Dubai hotel given only as rooms or keys) and the no-manual stop (Ajman, Umm Al Quwain, Fujairah). Any other missing quantity is assumed from the Plan B ladder and flagged | S04a, S04b |
 
 ## 5. Standard done checklist (applies to every session)
 

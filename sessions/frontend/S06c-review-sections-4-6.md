@@ -20,16 +20,16 @@ Engineers check the client's TG table against the platform, the class chosen for
 ## Build
 1. **Section 4 Client TG table**. Subtitle "Used as a starting point only. Every class and number is re-checked." Table Client line | Client class | Platform class | Result | Source. Result badges: "Changed" (warn), "Same" (ok), "Added" (warn). Read-only.
 2. **Section 5 Land-use matching**. Subtitle "Step 3. Each class shows what set it: RFP override, active rule, dictionary or manual baseline." Table Line | Class | Set by | Source | action.
-   - Set by: "Dictionary", "Manual baseline, nearest class", "Your correction", or a link "Set by rule {id} v{n}" to S17.
+   - Set by: "Dictionary", "Manual baseline, nearest class", "Your correction", or a link "Set by rule {id} v{n}" to S17. Clear matches are applied with no flag; only judgement calls, nearest-class and unreadable lines are flagged (FRD E8).
    - Action "Change class" (dialog).
-   - Excluded lines (exclusion rule) show "Include if public" / "Exclude again". Ask the backend whether this toggle resets confirmations; the design shows no reset.
+   - Excluded lines (exclusion rule) show "Include if public" / "Exclude again". Ask the backend whether this toggle recalculates; the design shows no recalculation message.
 3. **Section 6 Quantities and evidence**. Subtitle "Steps 4 and 5. Basis and ladder rung for every quantity." Table Line | Quantity | Basis (Stated / Derived / Assumed) | Rung | Source | "Change".
 4. **Change dialog**, two more variants of the S06b dialog, with a learn choice:
 
    | Dialog | Warning | Field | Note |
    |---|---|---|---|
-   | Change class | "This resets confirmations from Step 3 and recalculates from Step 4." | New class code (**searchable select** from the manual's classes) | no |
-   | Change quantity | "This resets confirmations from Step 5 and recalculates from Step 6." | New quantity (number + unit) | "Note (required)" |
+   | Change class | "This recalculates from Step 4." | New class code (**searchable select** from the manual's classes) | no |
+   | Change quantity | "This recalculates from Step 6." | New quantity (number + unit) | "Note (required)" |
 
    Learn choice "How should this correction be used?": "Correct once (this RFP only)" (default) or "Teach a rule". Help: "Teach a rule applies this change here and opens the rule builder in the chat, prefilled. A confirmed rule applies from the next RFP."
    - Success toast adds " Applied to this RFP only." or " Applied to this RFP. Finish the rule in the chat rule builder."

@@ -5,6 +5,8 @@
 ## Goal
 When the platform cannot calculate because data is missing, show what is missing and why, draft the email to ask the client, and read the client's reply into the gaps.
 
+The FRD (E9) stops the run for missing data in only four cases: no GFA or units at all, BUA with no parking shown, a marina with no berth count, or a Dubai hotel given only as rooms or keys. Any other missing quantity is filled from the Plan B ladder, flagged, and reviewed on S06, not here.
+
 ## Design
 | Case | File | State |
 |---|---|---|
@@ -34,7 +36,7 @@ When the platform cannot calculate because data is missing, show what is missing
 | POST | `/rfps/{id}/needs-input/resolve` | `{ matches: [{ gapId, value }], baseVersion }` → new status |
 
 ## Mock data
-Invented: two gaps ("Retail GFA", "Hotel key count"), three extracted records, a reply that matches one gap and not the other.
+Invented: two gaps ("Hotel GFA: only the key count is given (Dubai)", "Marina berth count"), three extracted records, a reply that matches one gap and not the other.
 
 ## States
 - Loading: skeletons for the table and the draft.

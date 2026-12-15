@@ -8,7 +8,7 @@ Engineers can proceed to output only when the review is complete, and the server
 ## Design
 | Case | File | State |
 |---|---|---|
-| S06.7 | `project/Review-Ready.dc.html` | All confirmed: ready to proceed |
+| S06.7 | `project/Review-Ready.dc.html` | All flags acknowledged: ready to proceed |
 | S06.8 | `project/Review-VersionRefused.dc.html` | Save refused: newer version |
 | S06.9 | `project/Review-GateFailed.dc.html` | Server gate failed |
 | S06.10 | `project/Review-Reopened.dc.html` | Reopened as revision R1 |
@@ -21,8 +21,8 @@ Engineers can proceed to output only when the review is complete, and the server
 
 ## Build
 1. **Proceed gate** in the `PageHeader` actions slot:
-   - Button "Proceed to output", enabled when sections 1 and 2 are confirmed and every flag is acknowledged (the server sends `canProceed` and the reasons; the browser does not decide alone).
-   - Hint under it: ready "Ready: the server re-checks before output is generated."; not ready "Confirm sections 1 and 2 and acknowledge all flags."; gate failed "Blocked by the server gate."
+   - Button "Proceed to output", enabled when no early stop is open and every flag is acknowledged (FRD readiness gate; sections are not confirmed, README §4). The server sends `canProceed` and the reasons; the browser does not decide alone.
+   - Hint under it: ready "Ready: the server re-checks before output is generated."; not ready "Acknowledge all flags."; gate failed "Blocked by the server gate."
    - Click posts the proceed request. Success → S07. Gate refusal → S06.9.
 2. **S06.8 refused save** (any 409 `VERSION_CONFLICT` on this screen): reload the review and show the banner (`role="alert"`) "Refused: someone else changed this section. It has been reloaded with their version; make your change again." Keep the user on the same section.
 3. **S06.9 gate failed**: banner (`role="alert"`) with the server's reason, for example "The server gate did not pass: class 116 has no rate row. You are back in section 8. Add the rate in Admin, Rates, then proceed." **Actually move** to the section the server names (the mock does not). Link "Admin, Rates" to `/admin/rates`.
@@ -37,7 +37,7 @@ Engineers can proceed to output only when the review is complete, and the server
 | GET | `/rfps/{id}/review` | Includes `canProceed`, `blockers`, `revision`, `reopenedFrom` |
 
 ## Mock data
-Variants of the S06a mock: all confirmed (S06.7); a 409 on the next save (S06.8); proceed returns `GATE_FAILED` for section 8 (S06.9); revision R1 reopened (S06.10).
+Variants of the S06a mock: all flags acknowledged (S06.7); a 409 on the next save (S06.8); proceed returns `GATE_FAILED` for section 8 (S06.9); revision R1 reopened (S06.10).
 
 ## States
 - Proceed running: button busy; "Checking…" in the hint.
