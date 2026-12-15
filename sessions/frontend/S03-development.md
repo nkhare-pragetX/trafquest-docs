@@ -1,0 +1,76 @@
+# S03 Development: documents and Calculate trips
+
+**Branch:** `feature/fe-s03-development` · **Depends on:** S02a · **Status:** see [README](README.md) §2
+
+## Goal
+The page for one uploaded RFP development: see its documents, add more, and start the calculation with "Calculate trips". An RFP that will not go ahead is closed here as not quotable.
+
+## Design
+| Case | File | State |
+|---|---|---|
+| S03 | `project/Development.dc.html` | S03 Development: documents and Calculate trips |
+| S03.1 | `project/Development-AddDoc.dc.html` | Case of S03: Add document |
+
+Note: the S00 screen map still says "S03 and S07 have no blue card in Miro: they are status views of back-end steps". That sentence is out of date for S03, which is now this page.
+
+## Route
+`/rfps/:rfpId`. The add-document panel can be in the URL (`?add=1`).
+
+## Build
+`src/pages/development/DevelopmentPage.jsx`:
+1. Back link "Back to records" (to `/rfps`).
+2. `PageHeader`: `<h1>` RFP name; meta "{reference} · Development: {development} · [{status}] · Uploaded {date} by {user}". Actions "Add document" and "Calculate trips" (primary).
+3. **S03.1 Add document**: panel "Drop more files for this development" with the hint "PDF, scanned PDF, DOCX, XLSX, or a ZIP up to 100 MB." (same accepted types as S02b), buttons "Cancel" and "Upload". Success toast: "Document added. It is read with the others when you calculate trips."
+4. **Documents ({n})** table, with the note "Checked when you calculate trips". Columns File | Type | Size | From | actions.
+   - File: name in bold, with a note line when there is one (design examples: "Could not be opened: it will be raised as a flag." and "Password protected: it will be skipped. Attach an unlocked copy."; for a DWG inside a ZIP, ours: "Not an accepted type: it will be skipped. Attach a PDF export.").
+   - Type: PDF, Scanned PDF, DOCX, XLSX…; From: the ZIP and folder ("{pack}.zip › Letters") or "Uploaded on its own".
+   - Row actions "View" (opens the file in a new tab) and "Remove" (toast "{file} removed from this development.").
+5. Side panel:
+   - "What happens next": "Calculate trips reads every document, shows each one as accepted, skipped or corrupted, and opens the flags page. Missing information is raised there as flags."
+   - "Details": Client; Emirate ("Detected when you calculate trips" until calculated); Calculations ("None yet" or the list); button "Edit details" (edits the RFP number, client name and development name).
+   - "Not going ahead?": "Close it as not quotable. The record is kept read-only." with the action "Close as not quotable" → reason dialog (required, audited) → S05.
+6. **Calculate trips** posts the start of processing and goes to S04.
+
+## API (proposed)
+| Method | Path | Use |
+|---|---|---|
+| GET | `/rfps/{id}` | Header, status, details, calculations |
+| GET | `/rfps/{id}/documents` | `[{ id, fileName, type, size, from: { zip, folderPath } \| null, note }]` |
+| POST | `/rfps/{id}/documents` | Add documents (same upload rules as S02b) |
+| DELETE | `/rfps/{id}/documents/{documentId}` | Remove a document (before calculation) |
+| GET | `/rfps/{id}/documents/{documentId}/file` | Open the file |
+| PATCH | `/rfps/{id}` | Edit details `{ reference, clientName, developmentName, baseVersion }` |
+| POST | `/rfps/{id}/processing` | Calculate trips → 202, then S04 |
+| POST | `/rfps/{id}/close` | `{ reason, baseVersion }` → S05 |
+
+## Mock data
+Invented RFP "Example Harbour Block" (status Uploaded) with six documents shaped like the design: files from a ZIP and its folders (one with the "Could not be opened" note, one password protected with the "will be skipped" note), one scanned PDF, one PDF "Uploaded on its own".
+
+## States
+- Loading: header and table skeletons.
+- 404: `ErrorState` "This RFP does not exist." with a link to the workspace.
+- Status is not Uploaded (already processing or later): the page still shows the documents read-only and links to the current screen (S04, S06 or S08); "Calculate trips" and "Remove" are hidden.
+- Upload, remove, edit and close: busy buttons; errors as `Alert` in their panel.
+
+## Validation
+- Close: reason required, at least 10 characters (audited).
+- Edit details: RFP number, client name and development name required.
+- Upload: as S02b.
+
+## Accessibility
+- The add panel moves focus to its heading when opened and back to "Add document" when closed.
+- Row actions include the file name in their accessible name ("View {file}", "Remove {file}").
+- Remove and Close ask for confirmation (F03 `ConfirmDialog`).
+
+## Tests
+- S03: header, six documents with their notes and "From" values, side panel texts.
+- S03.1: Add document opens the panel; Upload posts and shows the toast; Cancel closes.
+- Calculate trips posts and goes to S04.
+- Close as not quotable needs a reason and goes to S05.
+- Edit details saves the three fields.
+
+## Out of scope
+Reading or checking the files (S04). The no-default-manual stop (no design; README §4, Q9).
+
+## Done
+- [ ] README §5 checklist

@@ -3,7 +3,7 @@
 **Branch:** `feature/fe-s10b-rates-publish` · **Depends on:** S10a · **Status:** see [README](README.md) §2
 
 ## Goal
-Admins add new classes, import a revised workbook, review every change in the draft and publish it as a new version. A new version applies to RFPs from then on.
+Users add new classes, import a revised workbook, review every change in the draft and publish it as a new rate-table version. A new version applies to RFPs from then on; an approved RFP keeps the version it was calculated with (FR-AD-07).
 
 ## Design
 | Case | File | State |
@@ -17,41 +17,59 @@ Admins add new classes, import a revised workbook, review every change in the dr
 `/admin/rates` (dialogs on the same page).
 
 ## Build
-1. **Add class** (S10.1), `Modal` with steps: group, category, code, variable. Validation for a duplicate code and a code out of the category's range (copy the design messages). Creates the class in the draft and selects it (S10.2), with its empty rate grid showing "Enter In" hints.
-2. **Review and publish** (S10.3), `Modal`: a diff of the draft against the published version (added, changed, removed classes and rates; old → new values). "Publish v{n+1}" is disabled while the draft is incomplete (for example a class without rates), with the list of what is missing as links. Publish asks for a short change note if the design has one (check the file).
-3. **Import** (S10.4), `Modal`: `DropZone` for a workbook (XLSX); the server parses it and returns a diff; the admin accepts or rejects each change (and "Accept all" / "Reject all" if the design has them); accepted changes go into the draft.
+1. **Add class** (S10.1), `Modal` "Add a class to {manual}", one form with four numbered parts:
+   - "1. Group": pills per group ("100 Commercial Group") and "Add new group" (fields "Group no.", "Group name").
+   - "2. Category": pills for the chosen group's categories ("110 Shopping Malls/Centres") and "Add new category" (fields "Category no.", "Category name").
+   - "3. Class code" and "Class name". Messages under them: duplicate "Class code {code} already exists in this manual." (blocks); out of range "Code {code} is outside category {category} (codes usually start with {prefix}). Check before adding." (warning only).
+   - "4. Variable": pills "{variable} · {factor}".
+   - Note "Rates, splits and parking are filled in the class editor after adding." Buttons "Cancel" and "Add to draft". Errors on add: "Enter a class code and name." / "Choose an unused class code."
+   - Success: toast "Class {code} added to the draft. Fill in its rates below.", the dialog closes and the new class is selected in the editor.
+2. **New class** (S10.2): the S10a editor shows the new class with empty rows ("Enter In" in Out) and the status "New class in the draft. Enter the rate and the In share for all four periods, on Weekday and on Weekend ({n} of 8 rows done). It cannot be published until all are filled."
+3. **Review and publish** (S10.3), `Modal` "Review draft before publishing v{n+1}":
+   - Table "Class | Field | Published | Draft" with one row per changed value (fields such as "Name", "Variable", "Conversion factor", "Weekday AM peak hour rate", "Weekend PM peak hour In", parking fields, "New class").
+   - Incomplete draft: alert "New class {codes} still has empty rates. Fill every period on Weekday and Weekend, then publish." and "Publish v{n+1}" disabled. The FRD also blocks publish while any In share is outside 0 to 1 (FR-AD-03); the design only blocks on empty rates, so add that reason to the alert.
+   - Impact line: "Affects {n} open RFPs that use these classes: those in review are recalculated; drafted outputs are marked out of date." The FRD asks to list the affected open RFPs (FR-AD-03); the design shows only the count. Show the count line and the RFP list under it (README §4, proposed question).
+   - Buttons "Keep editing" and "Publish v{n+1}". Success toast: "Published v{n+1}. RFPs in review were recalculated; drafted outputs are marked out of date."
+4. **Import** (S10.4), `Modal` "Import a revised workbook for {manual}":
+   - Text "Uses the same reader as onboarding. Accept or reject each difference; accepted rows go into the draft."
+   - "Choose workbook" (XLSX). After reading: "{file name} · {n} differences".
+   - Table "Class | Field | Published | In workbook | Decision", with "Accept" and "Reject" per row (pressed state shown).
+   - Buttons "Cancel" and "Add accepted to draft". Without a file: "Choose a workbook first." Success toast "{n} accepted differences added to the draft." Rejected rows leave the published values untouched.
 
 ## API (proposed)
 | Method | Path | Use |
 |---|---|---|
-| POST | `/manuals/{id}/draft/classes` | Add class `{ group, category, code, variable }`; 422 duplicate or out of range |
-| GET | `/manuals/{id}/draft/diff` | Diff and completeness |
-| POST | `/manuals/{id}/draft/publish` | `{ note?, baseVersion }` → new version; 423 while locked (Q4) |
-| POST | `/manuals/{id}/draft/import` | multipart workbook → import diff `{ importId, changes }` |
-| POST | `/manuals/{id}/draft/import/{importId}` | `{ accepted: [changeId] }` |
+| GET | `/manuals/{id}/groups` | Groups and categories for the pickers |
+| POST | `/manuals/{id}/draft/classes` | Add class `{ group, category, code, name, variable }` (new group or category with number and name); 422 duplicate; response carries an out-of-range warning |
+| GET | `/manuals/{id}/draft/diff` | Changed values (class, field, published, draft), incomplete classes and affected open RFPs (count and list) |
+| POST | `/manuals/{id}/draft/publish` | `{ baseVersion }` → new version; 423 `RATES_LOCKED` while an RFP is processing (Q4) |
+| POST | `/manuals/{id}/draft/import` | multipart workbook → `{ importId, fileName, differences }` |
+| POST | `/manuals/{id}/draft/import/{importId}` | `{ accepted: [differenceId] }` |
 
 ## Mock data
-Invented: one new class added to the draft; a diff with 3 changes; an import with 4 changes, one invalid.
+Invented: S10.1 a new class 117 "Furniture showroom" under 100 / 110 with variable "100 Sqm of GFA"; S10.2 that class with 2 of 8 rows filled; S10.3 a diff with four changed values on two classes (three rate changes, one name change) and 5 affected open RFPs; S10.4 an import with 3 differences (two accepted, one rejected). Values invented.
 
 ## States
 - Diff loading and error inside the modal.
-- Publish running; locked (Q4) message; 409 → reload.
-- Import parsing ("Reading the workbook…"); workbook rejected with row and column errors.
+- Publish running; locked (Q4): the S10a message and disabled "Add class", "Import revised workbook" and "Publish"; 409 → reload.
+- Import reading ("Reading the workbook…"); workbook rejected by the reader with its row and column errors.
+- Groups loading and error in Add class.
 
 ## Validation
-- Add class: all four steps required; code unique and in range.
-- Publish disabled until complete.
-- Import: XLSX only, size limit from the backend.
+- Add class: group, category, code, name and variable required; code unique in the manual; out-of-range is a warning.
+- Publish disabled until no new class has empty rates and every In share is between 0 and 1.
+- Import: XLSX only, size limit from the backend; same manual only.
 
 ## Accessibility
-- Multi-step modal shows "Step {n} of 4" and moves focus to each step's heading.
-- Diff uses text markers ("Added", "Changed from 1.2 to 1.4"), not colour only.
+- Add class dialog: each numbered part is a labelled group; the pill rows are radio groups (or toggle buttons with pressed state); code messages are tied to the code field (`aria-describedby`); the duplicate message is `role="alert"`.
+- Diff and import tables use text, not colour only.
+- Accept/Reject expose their pressed state.
 
 ## Tests
-- S10.1: duplicate code and out-of-range messages; success selects the new class.
-- S10.2: new class shows empty grid hints.
-- S10.3: publish disabled with missing items; enabled when complete; posts and shows "Published v{n}".
-- S10.4: import diff accept/reject posts the right IDs; rejected workbook shows errors.
+- S10.1: duplicate code and out-of-range messages; out of range still adds; success selects the new class and shows the toast.
+- S10.2: new class shows "Enter In" rows and "2 of 8 rows done".
+- S10.3: diff rows match the draft; publish disabled with the empty-rates alert; disabled when an In is 1.2; enabled when complete; posts and shows "Published v13. …".
+- S10.4: accept/reject posts only the accepted IDs; toast counts them; no file shows "Choose a workbook first."; rejected workbook shows errors.
 
 ## Out of scope
 Onboarding a new emirate manual (S11).

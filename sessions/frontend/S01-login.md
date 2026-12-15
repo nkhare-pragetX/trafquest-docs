@@ -2,30 +2,27 @@
 
 **Branch:** `feature/fe-s01-login` · **Depends on:** F05 · **Status:** see [README](README.md) §2
 
-> **S01.2–S01.4 are blocked by Q1** (README §4). The design emails a reset link; the FRD says the platform sends no email and a colleague sets a new password in Admin, Settings, Users (S15b). Build S01 and S01.1 now.
-
 ## Goal
-Engineers sign in with email and password and land on the RFP workspace.
+Engineers sign in with email and password and land on the RFP workspace. A forgotten password is reset by a colleague; the platform sends no email.
 
 ## Design
 | Case | File | State |
 |---|---|---|
-| S01 | `project/Main.dc.html` | Sign in |
-| S01.1 | `project/Main-Invalid.dc.html` | Invalid credentials |
-| S01.2 | `project/Main-Reset.dc.html` | Reset password (**Blocked, Q1**) |
-| S01.3 | `project/Main-NewPassword.dc.html` | Set a new password (**Blocked, Q1**) |
-| S01.4 | `project/Main-LinkExpired.dc.html` | Reset link expired (**Blocked, Q1**) |
+| S01 | `project/Main.dc.html` | S01 Login |
+| S01.1 | `project/Main-Invalid.dc.html` | Case of S01: Invalid credentials |
+| S01.2 | `project/Main-Reset.dc.html` | Case of S01: Forgot password |
+
+The design has no other login cases (no reset link, no new-password or expired-link page). Q1 is answered: FRD and design agree.
 
 ## Route
-`/login` (public). Cases are states of this page, not routes.
+`/login` (public). S01.2 is a state of this page (`/login?view=forgot`), not a separate route.
 
 ## Build
 `src/pages/login/LoginPage.jsx`, no app layout, no chat:
-- Centred card, max 440px: brand "Traf**Quest**", subtitle "Trip Generation Intelligence Platform".
-- `<h1>` "Sign in"; "Email" (type email, placeholder "name@trafquest.ae"); "Password"; button "Sign in".
-- Note: "After sign-in everyone opens the RFP workspace. No account yet? Ask a colleague to create one in Admin, Settings."
-- "Forgot password?": until Q1 is answered, show the FRD behaviour as text, not a link to a reset form: "Ask a colleague to set a new password in Admin, Settings." (Confirm the wording with the user.)
-- S01.1: `Alert` (`role="alert"`) "Invalid email or password" above the fields; keep the email, clear the password.
+- Centred card: brand "Traf**Quest**", subtitle "Trip Generation Intelligence Platform".
+- S01: `<h1>` "Sign in"; "Email" (type email, placeholder "name@trafquest.ae"); "Password"; button "Sign in"; link "Forgot password?". Note under the form: "After sign-in everyone opens the RFP workspace. No account yet? Ask a colleague to create one in Admin, Settings."
+- S01.1: `<h1>` "Sign in"; `Alert` (`role="alert"`) "Invalid email or password" above the fields; keep the email, clear the password; "Forgot password?" stays.
+- S01.2: `<h1>` "Forgot your password?"; text "Ask a colleague to set a new password for you in Admin, Settings, Users. The platform sends no reset email or link."; link "Back to sign in".
 - On success go to `next` (F05 rules) or `/rfps`.
 
 ## API (proposed)
@@ -47,18 +44,18 @@ Engineers sign in with email and password and land on the RFP workspace.
 - `autocomplete="username"` and `autocomplete="current-password"`.
 - On error, focus moves to the alert or the first invalid field.
 - Enter in either field submits.
+- Opening S01.2 moves focus to its heading; "Back to sign in" returns focus to "Forgot password?".
 
 ## Tests
 - S01: successful sign-in goes to `/rfps`; with `next` goes there.
 - S01.1: wrong password shows the alert, keeps the email, clears the password.
+- S01.2: "Forgot password?" shows the colleague text and no form; "Back to sign in" returns.
 - Empty fields show field errors and do not call the API.
-- No reset form is reachable while Q1 is open.
 
 ## Out of scope
-- S01.2–S01.4 until Q1 is answered.
+- Any reset email, reset link or self-service password change (not in the FRD or the design).
 - Sign-up (accounts are created in S15b).
 - "Remember me", SSO, two-factor sign-in.
 
 ## Done
 - [ ] README §5 checklist
-- [ ] Q1 status written into this file; S01.2–S01.4 either built (new PR) or removed

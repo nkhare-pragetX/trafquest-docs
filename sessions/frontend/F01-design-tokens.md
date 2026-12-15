@@ -6,8 +6,8 @@
 Every colour, font, radius and control size in the app comes from one token file that matches the design. Fonts are served from our own origin.
 
 ## Design
-- Any screen file. The token values are in the `theme()` function of each file, for example `project/Main.dc.html`. Use the **Mockup** theme only.
-- Shared classes to mirror: `.app`, `.card`, `.btn`, `.pill`, `.badge`, `.alert`, `.note`, `.t` (table), `.drop`, `.toast`, `.modal`, `.lbl`.
+- Any screen file. The token values are in the `theme()` function of each screen file (for example `project/Review.dc.html`) and written out on the `.app` element's `style` in the component boards (`C01-SourcePanel.dc.html`, `C02-SourceLine.dc.html`, `C03-ChatAndRules.dc.html`). Use the **Mockup** theme only.
+- Shared classes in each file's `<style>` to mirror: `.app`, `.top`, `.nav`, `.subnav`, `.wrap`, `.card`, `.btn`, `.pill`, `.badge`, `.alert`, `.note`, `.lbl`, `.chk`, `.t` (table), `.tbox`, `.drop`, `.toast`, `.modal`, `.drawer`; component classes `.srcl` (C02), `.cb` and `.parts` (C06), `.chatfab`, `.chatpop`, `.slash`, `.teachcol`, `.cf` (C03, C05).
 
 ## Route
 None.
@@ -30,8 +30,9 @@ None.
    | `--accDeep` | `#174C99` | `--backdrop` | `rgba(21, 33, 44, 0.45)` |
 
    Also add:
-   - Radii: `--r-sm 8px` (inputs, nav links), `--r-md 10px` (alerts, notes, toast), `--r-lg 12px` (cards, drop zone), `--r-pill 999px`. Buttons use 9px in the design; round it to `--r-sm` or keep 9px, and write the choice down.
-   - Control heights: `--control 44px`, `--control-sm 36px`.
+   - Radii: `--r-sm 8px` (inputs, nav links, source lines), `--r-md 10px` (alerts, notes, toast), `--r-lg 12px` (cards, drop zone, chat bubbles), `--r-pill 999px` (pills, badges, chat launcher). Buttons use 9px and the chat popup 14px in the design; round them or keep them, and write the choice down.
+   - Control heights: `--control 44px` (buttons, inputs), `--control-sm 36px` (`.btn.sm`, source lines, pills inside the chat). Pills are 40px in the design.
+   - Sizes from the design: chat popup 400 × 600 (840 wide in teach mode), drawer 460px, chat launcher 48px high.
    - Layout: `--page-max 1360px`, `--page-pad 24px`.
    - Focus: `--focus` = `2px solid var(--acc)`, with a 2px offset. The design has no focus style, so this is ours.
 2. Fonts: IBM Plex Sans (400, 500, 600, 700) and IBM Plex Mono (400, 500, 600), woff2, **self-hosted**. The CSP is `font-src 'self'`, so the design's Google Fonts link must not be copied. Two options; ask the user which one before adding anything:

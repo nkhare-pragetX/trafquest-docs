@@ -7,15 +7,15 @@ Show how sure the platform is about an extracted value, the same way everywhere:
 
 ## Design
 - `project/C03-ChatAndRules.dc.html` (C03 to C06 board), confidence badge section.
-- In use: end of every source line (`C02-SourceLine.dc.html`), Source panel score with part bars (`C01-SourcePanel.dc.html`, `Review-SourceStated.dc.html`).
-- Band settings: `AdminSettings.dc.html` (confidence bands).
+- In use: end of every source line (`C02-SourceLine.dc.html`; S08 TG sheet rows in `Output.dc.html`), Source panel "Confidence" score with part bars (`Review-SourceStated.dc.html` S06.1, `Review-SourceNone.dc.html` S06.3, `Output-RowSource.dc.html` S08.6).
+- Band settings: `AdminSettings.dc.html` (S15, "Confidence bands": "High from score", "Low below score").
 
 ## Route
 None.
 
 ## Build
 1. `src/components/ConfidenceBadge/`
-   - Shows "{Band} {score}", for example "High 97". Tones: High `ok`, Medium `warn`, Low `bad`.
+   - Shows "{Band} {score}", for example "High 94". Tones: High `ok`, Medium `warn`, Low `bad`.
    - Text is always present; colour is never the only signal.
 2. `src/components/ConfidenceParts/`
    - Score line "97 (High)" and four labelled bars: OCR, Model, Grounding, Agreement (0–100). Each bar is a `<meter>` or has `role="meter"` with `aria-valuenow`, plus the number as text.
@@ -28,7 +28,7 @@ None.
 ## API (proposed)
 | Method | Path | Use |
 |---|---|---|
-| GET | `/settings/confidence-bands` | `{ high: 85, medium: 60 }` |
+| GET | `/settings/confidence-bands` | `{ highFrom: 85, lowBelow: 60 }` (S15 labels "High from score", "Low below score") |
 
 ## Mock data
 Scores 97 (High), 72 (Medium), 55 (Low, conflict), 30 (Low, assumed, all parts 0).

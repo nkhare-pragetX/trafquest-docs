@@ -3,49 +3,73 @@
 **Branch:** `feature/fe-s12-location-exceptions` · **Depends on:** S09 · **Status:** see [README](README.md) §2
 
 ## Goal
-Admins manage location exceptions, places that resolve differently from plain detection (FRD example: Al Marjan and Al Hamra resolve to Ras Al Khaimah), and test which exception, if any, a location matches. Each applied exception is flagged for the engineer's review.
+Users manage location exceptions, places whose plot sits in a different emirate than the documents suggest (FRD example: Al Marjan and Al Hamra resolve to Ras Al Khaimah), test which exception a location matches, and keep the Abu Dhabi CBD sector list. Each applied exception is flagged for the engineer's review.
 
-> **Q7 open** (README §4): the FRD keeps the CBD sector list (rule book Step 1 table) in Admin but names no screen. The design shows a CBD as a location exception here. Do not build CBD-list editing until Q7 is answered.
+> **Q7:** the design now shows the CBD sector list as its own section on this screen ("CBD sectors (Abu Dhabi manual)"), separate from the exceptions table. That answers where the FRD's "held in Admin" list lives. Proposed as resolved in README §4. The design draws only the "Edit the list" button, not the editor (see Build 3).
 
 ## Design
 | Case | File | State |
 |---|---|---|
-| S12 | `project/AdminLocations.dc.html` | Test tool, exceptions table, taught rules |
+| S12 | `project/AdminLocations.dc.html` | Test tool, exceptions table, CBD sectors, taught rules, add form |
 | S12.1 | `project/AdminLocations-Test.dc.html` | Test result |
-| S12.2 | `project/AdminLocations-Overlap.dc.html` | Overlap warning when adding |
+| S12.2 | `project/AdminLocations-Overlap.dc.html` | Overlap warning |
 
 ## Route
 `/admin/locations`.
 
 ## Build
-`src/pages/admin/locations/LocationsPage.jsx`. Copy labels and texts from the files:
-1. **Test tool**: input for a location (as the design asks, for example community or plot); "Test"; S12.1 result: which exception matches and what it resolves to (emirate, manual, rate variant), or "No match".
-2. **Exceptions table** per manual, with the toggle the design shows (for example active / all). Columns from the file.
-3. **Taught rules** that affect locations: read-only list with links to S17.
-4. **Add exception** form; S12.2: the server warns that it overlaps an existing exception; the admin can go back or save anyway if the design allows (check the file).
+`src/pages/admin/locations/LocationsPage.jsx`. `<h1>` "Location exceptions" and the intro "Places whose plot sits in a different emirate than the documents suggest. Step 1 checks this table first. Saving marks affected RFPs."
+1. **Test tool**: "Test a location" (placeholder "Type a locality as it appears in an RFP") and "Test". S12.1 result texts:
+   - Match: "Matches "{keyword}": the plot is treated as {emirate}."
+   - CBD sector: "Sector {sector} is on the CBD list: Abu Dhabi CBD rates."
+   - None: "No exception matches. The emirate read from the documents is used; a sector not on the CBD list is non-CBD."
+2. **Exceptions table**: "Location keyword | Actual emirate | Active | (action)". Active shows "On" / "Off"; the action button is "Turn off" / "Turn on". Each toggle saves at once: toast "Saved. Affected RFPs marked for recalculation."
+3. **CBD sectors**: `<h2>` "CBD sectors (Abu Dhabi manual)" and the text "Final list from the rule book, Step 1 table (ITC Circular 2024-TIS-0078). The sector is the prefix of the plot number; any sector not on this list is non-CBD. Update it only when ITC issues a new circular."
+   - Examples table "Plot number example | Sector read | Result" (Result "CBD" or "Non-CBD"; a sector not on the list reads "{sector} (not on the list)").
+   - "View the full sector list" opens a dialog with the full list.
+   - "Edit the list": the design only shows the message "Edit the sector list. Saving marks affected RFPs for recalculation."; the editor is not drawn. Build the smallest version: a dialog with that message, the sector list with add and remove, and Save; on save toast "Saved. Affected RFPs marked for recalculation."
+4. **Taught rules**: `<h2>` "Taught rules that also apply here" and "Taught in the chat with /teach. Read-only here so the two lists cannot disagree; change them in Rules." Table "Location keyword | Actual emirate | Rule | (links)", Rule as a tag "Taught rule R-{id} v{n}", links "Edit in Rules" (S16) and "History" (S17 at that rule).
+5. **Add form**: "Location keyword", "Actual emirate" select (Dubai, Sharjah, Abu Dhabi, Ras Al Khaimah), "Add and save". Empty keyword: "Enter a location keyword." Success toast "Saved. Affected RFPs marked for recalculation."
+   - S12.2: the exception is saved and an overlap warning shows: "Overlap warning: "{new}" overlaps "{existing}". Check which one should apply."
+   - A save that conflicts with an active taught location rule is **blocked** and names the rule with a link to Rules (FR-AD-06, AC-AD-06). The design shows the blocked save only on S13.1; reuse that pattern and wording.
 
 ## API (proposed)
 | Method | Path | Use |
 |---|---|---|
-| GET | `/location-exceptions?manualId=&status=` | Table |
-| POST | `/location-exceptions/test` | `{ location }` → match |
-| POST | `/location-exceptions` | Create; 409 `OVERLAP` with the overlapping exception (or a warning flag) |
-| GET | `/rules?affects=location` | Taught rules, read-only |
+| GET | `/location-exceptions` | Table |
+| POST | `/location-exceptions/test` | `{ location }` → `{ kind: exception\|cbd\|none, keyword?, emirate?, sector? }` |
+| POST | `/location-exceptions` | Create `{ keyword, emirate }` → saved row plus `overlaps?` warning; 409 `RULE_CONFLICT` with the taught rule |
+| PATCH | `/location-exceptions/{id}` | `{ active }`; 409 `RULE_CONFLICT` |
+| GET | `/cbd-sectors` | Abu Dhabi CBD sector list and examples |
+| PUT | `/cbd-sectors` | Save the list `{ sectors, baseVersion }` |
+| GET | `/rules?affects=location&status=active` | Taught rules, read-only |
 
 ## Mock data
-Invented: two exceptions ("Example Island" → Ras Al Khaimah, "Example Free Zone"), one taught rule.
+Invented: two exceptions (for example "Example Island" → Ras Al Khaimah, "Example Port" → Sharjah), a third that overlaps one of them for S12.2, a short invented CBD sector list with five plot-number examples, one taught rule.
 
 ## States
-Table loading, empty ("No location exceptions for this manual."), error. Test running and error. Add running; overlap warning.
+- Table loading, empty ("No location exceptions yet."), error.
+- Test running and error.
+- CBD list loading and error; save running; 409 → reload.
+- Add running; overlap warning; blocked by a taught rule.
 
 ## Validation
-Required fields per the form; server 422 on fields.
+- Keyword required; emirate required.
+- CBD sector codes: non-empty, no duplicates.
+- Server 422 on fields.
 
 ## Accessibility
-Test result announced via `role="status"`. The overlap warning is an `Alert` linked to the form.
+- Test result and overlap warning announced via `role="status"` (as in the design); a blocked save uses `role="alert"`.
+- Turn on / Turn off buttons name the row ("Turn off Example Island").
+- Tables have headers.
 
 ## Tests
-S12.1 test result and "No match"; S12.2 overlap warning; table toggle; taught rules have no edit actions.
+- S12.1: each of the three result texts.
+- S12.2: adding an overlapping keyword saves it and shows the warning.
+- Toggle switches On/Off and shows the toast.
+- CBD section renders examples; View opens the list dialog; Edit saves.
+- Taught rules have no edit actions, only the two links.
+- A conflict with a taught rule blocks the save and names the rule.
 
 ## Out of scope
 Editing taught rules here (S16).

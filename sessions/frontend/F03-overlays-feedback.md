@@ -6,11 +6,11 @@
 Build the parts that sit on top of a page: dialogs, a side drawer, toasts, menus and tooltips. The design shows them but has no focus handling; this session adds it.
 
 ## Design
-- Modal: change dialog in `project/Review-ChangeClass.dc.html`; user dialogs in `AdminSettings-Create.dc.html`, `AdminSettings-Delete.dc.html`; rate dialogs in `AdminRates-Review.dc.html`.
-- Drawer: source drawer (460px, right) in `Output-RowSource.dc.html` and `NeedsInput.dc.html`.
+- Modal: user dialogs in `AdminSettings-Create.dc.html` (S15.3), `AdminSettings-Edit.dc.html` (S15.4), `AdminSettings-Delete.dc.html` (S15.5); rate dialogs "Add class", "Review draft", "Import revised workbook" in `AdminRates-AddClass.dc.html` (S10.1), `AdminRates-Review.dc.html` (S10.3), `AdminRates-Import.dc.html` (S10.4); the change dialog in `Review.dc.html` (in the markup; no case draws it open).
+- Drawer: source drawer (460px, right) in `Output-RowSource.dc.html` (S08.6).
 - Toast: every screen (`.toast`, bottom centre, about 2.6 seconds).
-- Menu: row "More" menu in `Workspace-Export.dc.html`.
-- Tooltip: the quote on a source line in `C02-SourceLine.dc.html`.
+- Menu: row "More" menu with "Export audit log" in `Workspace-Export.dc.html` (S02.5).
+- Tooltip: the quote on a source line in `C02-SourceLine.dc.html` and the S08 TG sheet (`Output.dc.html`); "Runs on TrafQuest servers" on the "Local mode" badge (F04).
 
 ## Route
 None.

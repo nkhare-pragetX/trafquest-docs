@@ -3,7 +3,7 @@
 **Branch:** `feature/fe-s13-dictionary` · **Depends on:** S09 · **Status:** see [README](README.md) §2
 
 ## Goal
-Admins manage the wording-to-class dictionary used in Step 3 (land-use matching). A dictionary entry cannot contradict a taught rule.
+Users manage how RFP wording maps to classes, plus exclusion rules, used in Step 3 (land-use matching). A save that conflicts with an active taught rule is blocked.
 
 ## Design
 | Case | File | State |
@@ -12,40 +12,42 @@ Admins manage the wording-to-class dictionary used in Step 3 (land-use matching)
 | S13.1 | `project/AdminDictionary-Blocked.dc.html` | Save blocked by a taught rule |
 
 ## Route
-`/admin/dictionary`. Search and manual in the URL.
+`/admin/dictionary`.
 
 ## Build
-`src/pages/admin/dictionary/DictionaryPage.jsx`. Copy labels and texts from the files:
-- Dictionary table (wording, class, manual, and the other columns in the file), with search.
-- Taught rules that map wording to classes: read-only, linked to S17.
-- Add (and edit, if the design has it) form: wording, class (searchable select from the manual), manual.
-- S13.1: the server blocks a save that conflicts with a taught rule; show the rule (link to S17) and the design's message.
+`src/pages/admin/dictionary/DictionaryPage.jsx`. `<h1>` "Land-use dictionary" and the intro "How RFP wording maps to classes, plus exclusion rules. A save that conflicts with an active taught rule is blocked until it is resolved in Rules."
+1. **Dictionary table**: "RFP wording | Maps to | Kind". Maps to is "{code} {class name}" or "Excluded"; Kind is "Wording" or "Exclusion".
+2. **Taught rules**: `<h2>` "Taught rules that also apply here" and "Taught in the chat with /teach. Read-only here so the two lists cannot disagree; change them in Rules." Table "RFP wording | Maps to | Rule | (links)", Rule as a tag "Taught rule R-{id} v{n}", links "Edit in Rules" (S16) and "History" (S17 at that rule).
+3. **Add form**: "Wording" (placeholder "serviced residences sold to owners"), "Kind" select ("Wording", "Exclusion"), "Class" (placeholder "701"; not needed for an Exclusion, which maps to "Excluded"), "Save".
+   - Missing input: "Enter the wording and class."
+   - Success: the row is added; toast "Saved. Affected RFPs marked for recalculation."
+   - S13.1 blocked: alert "Save blocked: "{wording}" to {class} conflicts with active rule {rule ID} ({rule text})." followed by the link "Resolve in Rules" (S16). The form keeps its values.
 
 ## API (proposed)
 | Method | Path | Use |
 |---|---|---|
-| GET | `/dictionary?q=&manualId=&page=` | Entries |
-| POST | `/dictionary` / PUT `/dictionary/{id}` | Save; 409 `RULE_CONFLICT` with the rule |
-| DELETE | `/dictionary/{id}` | Delete with confirm (if in the design) |
-| GET | `/rules?stage=s3&type=wording-to-class` | Taught rules |
+| GET | `/dictionary` | Entries `{ id, wording, kind, classCode?, className? }` |
+| POST | `/dictionary` | Save `{ wording, kind, classCode? }`; 409 `RULE_CONFLICT` with `{ ruleId, ruleText }` |
+| GET | `/rules?affects=wording&status=active` | Taught rules, read-only |
 
 ## Mock data
-Invented: 10 entries; one taught rule that blocks "serviced apartments".
+Invented: a few entries (one Wording, one Exclusion), two taught rules (one wording-to-class, one that blocks a "serviced …" wording mapped to another class, for S13.1).
 
 ## States
-Loading, empty, no search result, error; save busy; S13.1 blocked message.
+Loading, empty ("No dictionary entries yet."), error; save busy; S13.1 blocked message.
 
 ## Validation
-Wording required (trimmed, unique per manual); class required.
+Wording required (trimmed, unique); class required when Kind is Wording; server 422 on fields.
 
 ## Accessibility
-The blocked message is an `Alert` with a link to the rule; focus moves to it.
+- The blocked message is `role="alert"` with the link to Rules; focus moves to it.
+- Tables have headers.
 
 ## Tests
-Search; add succeeds; S13.1 blocked shows the rule link; taught rules are read-only.
+Add a Wording entry and an Exclusion entry (no class needed); missing class shows "Enter the wording and class."; S13.1 blocked shows the rule and "Resolve in Rules"; taught rules have no edit actions, only the two links.
 
 ## Out of scope
-Changing taught rules (S16).
+Changing taught rules (S16). Editing or deleting dictionary entries (not in the design).
 
 ## Done
 - [ ] README §5 checklist

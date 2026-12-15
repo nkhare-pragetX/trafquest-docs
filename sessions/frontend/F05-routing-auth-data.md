@@ -6,8 +6,8 @@
 Signed-out users can reach only `/login`. Every screen session gets the same pattern for server data, mocks, version conflicts and errors.
 
 ## Design
-- `project/S00-ScreenMap.dc.html`: screen order and links between screens.
-- `project/Main.dc.html`: after sign-in "everyone opens the RFP workspace".
+- Links between screens: the top bar, back links and buttons in each screen file (no screen map file is in the current design set).
+- `project/Main.dc.html` (S01): "After sign-in everyone opens the RFP workspace." `Main-Invalid.dc.html` (S01.1): "Invalid email or password". `Main-Reset.dc.html` (S01.2): "Ask a colleague to set a new password for you in Admin, Settings, Users. The platform sends no reset email or link."
 
 ## Route
 - `/login` is public. Every other route needs a signed-in user.
@@ -43,7 +43,7 @@ Signed-out users can reach only `/login`. Every screen session gets the same pat
 ## API (proposed)
 | Method | Path | Use |
 |---|---|---|
-| POST | `/auth/login` | `{ email, password }` → user; sets the cookie |
+| POST | `/auth/login` | `{ email, password, keepSignedIn }` → user; sets the cookie. `keepSignedIn` is FR-AL-06; the S01 design shows no such checkbox (S01 session decides the control) |
 | POST | `/auth/logout` | Ends the session |
 | GET | `/auth/me` | Current user `{ id, name, email }` or 401 |
 | GET | `/settings/deployment` | `{ mode: 'cloud' | 'local' }` for the top bar badge |
@@ -70,7 +70,7 @@ The full-page spinner has a text label. Redirects do not trap focus; after redir
 
 ## Out of scope
 - The sign-in form itself (S01).
-- Password reset (S01, blocked by Q1).
+- Password reset: there is none. A colleague sets a new password in Admin, Settings, Users (S01.2, S15).
 - User roles: there are none.
 
 ## Done

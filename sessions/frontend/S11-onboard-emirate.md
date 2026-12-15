@@ -2,15 +2,15 @@
 
 **Branch:** `feature/fe-s11-onboard-emirate` · **Depends on:** S09 · **Status:** see [README](README.md) §2
 
-> **Q6 open** (README §4): S11.4 says waiting RFPs were "notified". The platform sends no email; confirm that this means an in-app status change only, and adjust the text.
+> **Q6:** the design no longer says "notified". S11.4 now reads "{emirate} is live. 2 RFPs flagged "no default manual" for {emirate} were recalculated." This is an in-app change only (no email), which matches the FRD ("resumes its waiting RFPs", AC-AD-05). Proposed as resolved in README §4.
 
 ## Goal
-Add a new emirate's manual so RFPs for plots in that emirate can be calculated. If the emirate's method differs from the existing ones, it becomes a change request instead.
+Add a new emirate's manual from a workbook so RFPs for plots in that emirate can be calculated, with no code change. If the emirate's calculation method differs from Dubai and Abu Dhabi, it is a change request and cannot be onboarded here.
 
 ## Design
 | Case | File | State |
 |---|---|---|
-| S11 | `project/AdminOnboard.dc.html` | Three-step stepper |
+| S11 | `project/AdminOnboard.dc.html` | Three numbered sections, nothing uploaded |
 | S11.1 | `project/AdminOnboard-DiffMethod.dc.html` | Different method: change request |
 | S11.2 | `project/AdminOnboard-SchemaErrors.dc.html` | Workbook rejected |
 | S11.3 | `project/AdminOnboard-Valid.dc.html` | Workbook valid |
@@ -20,43 +20,47 @@ Add a new emirate's manual so RFPs for plots in that emirate can be calculated. 
 `/admin/emirates`. Optional `?emirate=` preselects one (link from S04.6).
 
 ## Build
-`src/pages/admin/onboard/OnboardPage.jsx`, a three-step stepper (F02 `StepList` as navigation). Copy step names, questions and texts from the files:
-1. Describe the emirate and its authority, and answer whether its method matches an existing one.
-   - S11.1: a different method stops onboarding here and creates a change request (no workbook upload). Show the request summary.
-2. Upload the workbook (`DropZone`, XLSX).
-   - S11.2: rejected: list of schema errors (sheet, row, column, message) and "Upload a corrected workbook".
-   - S11.3: valid: summary of what was read (classes, rates) and a button to go live.
-3. Go live.
-   - S11.4: emirate live; RFPs that were waiting for this manual move on (in-app; Q6). Link to the published manual in S10.
+`src/pages/admin/onboard/OnboardPage.jsx`. `<h1>` "Onboard an emirate" and the intro "Self-service onboarding works only when the emirate uses the same calculation method as Dubai and Abu Dhabi. A different method is a change request." One page with three numbered sections (not a stepper):
+1. **"Emirate and method"**
+   - "Emirate" select with the emirates that are not live yet (design: Ajman, Umm Al Quwain, Fujairah), and the help text "Emirates with no default manual. Dubai and Abu Dhabi are live; Sharjah uses the Dubai manual, and Ras Al Khaimah uses the Abu Dhabi manual (Al Ain non-CBD rates) with its own study levels. Al Ain and Al Dhafra are regions of Abu Dhabi."
+   - "Same calculation method (rate per unit, In/Out split, governing peak)?" select "Yes" / "No".
+   - S11.1 (No): alert "Not possible here: a different calculation method is a change request. Raise it with PragetX." Sections 2 and 3 are hidden. Nothing is created or sent.
+2. **"Upload the workbook and study levels"** (only when Yes): "Upload rate workbook" and "Upload study levels" (XLSX), each showing its file name once chosen.
+3. **"Check and go live"**: "Check workbook". Without both files: "Upload both files first."
+   - S11.2 rejected: alert "Workbook rejected. Column errors: {errors}. Fix the file and upload it again." (design example: "Out" missing in sheet Weekday, column O; class code 112 repeated at row 41), and "Upload corrected workbook". Nothing goes live.
+   - S11.3 valid: "Schema valid: {n} classes, weekday and weekend rates, study levels found." and "Set {emirate} live".
+   - S11.4 live: status "{emirate} is live. {n} RFPs flagged "no default manual" for {emirate} were recalculated." Link to the new manual in S10 (Rates).
 
 ## API (proposed)
 | Method | Path | Use |
 |---|---|---|
-| POST | `/manuals/onboarding` | `{ emirate, authority, sameMethodAs? }` → onboarding ID or change request |
-| POST | `/manuals/onboarding/{id}/workbook` | multipart → `{ valid, errors[], summary }` |
-| POST | `/manuals/onboarding/{id}/go-live` | → published manual, count of waiting RFPs released |
+| GET | `/manuals/onboarding/emirates` | Emirates not live yet |
+| POST | `/manuals/onboarding` | `{ emirate }` → onboarding ID (only for the same method) |
+| POST | `/manuals/onboarding/{id}/files` | multipart, `kind=workbook\|levels` |
+| POST | `/manuals/onboarding/{id}/check` | → `{ valid, errors[] (sheet, row, column, message), summary: { classes } }` |
+| POST | `/manuals/onboarding/{id}/go-live` | → published manual, count of waiting RFPs recalculated |
 
 ## Mock data
-Invented emirate "Example Emirate"; a workbook with three schema errors; a valid workbook summary.
+Invented emirate from the not-live list; invented file names; a rejected check with two column errors; a valid check with an invented class count; 2 waiting RFPs recalculated.
 
 ## States
-- Each step busy and error.
+- Emirate list loading and error.
+- Upload, check and go-live busy and error.
 - Leaving mid-way: the onboarding is kept as a draft (confirm with the backend) and the page offers "Continue onboarding {emirate}".
 
 ## Validation
-- Step 1: emirate and authority required; method answer required.
-- Step 2: XLSX only; size limit from the backend.
+- Emirate and method answer required; "No" stops here.
+- Both files required before "Check workbook"; XLSX only; size limit from the backend.
 
 ## Accessibility
-- Stepper shows the current step with `aria-current="step"`.
-- Schema errors are a table with headers; the error count is announced.
+- Each numbered section has a heading; the method question is a labelled select.
+- Rejected and change-request messages use `role="alert"`; the live message uses `role="status"`.
 
 ## Tests
-One test per case: S11.1 change request path; S11.2 error table; S11.3 summary; S11.4 live message and link.
+One test per case: S11 (both upload buttons, check without files shows "Upload both files first."); S11.1 alert and no upload section; S11.2 rejection text with column errors and "Upload corrected workbook"; S11.3 summary and "Set {emirate} live"; S11.4 live message.
 
 ## Out of scope
-Editing the manual after it is live (S10).
+Editing the manual after it is live (S10). Raising the change request itself (outside the platform).
 
 ## Done
 - [ ] README §5 checklist
-- [ ] Q6 answer written here and the S11.4 text adjusted

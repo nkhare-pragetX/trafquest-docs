@@ -3,7 +3,7 @@
 **Branch:** `feature/fe-s17-rule-history` · **Depends on:** S16 · **Status:** see [README](README.md) §2
 
 ## Goal
-An audit trail of every rule event, each rule's versions, a comparison between versions, restore of an old version, and where a rule was applied.
+An audit trail of every rule event, each rule's versions, a comparison between two versions, restore of an old version, and where a version was applied. Versions are only added, never overwritten.
 
 ## Design
 | Case | File | State |
@@ -12,39 +12,45 @@ An audit trail of every rule event, each rule's versions, a comparison between v
 | S17.1 | `project/RuleHistory-Compare.dc.html` | Compare v1 with v3 |
 
 ## Route
-`/admin/rules/history?rule=<id>&stage=&action=&q=`. Linked from C01 "Set by rule", C03c "Open in Rule history", S06 section 5, S16.
+`/admin/rules/history?rule=<id>&v=<n>&from=&to=&stage=&action=&q=`. Linked from C01 "Set by rule", C03c "Open in Rule history", S06 section 5, S12, S13, S16.
 
 ## Build
-`src/pages/admin/rule-history/RuleHistoryPage.jsx`:
-- Filters: stage, action, search. In the URL.
-- Event log table: When | Rule | Action | User | From RFP (link to that RFP).
-- Versions panel for the selected rule: list of versions with text and scope.
-- S17.1 Compare: "From" and "To" selects; a side-by-side or inline diff, with text markers for added and removed words.
-- "Restore as new version" on an old version (confirm).
-- "Where applied": RFPs the rule changed, with links.
+`src/pages/admin/rule-history/RuleHistoryPage.jsx`. `<h1>` "Rule history" and the intro "Every change to every rule. Versions are only added, never overwritten; restoring an old version creates a new one and runs the same checks as a new rule."
+- **Filters** (in the URL): "Stage" pills "All", "Step 1", "Step 3", "Steps 4 and 5", "Step 7"; "Action" pills "All", "Created", "Edited", "Conflicts" (events "Conflict left open"), "Retired", "Restored"; search "Rule, user or RFP".
+- **Event log** table "When | Rule | Action | User | From RFP". Rule is a button "{id} v{n}" that selects the rule, with a one-line note under it (for example "Scope widened from Dubai manual only to All RFPs"); Action is a tag; From RFP links to that RFP ("-" when none). Empty: "No changes match these filters."
+- **Versions panel** for the selected rule: `<h2>` "{id} versions" and "Pick two versions to compare." One row per version: "v{n}", "{initials}, {date}", status tag ("Active", "Retired", "Conflict open"), "From" and "To" buttons (pressed state), and "Restore as new version" on every version except the latest. Default compare: the latest version against the one before.
+- **Compare** (S17.1): table "Field | v{from} | v{to}" with rows "When", "Then", "Scope", "Status"; a changed field is marked with text as well as a highlight.
+- **Where applied**: "Where v{to} was applied", one line per RFP and field ("RFP-… · {field}"), each a link to that RFP field (FRD AC-RU-05); empty "Not applied to any RFP yet."
+- **Restore**: runs the rule checks; toast "v{old} restored as v{new}. The rule checks passed; it applies from the next RFP." A "Restored" event is added ("v{old} restored after the rule checks passed"). If the restored version clashes with an active rule, it is not activated and becomes an open conflict (FRD A2): show the conflict and link to S16 Open conflicts.
 
 ## API (proposed)
 | Method | Path | Use |
 |---|---|---|
-| GET | `/rules/events?ruleId=&stage=&action=&q=&page=` | Event log |
-| GET | `/rules/{id}/versions` | Versions |
-| POST | `/rules/{id}/versions/{v}/restore` | New version |
-| GET | `/rules/{id}/applications` | Where applied |
+| GET | `/rules/events?ruleId=&stage=&action=&q=&page=` | Event log `{ at, ruleId, version, stage, action, user, rfp?, note }` |
+| GET | `/rules/{id}/versions` | Versions `{ v, when, then, scope, status, by, at }` |
+| POST | `/rules/{id}/versions/{v}/restore` | New version; 409 `RULE_CONFLICT` → conflict ID |
+| GET | `/rules/{id}/versions/{v}/applications` | Where applied (RFP, field) |
 
 ## Mock data
-Invented rule `R-900` with versions v1–v3, eight events, three RFPs where applied.
+Invented rule IDs with 1–3 versions each (one with v1–v3 where the scope widens in v3), eight events across the five actions, initials as users, a few invented RFP numbers where applied.
 
 ## States
-Loading, empty ("No events match these filters."), error; restore busy; compare with the same version selected shows "Pick two different versions."
+Loading, empty ("No changes match these filters."), error; restore busy; restore conflict.
 
 ## Validation
-From and To must differ.
+None in the browser; restore checks run on the server.
 
 ## Accessibility
-Diff uses `<ins>` and `<del>` with visible text labels; event table has a caption.
+- Filter pills expose their pressed state; the event table has a caption.
+- Compare marks changed fields with visible text ("Changed"), not colour only.
+- From/To buttons are named with the version ("Compare from v1").
 
 ## Tests
-Filters update the URL; `?rule=` selects the rule; S17.1 compare shows the diff; restore confirm posts; where-applied links.
+- Filters update the URL and the table; search by rule, user or RFP; empty message.
+- `?rule=` selects the rule; clicking a rule in the log selects it.
+- S17.1: from v1 to v3 (Stage filter "Step 3") shows When and Scope as changed, Then and Status unchanged; Where applied lists v3's RFPs.
+- Restore posts, adds the event and shows the toast; a restore conflict links to S16.
+- The latest version has no "Restore as new version".
 
 ## Out of scope
 Editing rules (S16 and C03c).

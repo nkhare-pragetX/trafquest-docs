@@ -8,7 +8,7 @@ One session = one PR into `develop`. Do the sessions in the order below. Start a
 
 | Source | Use it for |
 |---|---|
-| Design: "TrafQuest Platform Screens" artifact, https://claude.ai/artifact/ADYK55XTPHeHtSc8xo9S79 | Layout, text, states. **Read-only: never edit or comment on it.** Start at S00 (screen map). |
+| Design: "TrafQuest Platform Screens" artifact, https://claude.ai/artifact/ADYK55XTPHeHtSc8xo9S79 (sessions checked against version `1797332488-b4da`, 15 December 2026) | Layout, text, states. **Read-only: never edit or comment on it.** Start at S00 (screen map). |
 | `../../Business_documents/TrafQuest Trip-Gen FRD.docx` | Behaviour and rules (FR-/AC- IDs, CR-01 and CR-02). |
 | `../../Business_documents/TG Rule Book (1).md.pdf` | Domain words: manual, class, unit, Plan B, level, flags. |
 
@@ -16,8 +16,19 @@ One session = one PR into `develop`. Do the sessions in the order below. Start a
 - S01–S17 are screens. Build each screen **once**.
 - A row titled "S06.3 Case of S06: …" is the **same screen in one state**. It is not a new page and not a new route. Build it as a state of its screen and use it as a test case.
 - C01–C06 are shared components. They are built once and used inside screens. The chat (C03) is on every signed-in screen except S01.
-- The design file for each screen and case is named in each session (for example `Review-SourceConflict.dc.html`).
-- The design is a mock: its sample data, mock-only logic and missing loading states are not requirements. The FRD and the session file decide behaviour.
+- The design file for each screen and case is named in each session as `project/<File>.dc.html` (for example `project/Review-SourceConflict.dc.html`). Case names are the board titles on the canvas; where a file's own `<title>` differs, the board title wins.
+- A case file is its base screen opened in a preset state. The base file holds all the markup and texts.
+- The design is a mock: its sample data, mock-only logic and missing loading states are not requirements. Code in a design file that its page never renders (for example the nine review sections and change dialogs left in `Review.dc.html`) is not part of the design. The FRD and the session file decide behaviour.
+
+**Screen numbers: design vs FRD.** The design (v3 single flow) renumbered the engineer flow; the FRD still uses the old numbers. Sessions use the design numbers.
+
+| Design | FRD (old) |
+|---|---|
+| S02 Records dashboard and upload; S02.1 Uploading | S02 RFP workspace; S02.1 Add a late document |
+| S03 Development: documents and Calculate trips; S03.1 Add document | S03 Extraction progress |
+| S04 Processing: progress and each document checked; S04.1 Processing complete | S04 Needs input (S04.1–S04.7) |
+| S06 Flags: result and every flag on one page (S06.1–S06.14) | S06 Review (nine sections) |
+| No board (Q11) | S07 Generating (S07.1, S07.2) |
 
 ## 2. Order, dependencies and status
 
@@ -37,34 +48,32 @@ Status values: Not started · In progress · Done · **Blocked** (waits on an op
 | 10 | [C03a Chat shell](C03a-chat-shell.md) | `feature/fe-c03a-chat-shell` | F05 | Not started |
 | 11 | [C03b Chat commands: /help, /correct, /source](C03b-chat-commands.md) | `feature/fe-c03b-chat-commands` | C03a, C02 | Not started |
 | 12 | [C03c Chat teach mode](C03c-chat-teach-mode.md) | `feature/fe-c03c-chat-teach` | C03b | Not started |
-| 13 | [C05 Conflict card](C05-conflict-card.md) | `feature/fe-c05-conflict-card` | C03c | Not started (use in the chat **Blocked**, Q2) |
-| 14 | [S01 Login](S01-login.md) | `feature/fe-s01-login` | F05 | Not started (S01.2–S01.4 Blocked, Q1) |
-| 15 | [S02a RFP workspace: list](S02a-workspace-list.md) | `feature/fe-s02a-workspace-list` | F05, C03a | Not started |
-| 16 | [S02b RFP workspace: intake](S02b-workspace-intake.md) | `feature/fe-s02b-workspace-intake` | S02a | Not started |
-| 17 | [S03 Extraction progress](S03-extraction-progress.md) | `feature/fe-s03-progress` | S02a | Not started |
-| 18 | [S05 Closed record](S05-closed-record.md) | `feature/fe-s05-closed-record` | S02a | Not started |
-| 19 | [S04a Needs input: missing data](S04a-needs-input-missing-data.md) | `feature/fe-s04a-needs-input` | C01, C04, S02a | Not started |
-| 20 | [S04b Needs input: no reply and no manual](S04b-needs-input-resolutions.md) | `feature/fe-s04b-needs-input-resolutions` | S04a | Not started |
-| 21 | [S06a Review: shell and section navigation](S06a-review-shell.md) | `feature/fe-s06a-review-shell` | C01, C03b | Not started |
-| 22 | [S06b Review: sections 1–3](S06b-review-sections-1-3.md) | `feature/fe-s06b-review-sections-1-3` | S06a | Not started |
-| 23 | [S06c Review: sections 4–6, change dialogs](S06c-review-sections-4-6.md) | `feature/fe-s06c-review-sections-4-6` | S06b | Not started |
-| 24 | [S06d Review: sections 7–9, flags and email](S06d-review-sections-7-9.md) | `feature/fe-s06d-review-sections-7-9` | S06c, C04 | Not started |
-| 25 | [S06e Review: proceed gate, versions, reopen](S06e-review-gate-versions.md) | `feature/fe-s06e-review-gate` | S06d | Not started |
-| 26 | [S07 Generating outputs](S07-generating.md) | `feature/fe-s07-generating` | S06e | Not started |
-| 27 | [S08a Output: TG sheet, fields, approve](S08a-output-tg-sheet-approve.md) | `feature/fe-s08a-output` | S07, C01 | Not started |
-| 28 | [S08b Output: proposal and cover email](S08b-output-proposal.md) | `feature/fe-s08b-output-proposal` | S08a, C04 | Not started |
-| 29 | [S08c Output: edit proposal with AI](S08c-output-proposal-ai-edit.md) | `feature/fe-s08c-proposal-ai-edit` | S08b | Not started |
-| 30 | [S09 Admin home and admin navigation](S09-admin-home.md) | `feature/fe-s09-admin-home` | F05, C03a | Not started |
-| 31 | [S10a Rates: class tree and editor](S10a-rates-tree-editor.md) | `feature/fe-s10a-rates-editor` | S09 | Not started |
-| 32 | [S10b Rates: add class, draft, publish, import](S10b-rates-draft-publish.md) | `feature/fe-s10b-rates-publish` | S10a | Not started |
-| 33 | [S11 Onboard an emirate](S11-onboard-emirate.md) | `feature/fe-s11-onboard-emirate` | S09 | Not started |
-| 34 | [S12 Location exceptions](S12-location-exceptions.md) | `feature/fe-s12-location-exceptions` | S09 | Not started |
-| 35 | [S13 Land-use dictionary](S13-land-use-dictionary.md) | `feature/fe-s13-dictionary` | S09 | Not started |
-| 36 | [S14 Templates](S14-templates.md) | `feature/fe-s14-templates` | S09 | Not started |
-| 37 | [S15a Settings: calculation, bands, deployment](S15a-settings.md) | `feature/fe-s15a-settings` | S09 | Not started |
-| 38 | [S15b Settings: users](S15b-users.md) | `feature/fe-s15b-users` | S15a | Not started |
-| 39 | [S16 Rules and open conflicts](S16-rules.md) | `feature/fe-s16-rules` | S09, C03c, C05 | Not started |
-| 40 | [S17 Rule history](S17-rule-history.md) | `feature/fe-s17-rule-history` | S16 | Not started |
+| 13 | [C05 Conflict card](C05-conflict-card.md) | `feature/fe-c05-conflict-card` | C03c | Not started |
+| 14 | [S01 Login](S01-login.md) | `feature/fe-s01-login` | F05 | Not started |
+| 15 | [S02a RFP workspace: records dashboard](S02a-workspace-list.md) | `feature/fe-s02a-workspace-list` | F05, C03a | Not started |
+| 16 | [S02b RFP workspace: upload and revision](S02b-workspace-intake.md) | `feature/fe-s02b-workspace-intake` | S02a | Not started |
+| 17 | [S03 Development: documents and Calculate trips](S03-development.md) | `feature/fe-s03-development` | S02a | Not started |
+| 18 | [S04 Processing: progress and each document checked](S04-processing.md) | `feature/fe-s04-processing` | S03 | Not started |
+| 19 | [S05 Closed record](S05-closed-record.md) | `feature/fe-s05-closed-record` | S02a | Not started |
+| 20 | [S06a Flags: page, result and flag list](S06a-flags-page.md) | `feature/fe-s06a-flags-page` | C01, C02, C03b | Not started |
+| 21 | [S06b Flags: Fix in the chat](S06b-flags-fix-in-chat.md) | `feature/fe-s06b-flags-fix` | S06a, C03b, C03c | Not started |
+| 22 | [S06c Flags: missing information, skipped documents, assumption email](S06c-flags-missing-and-assumption.md) | `feature/fe-s06c-flags-missing` | S06b, C04 | Not started |
+| 23 | [S06d Flags: proceed gate, versions, reopen, chat cases](S06d-flags-gate-versions.md) | `feature/fe-s06d-flags-gate` | S06c, C05 | Not started |
+| 24 | [S07 Generating outputs](S07-generating.md) | `feature/fe-s07-generating` | S06d | **Blocked** (Q11) |
+| 25 | [S08a Output: TG sheet, fields, approve](S08a-output-tg-sheet-approve.md) | `feature/fe-s08a-output` | S06d, C01 | Not started |
+| 26 | [S08b Output: proposal and cover email](S08b-output-proposal.md) | `feature/fe-s08b-output-proposal` | S08a | Not started |
+| 27 | [S08c Output: edit proposal with AI](S08c-output-proposal-ai-edit.md) | `feature/fe-s08c-proposal-ai-edit` | S08b | Not started |
+| 28 | [S09 Admin home and admin navigation](S09-admin-home.md) | `feature/fe-s09-admin-home` | F05, C03a | Not started |
+| 29 | [S10a Rates: class tree and editor](S10a-rates-tree-editor.md) | `feature/fe-s10a-rates-editor` | S09 | Not started |
+| 30 | [S10b Rates: add class, draft, publish, import](S10b-rates-draft-publish.md) | `feature/fe-s10b-rates-publish` | S10a | Not started |
+| 31 | [S11 Onboard an emirate](S11-onboard-emirate.md) | `feature/fe-s11-onboard-emirate` | S09 | Not started |
+| 32 | [S12 Location exceptions](S12-location-exceptions.md) | `feature/fe-s12-location-exceptions` | S09 | Not started |
+| 33 | [S13 Land-use dictionary](S13-land-use-dictionary.md) | `feature/fe-s13-dictionary` | S09 | Not started |
+| 34 | [S14 Templates](S14-templates.md) | `feature/fe-s14-templates` | S09 | Not started |
+| 35 | [S15a Settings: calculation, bands, deployment](S15a-settings.md) | `feature/fe-s15a-settings` | S09 | Not started |
+| 36 | [S15b Settings: users](S15b-users.md) | `feature/fe-s15b-users` | S15a | Not started |
+| 37 | [S16 Rules and open conflicts](S16-rules.md) | `feature/fe-s16-rules` | S09, C03c, C05 | Not started |
+| 38 | [S17 Rule history](S17-rule-history.md) | `feature/fe-s17-rule-history` | S16 | Not started |
 
 Sessions with the same dependencies can run in parallel (for example S11–S15 after S09).
 
@@ -82,30 +91,34 @@ Sessions with the same dependencies can run in parallel (for example S11–S15 a
 
 | # | Question | Design says | FRD says | Affects |
 |---|---|---|---|---|
-| Q1 | Password reset | S01.2–S01.4: emailed reset link (72 hours), expired-link page | E1/A3: no email; a colleague sets a new password in Admin, Settings, Users | S01 cases 2–4 |
-| Q2 | Where a rule conflict is decided | S06.13: in the chat, on the conflict card (Keep / Replace / Narrow / Decide later) | E13/A2: the chat only reports the clash and links to Admin, Rules, Open conflicts | C05, C03c, S16 |
-| Q3 | Chat threads | One message stream per screen | One thread per RFP plus one general thread (FR-CL-01) | C03a |
+| Q1 | Password reset | **Resolved:** S01.2 "Ask a colleague to set a new password for you in Admin, Settings, Users. The platform sends no reset email or link." | E1/A3: no email; a colleague sets a new password | S01 |
+| Q2 | Where a rule conflict is decided | **Resolved:** S06.13 card says "Saved as Conflict open and not applied. Resolve it in Admin, Rules, Open conflicts." with "Open conflicts in Rules"; no decide buttons in the chat. (The S00 map row still says "decide in the chat"; the drawn case wins.) | E13/A2: the chat only reports the clash and links to Admin, Rules, Open conflicts | C05, C03c, S06d, S16 |
+| Q3 | Chat threads | **Resolved:** the C03 board says "One thread per RFP plus one general thread." | One thread per RFP plus one general thread (FR-CL-01) | C03a |
 | Q4 | Rate edits while an RFP is processing | Not shown | **Decided (FRD update):** while any RFP is processing, the rate edit and publish controls are disabled and "Rate change is blocked till the current process is completed" is shown; the controls return when processing ends | S10a, S10b |
-| Q5 | Template assets | S14: front page, letterhead and footer uploads | Not in the FRD | S14 |
-| Q6 | "Notified" when an emirate goes live (S11.4) | Says waiting RFPs were notified | No email; in-app only | S11 |
-| Q7 | Where the CBD sector list is edited | S12 treats a CBD as a location exception | E5: the final CBD list (rule book Step 1 table, ITC Circular 2024-TIS-0078) is "held in Admin"; no screen is named. Location exceptions resolve a location to an emirate (Al Marjan, Al Hamra → Ras Al Khaimah) | S12, S10 |
+| Q5 | Template assets | S14: front page, letterhead and footer uploads, and a "Template name" field | Not in the FRD | S14 |
+| Q6 | "Notified" when an emirate goes live (S11.4) | **Resolved:** S11.4 says waiting RFPs "were recalculated" (in-app) | No email; in-app only | S11 |
+| Q7 | Where the CBD sector list is edited | **Partly resolved:** S12 has a section "CBD sectors (Abu Dhabi manual)" with "View the full sector list" and "Edit the list"; the editor itself is not drawn | E5: the final CBD list (rule book Step 1 table, ITC Circular 2024-TIS-0078) is "held in Admin" | S12 |
+| Q8 | Status names | S02: Uploaded, Processing, Processing failed, Flags to review, Flags cleared: generate proposal, Proposal generated: approval required, Proposal approved, Closed | Extracting, Extraction failed, Needs input, Awaiting review, Ready for approval, Generation failed, Drafted, Closed | S02a, S03, S04, S08a, backend |
+| Q9 | Missing information and the no-manual stop | No Needs input screen. The run completes with a provisional result; missing values and skipped documents are flags (S06.14). No screen for an emirate with no default manual (only "Close as not quotable" on S03) | E5/E9: stop before any calculation for four missing-data cases and for Ajman, Umm Al Quwain, Fujairah; resolve on Needs input (client email, professional figure, wait, close; correct the emirate, change reference data, close) | S03, S04, S06c, backend |
+| Q10 | Accepted upload types | **Resolved:** the design now lists "PDF, scanned PDF, DOCX, XLSX, or the whole pack as one ZIP up to 100 MB" (no Outlook MSG, no DWG hint). It adds one skip reason the FRD does not name: "Password protected" | E2, CR-01, CR-02: PDF, scanned PDF, DOCX, XLSX, ZIP; DWG refused alone, skipped in a ZIP | S02b, S03, S04, S06c (backend: confirm password-protected files are skipped and flagged) |
+| Q11 | S07 Generating | No board; S00 calls S07 a status view of a back-end step; "Proceed to output" links straight to `Output.dc.html`; proposal generation progress is S08.7 | S07 Generating with S07.1 retrying and S07.2 failed | S07 (S06d goes to S08, as the design links it) |
+| Q12 | Overrides outside flags | Only Fix on a flag, through `/correct` with "Note (required)". No change dialogs, no screen action for grouping, no grouping review on the workspace | The engineer can override emirate, manual, rate variant, classification and grouping with a reason; a grouping change is committed by an explicit screen action on S02 and S06 (E5–E7, E15) | S06a, S06b, S02a |
+| Q13 | Admin details the design draws differently | S10b shows a count of affected RFPs and blocks publish only on empty rates; S12 has no blocked-save state; S16 and S17 show applied RFPs as text or a count; S15 has no page confidence threshold; S13 is add-only | FR-AD-03 lists affected RFPs and blocks an In share outside 0 to 1; FR-AD-06 blocks a conflicting save on S12 and S13; AC-RU-05 links applied RFPs; E3 page confidence threshold in Settings; dictionary edits and aliases | S10b, S12, S13, S15a, S16, S17 (sessions keep the FRD and note each difference) |
+| Q14 | FRD text that assumes the old Review sections | S06 has no sections: the chat header reads "… · development …, plot …[ · fixing: …]"; no "n low" per section; the change dialog (with "Teach a rule") is left in `Review.dc.html` but nothing opens it | E13 "the RFP and section in view"; FR-EX-07 Low count per review section; FR-CM-06 teach from a class change; E13/FR-CL-04 "confirmations reset" (the Decided table says nothing resets) | C03a, C03b, C03c, C06, S06a |
+| Q15 | Keep me signed in | S01 has no such control | FR-AL-06: the user can choose Keep me signed in | S01, F05 (F05 sends `keepSignedIn`; S01 keeps the design until decided) |
 
 Until a question is answered, build the parts that do not depend on it, and mark the rest as **Blocked** in §2.
 
-### Decided by the FRD update of 15 December 2026 (the design was drawn before it; follow the FRD)
+### Decided by the FRD update of 15 December 2026 (still apply)
 
-| Topic | Design shows | Build this (FRD) | Sessions |
-|---|---|---|---|
-| Section confirmation | "Confirm section" on Review sections 1 and 2; gate needs them confirmed | No confirmation steps. Jurisdiction, development type, grouping and clear class matches are applied and shown; the engineer reviews only flags and can override. Gate: no early stop open and every flag reviewed (FR-OP) | S06a, S06b, S06e, C01, C03b |
-| Override reason | Change emirate / development type without a reason | Overrides of emirate, manual, rate variant, classification or grouping need a reason (audited) | S06b |
-| Manual and rate variant override | Only "Change emirate" | The engineer can also override the manual and the rate variant (E5) | S06b |
-| "Resets confirmations" texts | Change dialogs and toasts say confirmations reset | Nothing to reset; a change recalculates from its step | S06a–S06d, C03b |
-| Jurisdiction facts | Emirate, manual, variant, exceptions | Al Ain and Al Dhafra are regions of Abu Dhabi. Five Abu Dhabi rate variants (Abu Dhabi CBD / non-CBD, Al Ain CBD / non-CBD, Al Dhafra); Ras Al Khaimah uses Al Ain non-CBD rates with its own levels; Sharjah uses the Dubai manual. Show region and the sector that decided the variant | S06b |
-| Upload types | PDF, DOCX, XLSX | PDF, scanned PDF, DOCX, XLSX (CR-02) and ZIP up to 100 MB (CR-01). A DWG on its own is refused with a message asking for a PDF export | S02b |
-| Files not read | Not shown | Every file the platform cannot read (DWG in a zip, password protected, corrupt, hidden sheet, old .xls) is listed with its reason on Extraction progress and Review; never skipped silently | S03, S06a |
-| Workbook sources | Page numbers only | An XLSX value shows file, sheet and cell instead of a page; a file from a zip shows its folder path | C01 |
-| Threshold edge | Not shown | A governing figure exactly on a threshold goes to the upper band and is still flagged (review band) | S06d |
-| Early stops | Missing data and no manual | Only four missing-data stops (no GFA or units at all, BUA with no parking shown, marina with no berth count, Dubai hotel given only as rooms or keys) and the no-manual stop (Ajman, Umm Al Quwain, Fujairah). Any other missing quantity is assumed from the Plan B ladder and flagged | S04a, S04b |
+The design now matches the FRD on section confirmation (none), "recalculated from Step n" texts, files not read (S04 and S06.14) and ZIP/XLSX upload. These still need the FRD rule:
+
+| Topic | Build this (FRD) | Sessions |
+|---|---|---|
+| Lone DWG | A DWG uploaded on its own is refused with a message asking for a PDF export; inside a ZIP it is skipped and flagged. The design no longer draws DWG, so these texts are ours | S02b, S03, S04, S06c |
+| Workbook sources | An XLSX value shows file, sheet and cell instead of a page; a file from a zip shows its folder path | C01 |
+| Threshold edge | A governing figure exactly on a threshold goes to the upper band and is still flagged (review band) | S06a (server-decided) |
+| Jurisdiction facts | Al Ain and Al Dhafra are regions of Abu Dhabi; five Abu Dhabi rate variants; Ras Al Khaimah uses Al Ain non-CBD rates with its own levels; Sharjah uses the Dubai manual | Mock data, C01 source texts, S10a |
 
 ## 5. Standard done checklist (applies to every session)
 

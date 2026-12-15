@@ -3,49 +3,57 @@
 **Branch:** `feature/fe-s08c-proposal-ai-edit` · **Depends on:** S08b · **Status:** see [README](README.md) §2
 
 ## Goal
-Engineers improve the proposal wording by asking the AI in a side panel, see each change, and undo it. The AI must never change a number from the calculation.
+Engineers improve the proposal wording by asking the AI in a side panel, see each changed section highlighted, and undo it. The AI never changes a number from the TG sheet.
 
 ## Design
 | Case | File | State |
 |---|---|---|
-| S08.8 | `project/Output-ProposalEdit.dc.html` | Proposal generated, edit with AI side by side |
+| S08.8 | `project/Output-ProposalEdit.dc.html` | Case of S08: Proposal generated, approval required, edit with AI |
 
 ## Route
 `/rfps/:rfpId/output?tab=proposal&edit=1`.
 
 ## Build
-- Two panes: the proposal preview (S08b) on the left; an AI edit panel on the right.
-- AI panel: instruction input (labelled, for example "What should change?"), "Apply", a list of applied edits with "Undo" for each (or the last; copy the design).
-- Changed text is highlighted in the preview, with a text marker for screen readers ("changed").
-- **Refusal**: if the request would change a number (trips, quantities, rates, level), the server refuses and the panel shows its message. Copy the design text. The browser does not try to detect numbers itself.
-- Edits are saved as versions of the proposal; leaving edit mode keeps them.
+- Two panes: the generated proposal (S08b) on the left; the aside "Edit with AI" on the right, opened by "Edit with AI" and closed by "Close" or "Hide AI chat".
+- Panel header "Edit with AI" with "Changes apply to this proposal only. Numbers come from the TG sheet and cannot be changed here."
+- Messages, newest last; first message "The proposal is ready. Tell me what to change: tone, length, wording, or a section. I will show the change on the left so you can keep or undo it."
+- Suggestion chips (from the server; design examples "Add payment terms to the fee", "Make the basis of fee shorter", "Mention a site visit in the scope"). A chip sends its text.
+- Input "Ask for a change" (placeholder "Make the basis of fee shorter") and "Send"; Enter sends.
+- Success reply "Done. I changed {section}. It is highlighted on the left; use Undo to revert it." The changed section is highlighted and shows "Edited by AI" with "Undo" (toast "{section} restored.").
+- **Refusal**: a request that would change trip numbers or the study level is refused by the server; show its reply. Design text: "I cannot change trip numbers or the study level here: they come from the approved TG sheet. Reopen the review to change them." The browser does not try to detect numbers itself.
+- While this panel is open the C03 chat button is hidden (design), so only one chat is on screen.
+- Edits are saved as versions of the proposal; closing the panel keeps them.
 
 ## API (proposed)
 | Method | Path | Use |
 |---|---|---|
-| POST | `/rfps/{id}/output/proposal/edits` | `{ instruction, baseVersion }` → new preview + edit record, or 422 `NUMBER_CHANGE_REFUSED` |
+| POST | `/rfps/{id}/output/proposal/edits` | `{ instruction, baseVersion }` → `{ reply, changedSection?, sections }` or 422 `NUMBER_CHANGE_REFUSED` with the reply |
 | POST | `/rfps/{id}/output/proposal/edits/{editId}/undo` | Undo |
-| GET | `/rfps/{id}/output/proposal/edits` | Edit history |
+| GET | `/rfps/{id}/output/proposal/edits` | Messages, suggestions and edit history |
 
 ## Mock data
-One instruction that rewrites a paragraph; one that asks to change the trip total and is refused.
+One instruction that rewrites the fee section (the S08.8 state: "Add payment terms to the fee" applied to "2. Fee"); one that asks to change the trip total and is refused.
 
 ## States
-- Applying: busy, preview dimmed with a status "Applying your change…".
+- Sending: busy Send; the proposal shows a status "Applying your change…".
 - Error: `Alert` in the panel; instruction kept.
-- 409: reload with a banner.
-- After approval (S08.3): edit mode not available.
+- 409: reload with the S08.5 banner.
+- After approval (S08.3): "Edit with AI" not available.
 
 ## Validation
 Instruction required, up to 1,000 characters.
 
 ## Accessibility
-- Highlighted changes are not colour only.
-- After Apply, focus stays in the panel and the result is announced.
-- Undo buttons say what they undo ("Undo: shorten the scope paragraph").
+- The aside is labelled "Edit with AI"; new replies are announced.
+- "Edited by AI" is text, not only a highlight colour.
+- Undo buttons say what they undo ("Undo: 2. Fee").
+- After Send, focus stays in the input.
 
 ## Tests
-Apply shows the change; Undo restores; number change refused shows the message; not available once approved.
+- S08.8: the edited section is highlighted with "Edited by AI"; Undo restores it and shows the toast.
+- A chip sends its text and shows the reply.
+- A number change is refused with the server's reply.
+- Not available once approved; the C03 chat button is hidden while the panel is open.
 
 ## Out of scope
 Free editing of the proposal text by hand (not in the design). Changing numbers (never).

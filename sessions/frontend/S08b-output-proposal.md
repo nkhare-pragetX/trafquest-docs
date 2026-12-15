@@ -1,64 +1,60 @@
 # S08b Output: proposal and cover email
 
-**Branch:** `feature/fe-s08b-output-proposal` · **Depends on:** S08a, C04 · **Status:** see [README](README.md) §2
+**Branch:** `feature/fe-s08b-output-proposal` · **Depends on:** S08a · **Status:** see [README](README.md) §2
 
 ## Goal
-Engineers pick a proposal template, generate the proposal and review it, and get a cover email to copy into their mail client.
+Engineers select a proposal template, generate the proposal with progress, and read the generated proposal and the cover email before approval.
 
 ## Design
 | Case | File | State |
 |---|---|---|
-| S08.1 | `project/Output-Proposal.dc.html` | Select a template, then generate |
-| S08.2 | `project/Output-Email.dc.html` | Cover email preview |
-| S08.7 | `project/Output-ProposalGenerating.dc.html` | Proposal generating (five tasks, Cancel) |
+| S08.1 | `project/Output-Proposal.dc.html` | Case of S08: Proposal: select a template, then generate |
+| S08.2 | `project/Output-Email.dc.html` | Case of S08: Cover email preview |
+| S08.7 | `project/Output-ProposalGenerating.dc.html` | Case of S08: Proposal generating |
 
 ## Route
 `/rfps/:rfpId/output?tab=proposal|email`.
 
 ## Build
-1. **Proposal tab**:
-   - S08.1: "Template" select (published templates from S14). "Generate" is disabled until a template is chosen, with the visible reason.
-   - S08.7: progress with five tasks (copy names from the design) and "Cancel". Poll while running.
-   - Generated: a read-only preview of the proposal (rendered as **safe structured content** from the API, or a PDF preview; never raw HTML injected into the page). "Download" after approval only (S08a). "Edit with AI" opens S08c.
-   - Changing the template after generation asks to regenerate.
-2. **Cover email tab** (S08.2): C04 with the drafted cover email. **Copy only, no send.** Out-of-date banner and Redraft when the study changed.
+1. **Proposal tab, no proposal yet** (S08.1): "Proposal template" select with "Select a template" and the published proposal templates (S14); button "Generate proposal", disabled until a template is chosen; hint "Select a template to unlock Generate proposal." or, with a template, "Uses the study results and the fee table of this template. Takes about a minute."
+2. **Generating** (S08.7), a live status region: "Generating proposal from {template}" with "{pct} percent" and a bar; five tasks, each "Done", "Working" or "Waiting": "Reading the study results and the TG sheet", "Filling the template placeholders", "Writing scope and basis of fee", "Checking fee and figures against the TG sheet", "Building the document"; button "Cancel" (toast "Generation cancelled. Nothing was saved."; back to S08.1). Poll while running.
+3. **Generated**: toast "Proposal generated. Ask the AI for any change."; the status becomes "Proposal generated: approval required"; the AI panel opens (S08c). The proposal shows a title "Proposal: Traffic Impact Study, {project}", the template name, "Edit with AI" / "Hide AI chat" (S08c) and "Change template" (back to S08.1; ask before discarding edits). Sections are rendered as **safe structured content** from the API (headings and paragraphs, for example "1. Scope", "2. Fee", "3. Basis of fee", "4. Client contact"); never raw HTML injected into the page. A missing placeholder shows as "[Client contact name]" until filled in S08a.
+4. **Cover email tab** (S08.2): read-only preview with "Subject" ("Proposal: Traffic Impact Study, {project}") and "Body" ("Dear {client contact name or [Client contact name]}, please find attached our proposal for the {level} Traffic Impact Study for {project}, with the trip generation sheet. We remain available for any clarification."). The design has no Copy or Send here: the cover email is downloaded after approval (S08a, "Download cover email").
 
 ## API (proposed)
 | Method | Path | Use |
 |---|---|---|
 | GET | `/templates?kind=proposal&status=published` | Template list |
 | POST | `/rfps/{id}/output/proposal` | `{ templateId, baseVersion }` → job |
-| GET | `/rfps/{id}/output/proposal` | `{ status, tasks, templateId, preview? }` |
+| GET | `/rfps/{id}/output/proposal` | `{ status, step, tasks, templateId, sections? }` |
 | POST | `/rfps/{id}/output/proposal/cancel` | Cancel generation |
-| GET | `/rfps/{id}/output/email` / PUT | Cover email draft and edits |
-| POST | `/rfps/{id}/output/email/redraft` | New draft |
+| GET | `/rfps/{id}/output/email` | Cover email preview `{ subject, body }` |
 
-Preview format to agree with the backend: a list of blocks (heading, paragraph, table) rendered by our components is the safe default.
+Proposal format to agree with the backend: a list of blocks (heading, paragraph, table) rendered by our components is the safe default.
 
 ## Mock data
-Two invented templates ("Standard proposal", "Short proposal"); a generation job that completes in five polls; an invented cover email.
+Three invented templates in the shape of the design ("Level 2 TIS proposal, v5", "Master plan TMP proposal, v3", "Revision proposal (R1 and later), v2"); a generation job that completes in five polls; four invented proposal sections; an invented cover email.
 
 ## States
-- Templates loading, empty ("No published templates. Publish one in Admin, Templates."), error.
-- Generating: progress; Cancel asks to confirm; after cancel, back to S08.1.
+- Templates loading, empty ("No published proposal templates. Publish one in Admin, Templates."), error.
 - Generation failed: `Alert` with "Try again".
 
 ## Validation
 Template required before Generate.
 
 ## Accessibility
-- Progress tasks announced through one status line.
-- Disabled Generate has its reason as text with `aria-describedby`.
-- Proposal preview has a proper heading structure.
+- The generating block is `role="status"` `aria-live="polite"`; task changes are announced once each.
+- The disabled Generate has its reason (the hint) as text with `aria-describedby`.
+- The proposal has a proper heading structure.
 
 ## Tests
-- S08.1: Generate disabled without a template, enabled after picking.
-- S08.7: five tasks advance; Cancel confirm stops polling.
-- Preview renders blocks, and a block containing `<script>` text shows as text.
-- S08.2: Copy, no Send; Redraft when out of date.
+- S08.1: Generate disabled without a template with the hint; enabled after picking.
+- S08.7: five tasks advance (Done / Working / Waiting); Cancel stops polling and shows the toast.
+- Generated: status changes; sections render as blocks, and a block containing `<script>` text shows as text.
+- S08.2: subject and body show the client contact name, or "[Client contact name]" when empty; no Send.
 
 ## Out of scope
-Editing the proposal (S08c). Template management (S14).
+Editing the proposal (S08c). Template management (S14). Approval and downloads (S08a).
 
 ## Done
 - [ ] README §5 checklist

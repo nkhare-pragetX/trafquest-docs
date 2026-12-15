@@ -2,53 +2,56 @@
 
 **Branch:** `feature/fe-s14-templates` · **Depends on:** S09 · **Status:** see [README](README.md) §2
 
-> **Q5 open** (README §4): the design has front page, letterhead and footer uploads; the FRD does not mention them. Build template versions and placeholder mapping; leave the asset uploads until Q5 is answered.
+> **Q5 open** (README §4): the design has a "Template details and assets" block (template name, front page, letterhead and footer uploads); the FRD does not mention it. Build template versions and placeholder mapping; leave that block until Q5 is answered.
 
 ## Goal
-Admins manage the document templates used for outputs (proposal, TG sheet, emails): upload new versions, download the current one, and check that every placeholder maps to a platform field.
+Users manage the masters used for every output: upload a new version, download the current one, and map each placeholder to a data field. Placeholders without a field are not guessed; the engineer fills them on the output screen.
 
 ## Design
 | Case | File | State |
 |---|---|---|
-| S14 | `project/AdminTemplates.dc.html` | Template pills, versions, placeholder mapping |
+| S14 | `project/AdminTemplates.dc.html` | Template pills, current version, assets, placeholder mapping |
 | S14.1 | `project/AdminTemplates-NewVersion.dc.html` | New version uploaded |
 
 ## Route
 `/admin/templates?template=<id>`.
 
 ## Build
-`src/pages/admin/templates/TemplatesPage.jsx`. Copy labels and texts from the files:
-- Template pills (one per template; radio group).
-- Current version, "Download", "Upload new version" (`DropZone`, DOCX or the type the template uses).
-- S14.1: after upload, the new version with its placeholder check.
-- Placeholder mapping table: placeholder | platform field | status (mapped / unknown). Unknown placeholders block publishing the version if the design says so.
-- Asset uploads (front page, letterhead, footer): **wait for Q5**.
+`src/pages/admin/templates/TemplatesPage.jsx`. `<h1>` "Templates" and the intro "Masters for every output. A new version is read for placeholders; any placeholder without a data field is shown to the engineer on the output screen."
+- Template pills (radio group): "Proposal", "TG sheet", "Cover email", "Clarification email", "Needs-input email".
+- Current version "{template} v{n}", "Upload new version" (`DropZone`, the file type the template uses) and "Download current".
+- S14.1: after upload the version goes up by one and the file is read for placeholders; toast "New version read: {n} new placeholder found. Affected RFPs marked." The new placeholder appears in the table as "Not mapped".
+- Placeholder table "Placeholder | Data field | Status": Data field is a select (label "Data field for {placeholder}") with "Not mapped" and the platform fields (design: Project name, Client name, Study level fee, Plot location, Analyst); Status "Mapped to {field}" or "Not mapped". Changing the select saves the mapping. Unmapped placeholders do not block anything.
+- Note under the table: "Unmapped placeholders are not guessed: the engineer fills them on the output screen. Saving a new version marks affected RFPs."
+- "Template details and assets" ("Template name"; "Template front page" SVG, PNG or JPG; "Letterhead" SVG or PNG; "Letter footer" SVG or PNG): **wait for Q5**.
 
 ## API (proposed)
 | Method | Path | Use |
 |---|---|---|
 | GET | `/templates` | List with current version |
 | GET | `/templates/{id}/versions/{v}/file` | Download |
-| POST | `/templates/{id}/versions` | multipart → new version with placeholder check |
+| POST | `/templates/{id}/versions` | multipart → new version with `newPlaceholders` |
 | GET | `/templates/{id}/versions/{v}/placeholders` | Mapping table |
+| PUT | `/templates/{id}/versions/{v}/placeholders/{name}` | `{ field \| null }` |
+| GET | `/templates/fields` | Data fields for the select |
 
 ## Mock data
-Invented: "Proposal", "TG sheet", "Clarification email", "Cover email" templates; a new version with one unknown placeholder.
+Invented: the five templates with small version numbers; four placeholders with one not mapped; a new version that adds one unmapped placeholder.
 
 ## States
-Loading, error, upload progress and server rejection, placeholder check results.
+Loading, error, upload progress and server rejection, mapping save error (select returns to its last value with an error).
 
 ## Validation
 File type and size from the backend.
 
 ## Accessibility
-Pills as a radio group; upload progress text; unknown placeholders marked with text.
+Pills as a radio group; each select labelled "Data field for {placeholder}"; upload progress text; status as text, not colour only.
 
 ## Tests
-Switch template; download link; S14.1 upload shows the new version and the unknown placeholder.
+Switch template shows its version; download link; mapping a placeholder shows "Mapped to {field}"; S14.1 upload raises the version, shows the toast and the new "Not mapped" row.
 
 ## Out of scope
-Asset uploads until Q5. Editing templates in the browser.
+The "Template details and assets" block until Q5. Editing templates in the browser.
 
 ## Done
 - [ ] README §5 checklist

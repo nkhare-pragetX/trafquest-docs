@@ -3,7 +3,7 @@
 **Branch:** `feature/fe-s09-admin-home` · **Depends on:** F05, C03a · **Status:** see [README](README.md) §2
 
 ## Goal
-One page that leads to every admin area and shows what needs attention (for example open rule conflicts). Admin is open to every signed-in user; there are no roles.
+One page that leads to every admin area and shows a short status line for each (for example open rule conflicts). Admin is open to every signed-in user; there are no roles.
 
 ## Design
 | Case | File | State |
@@ -15,35 +15,45 @@ One page that leads to every admin area and shows what needs attention (for exam
 
 ## Build
 `src/pages/admin/AdminHomePage.jsx` inside `AdminLayout` (F04):
-- `<h1>` and intro text from the design.
-- Eight cards, one per area, each a link with its title, one-line description and any count the design shows (copy titles and descriptions from the file): Rates, Onboarding, Location exceptions, Dictionary, Templates, Rules, Rule history, Settings.
-- Counts come from one summary call; a card renders without its count if the count fails.
+- `<h1>` "Admin area" and the intro "Reference data and rules that every calculation reads. Open to every user. Each save is versioned and marks the RFPs it affects."
+- Eight cards in this order, each one link with a title and a one-line description (copy from the design):
+  | Card title | Target | Description in the design |
+  |---|---|---|
+  | Rates | `/admin/rates` | "Weekday and weekend rates per class, In and Out splits. Rate table v12." |
+  | Onboard an emirate | `/admin/emirates` | "Live: Dubai, Abu Dhabi. Same calculation method only." |
+  | Location exceptions | `/admin/locations` | "2 active exceptions." |
+  | Land-use dictionary | `/admin/dictionary` | "Wording and exclusion rules used in matching." |
+  | Templates | `/admin/templates` | "TG sheet, proposal, cover email and client emails. 1 unmapped placeholder." |
+  | Settings and users | `/admin/settings` | "Review band, confidence bands, Plan B ratios, users, deployment." |
+  | Rules | `/admin/rules` | "Taught in the chat. 6 active, 1 open conflict." |
+  | Rule history | `/admin/rules/history` | "Every rule change, version by version. Compare and restore." |
+- The live parts (rate-table version, live emirates, active exceptions, unmapped placeholders, active rules, open conflicts) come from one summary call; a card renders its fixed text without the live part if the call fails.
 - Register chat context (C03a) "Admin" with no RFP (so /correct is not offered).
 
 ## API (proposed)
 | Method | Path | Use |
 |---|---|---|
-| GET | `/admin/summary` | Counts for the cards, for example `{ openConflicts, draftRates, publishedManuals }` |
+| GET | `/admin/summary` | `{ rateTableVersion, liveEmirates: string[], activeExceptions, unmappedPlaceholders, activeRules, openConflicts }` |
 
 ## Mock data
-Invented counts: 2 open conflicts, 1 draft rate table, 2 published manuals.
+Invented values in the design's shape: rate table v12, live Dubai and Abu Dhabi, 2 active exceptions, 1 unmapped placeholder, 6 active rules, 1 open conflict.
 
 ## States
-- Summary loading: count placeholders; cards are usable at once.
-- Summary error: cards without counts, plus a small note "Counts could not be loaded."
+- Summary loading: placeholders for the live parts; cards are usable at once.
+- Summary error: cards with their fixed text only, plus a small note "Counts could not be loaded."
 
 ## Validation
 None.
 
 ## Accessibility
-- Each card is one link (no nested interactive elements); the count is part of the link text ("Rules, 2 open conflicts").
+- Each card is one link (no nested interactive elements); title and description are the link text ("Rules. Taught in the chat. 6 active, 1 open conflict.").
 - Card grid is a list.
 
 ## Tests
-Eight links with the right targets; counts from the mock; summary error still shows cards.
+Eight links with the right titles, order and targets; live parts from the mock; summary error still shows cards.
 
 ## Out of scope
-The areas themselves.
+The areas themselves. The header "Local mode" badge (F04, driven by S15a's deployment mode).
 
 ## Done
 - [ ] README §5 checklist

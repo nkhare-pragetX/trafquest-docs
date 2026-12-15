@@ -1,78 +1,90 @@
-# S02a RFP workspace: list
+# S02a RFP workspace: records dashboard
 
 **Branch:** `feature/fe-s02a-workspace-list` · **Depends on:** F05, C03a · **Status:** see [README](README.md) §2
 
 ## Goal
-The home screen after sign-in: every RFP in one table with its status, and one clear next action per row. Engineers also export audit logs from here.
+The home screen after sign-in: every RFP in one table with its status and one clear next action per row, including approved and closed studies. Engineers also export audit logs from here.
 
 ## Design
 | Case | File | State |
 |---|---|---|
-| S02 | `project/Workspace.dc.html` | All RFPs table (intake area is S02b) |
-| S02.4 | `project/Workspace-Studies.dc.html` | Ready and drafted studies |
-| S02.5 | `project/Workspace-Export.dc.html` | Export audit logs |
+| S02 | `project/Workspace.dc.html` | S02 Records dashboard and upload: the "All RFPs" table (the upload area is S02b) |
+| S02.4 | `project/Workspace-Studies.dc.html` | Case of S02: Studies by status (filter "Approved" selected) |
+| S02.5 | `project/Workspace-Export.dc.html` | Case of S02: Export audit logs (row menu open, two rows selected) |
 
 ## Route
-`/rfps`. Filter, search and page live in the URL query (`?status=needs-input&q=marsa`) so they survive reload and back.
+`/rfps`. Filter and search live in the URL query (`?status=review&q=example`) so they survive reload and back.
 
 ## Build
-`src/pages/workspace/WorkspacePage.jsx` (S02b adds the intake panel above the table):
-- Heading "All RFPs". Filter pills by status (one per status below, plus "All") with counts. Search by RFP reference or development name.
-- Table columns: Select (checkbox) | RFP | Development | Status | Governing trips | Level | Open flags | Open | More.
-  - Governing trips: number and period, for example "PM 527". Blank until calculated.
-  - Open: the action for the status:
+`src/pages/workspace/WorkspacePage.jsx` (S02b adds the upload area above the table):
+- Page heading "RFP workspace"; intro "Start a new RFP or act on an existing one. Every RFP, including approved and closed studies, stays listed here."
+- Section heading "All RFPs" with the bulk button "Export audit logs ({n})".
+- Filter pills with counts, in this order: "All", "Uploaded", "Processing", "Flags to review", "Generate proposal", "Approval required", "Approved", "Closed" (label + " ({count})"). Search field "Search RFP or development" (matches reference, RFP name and development).
+- Table columns: Select | RFP | Development | Status | Governing trips | Level | Open flags | Open | More.
+  - RFP: reference and name, for example "RFP-0000-151 Example Tower".
+  - Governing trips, Level and Open flags show "-" until calculated.
+  - Status (badge text) and the Open action:
 
-    | Status | Action | Goes to |
-    |---|---|---|
-    | Extracting | Progress view | `/rfps/:id/progress` (S03) |
-    | Extraction failed | Retry extraction | posts a retry, then S03 |
-    | Needs input | Resolve | `/rfps/:id/needs-input` (S04) |
-    | Awaiting review | Review | `/rfps/:id/review` (S06) |
-    | Generation failed | Retry generation | posts a retry, then S07 |
-    | Ready for approval | Output | `/rfps/:id/output` (S08) |
-    | Drafted | Open study | `/rfps/:id/output` (S08) |
-    | Closed | Record | `/rfps/:id/closed` (S05) |
-- S02.4: "Ready for approval" and "Drafted" rows as above.
-- S02.5: select rows, bulk button "Export audit logs ({n})". Row "More" menu (F03 `Menu`) → "Export audit log", which asks: "Frozen snapshot" (as approved) or "Working copy" (current state). Exports download a file from the API.
-- Statuses refresh: poll the list every 15 seconds while any row is Extracting or generating, and stop when none are.
+    | Status (design text) | Filter pill | Open action | Goes to |
+    |---|---|---|---|
+    | Uploaded | Uploaded | Open | `/rfps/:id` (S03 Development) |
+    | Processing | Processing | Progress | `/rfps/:id/progress` (S04) |
+    | Processing failed | Processing | Retry processing (button) | posts a retry, then S04 |
+    | Flags to review | Flags to review | Review flags | `/rfps/:id/review` (S06) |
+    | Flags cleared: generate proposal | Generate proposal | Output | `/rfps/:id/output?tab=proposal` (S08.1) |
+    | Proposal generated: approval required | Approval required | Review proposal | `/rfps/:id/output?tab=proposal` (S08.8) |
+    | Proposal approved | Approved | Open | `/rfps/:id/output` (S08.3) |
+    | Closed | Closed | Record | `/rfps/:id/closed` (S05) |
+
+    These are the design's status texts. The FRD status list differs (README §4, Q8): map the API status to these labels in one place (`src/features/rfps/status.js`).
+- Retry processing: toast "{action} started for {reference}" (design: "Retry processing started for RFP-…").
+- S02.5 **Export**:
+  - Row "More" menu (F03 `Menu`) with one item "Export audit log" and a note under it. The export type follows the status, the user does not choose it: "Proposal approved" and "Closed" → note "Frozen snapshot"; other calculated statuses → "Working copy, not frozen"; "Uploaded", "Processing", "Processing failed" → item disabled, note "Available after processing".
+  - Row toast: "Audit log for {reference} downloaded (frozen snapshot)." or "(working copy, not frozen)."
+  - Select checkboxes are disabled for rows that cannot be exported. Bulk button "Export audit logs ({n})" (disabled at 0) downloads one zip; toast "{n} audit logs downloaded as one zip." and clears the selection.
+- S02.4: the "Approved" filter shows the approved studies, each with "Open".
+- Statuses refresh: poll the list every 15 seconds while any row is "Processing", and stop when none are.
 
 ## API (proposed)
 | Method | Path | Use |
 |---|---|---|
-| GET | `/rfps?status=&q=&page=&pageSize=` | Rows `{ id, reference, development, status, governing: { trips, period } \| null, level \| null, openFlags }`, counts per status, total |
-| POST | `/rfps/{id}/extraction/retry` | Retry extraction |
-| POST | `/rfps/{id}/generation/retry` | Retry generation |
-| POST | `/rfps/audit-logs/export` | `{ rfpIds, variant: 'snapshot' \| 'working' }` → file download |
+| GET | `/rfps?status=&q=` | Rows `{ id, reference, name, development, status, governing: { trips, period } \| null, level \| null, openFlags \| null }` and counts per filter |
+| POST | `/rfps/{id}/processing/retry` | Retry processing |
+| POST | `/rfps/{id}/audit-log/export` | One file; the server picks snapshot or working copy from the status |
+| POST | `/rfps/audit-logs/export` | `{ rfpIds }` → one zip |
 
 ## Mock data
-12 invented RFPs covering every status, references `RFP-0000-001`…, invented development names. At least one row each with no governing value and with open flags.
+Nine invented RFPs, one per status in the table above (two "Proposal approved"), references `RFP-0000-1xx`, invented development names. Rows before calculation show "-" for trips, level and flags.
 
 ## States
 - Loading: table skeleton (5 rows).
-- Empty (no RFPs at all): "No RFPs yet. Create one with New RFP above." (points to S02b).
-- Empty filter result: "No RFPs match these filters." with "Clear filters".
+- Empty filter or search result: "No RFPs match this filter." (design text).
+- Empty (no RFPs at all): same table area with "No RFPs yet. Upload the first one above." (not in the design; points to S02b).
 - Error: `ErrorState` in place of the table.
-- Retry running: the row's action is busy; on error a toast with the message.
-- Export running: bulk button busy; on error `Alert` above the table.
+- Retry running: the row's button is busy; on error a toast with the message.
+- Export running: the menu item or bulk button is busy; on error `Alert` above the table.
 
 ## Validation
-Bulk export disabled with zero rows selected.
+Bulk export disabled with zero rows selected; rows that cannot be exported cannot be selected.
 
 ## Accessibility
 - Table has a caption (visually hidden) "All RFPs".
-- Row checkboxes are labelled "Select {reference}"; a header checkbox selects the visible rows.
+- Row checkboxes are labelled "Select {reference}" (design `aria-label`).
+- "More" has `aria-expanded`; the menu uses `role="menu"` / `menuitem`; Escape closes it and returns focus.
 - Status is text in a badge, not colour only.
-- Action links have names that include the RFP, for example "Review RFP-0000-001" (visually hidden suffix).
+- Action links have names that include the RFP, for example "Review flags RFP-0000-151" (visually hidden suffix).
 
 ## Tests
-- Each status shows its action and link target.
-- Filter pills and search update the URL and the rows.
-- S02.5: select two rows → "Export audit logs (2)"; More → Export asks snapshot or working copy and posts the right body.
-- Polling starts with an Extracting row and stops without one (fake timers).
+- Each status shows its badge text, action and link target (table above).
+- Filter pills show counts and filter; search filters by reference, name or development; both update the URL.
+- S02.4: "Approved" shows only approved rows.
+- S02.5: export note per status; disabled for Uploaded/Processing rows; row export toast says snapshot or working copy; bulk with two rows posts both ids and shows the zip toast.
+- Polling starts with a Processing row and stops without one (fake timers).
 - Loading, empty, filtered-empty and error states.
 
 ## Out of scope
-Intake (S02b). Deleting RFPs (not in the design).
+Upload and revision (S02b). Deleting RFPs (not in the design).
 
 ## Done
 - [ ] README §5 checklist
+- [ ] Status mapping agreed with the backend (Q8) and written here

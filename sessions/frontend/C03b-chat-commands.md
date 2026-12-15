@@ -3,38 +3,45 @@
 **Branch:** `feature/fe-c03b-chat-commands` · **Depends on:** C03a, C02 · **Status:** see [README](README.md) §2
 
 ## Goal
-Typing `/` in the chat lists commands. `/correct` changes one value on this RFP only, with a note. `/source` opens the source of a value. `/help` explains the chat.
+Typing `/` in the chat lists commands. `/correct` changes one value on this RFP only, with a note. `/source` opens the source of a value. `/help` explains the chat. **Fix** on an S06 flag opens the chat with the flag as context and `/correct` prefilled; applying it closes the flag as Fixed.
 
 ## Design
-- `project/C03-ChatAndRules.dc.html` (slash menu, /correct and /source cards).
-- `project/Review-ChatSlash.dc.html` (S06.11 chat slash menu).
+- `project/C03-ChatAndRules.dc.html` (slash menu and command table).
+- `project/Review.dc.html` chat (the /correct and /source cards): `Review-ChatSlash.dc.html` (S06.11 Chat slash menu), `Review-FixChat.dc.html` (S06.4 Fix opens the chat with the flag context), `Review-FixDone.dc.html` (S06.5 Flag closed as Fixed from the chat).
 
 ## Route
 None.
 
 ## Build
-1. **Command menu.** When the input starts with `/`, show a listbox (`aria-label="Commands"`) under the input, filtered by what is typed:
-   - `/teach`: teach a rule (C03c; shown here, built there).
-   - `/correct`: only on screens with an RFP and correctable fields.
-   - `/source`: only on screens that registered values with sources.
-   - `/help`: always.
+1. **Command menu.** When the input starts with `/` (and has no space), show a listbox (`aria-label="Commands"`) above the input, filtered by what is typed. Each row shows the command and its description (design text):
+   - `/teach` "Teach the agent a rule" (C03c; shown here, built there). Everywhere.
+   - `/correct` "Correct a value for this RFP only". Only inside an RFP, on screens with correctable fields (S06, S08 in the design).
+   - `/source` "Open the source of a value". Only on screens that registered values with sources (S06, S08).
+   - `/help` "List commands". Everywhere.
    - No match: "No command matches. Type / to see all."
-   - Sending an unknown command: reply "Unknown command. Type / to see the list."
-2. **/help**: a local reply listing the available commands for this screen, ending with "Without a command I only answer questions; I never change data."
-3. **/correct card**, inside the message list: heading "Correct a value on this RFP only"; field pills from the screen's correctable fields; "New value"; "Note (required)"; button "Apply to this RFP".
-   - Success reply: "Corrected for this RFP only, with your note. The RFP recalculated from the owning step, the same as the change dialog. To use this on future RFPs, type /teach."
+   - Sending an unknown command: toast "Unknown command. Type / to see the list."
+2. **/help**: a local reply "Commands: {command} ({description}); … . Without a command I only answer questions; I never change data." listing the commands available on this screen. (The mock lowercases each description, giving "rfp"; keep "RFP".)
+3. **/correct card**, inside the message list: heading "Correct a value on this RFP only"; field pills from the screen's correctable fields (first one picked when opened by typing `/correct`); "New value"; "Note (required)"; button "Apply to this RFP".
+   - After apply the card closes and shows "{field}: {new value}".
+   - Success reply: "Corrected for this RFP only, with your note. The RFP recalculated from the owning step. To use this on future RFPs, type /teach."
    - After success, refresh the screen's data (invalidate the RFP queries).
-4. **/source card**: "Open the source of" with one button per value the screen registered; a button opens C01 for that value through the screen.
+4. **/source card**: "Open the source of" with one button per value the screen registered (S06 mock: "Emirate of the plot", "Medical centre GFA", "Podium retail GFA"); a button opens C01 for that value through the screen.
+5. **Fix from a flag** (S06.4, S06.5). `openFix(flag)` on the chat context, called by the S06 flag's "Fix" button with `{ flagId, number, total, title, detail, fieldId }`:
+   - Opens the chat (clears the unread badge) and appends " · fixing: {flag title}" to the context line.
+   - Posts a TrafQuest message: "Fixing flag {n} of {total}: {title}. {detail} {RFP id} {RFP name}, development {development}, plot {plot}, {emirate}. I opened /correct on {field}: enter the new value and a note. Type /teach instead to make it a rule for future RFPs, or /source to see the evidence."
+   - Then a /correct card with that field picked.
+   - Apply sends the correction with the `flagId`. The reply starts "Flag closed as Fixed. " followed by the success reply above; the "fixing" part of the context line is removed; the screen refetches and shows the flag as "Fixed" with "Fixed: {field} corrected to {new value} in the chat." and "Undo" (built in S06).
+   - If the user types /teach or /source instead, the flag stays open.
 
 ## API (proposed)
 The same endpoint as the S06 change dialog, so both paths behave the same:
 
 | Method | Path | Use |
 |---|---|---|
-| POST | `/rfps/{rfpId}/corrections` | `{ fieldId, value, note, baseVersion }` → updated RFP summary. 409 `VERSION_CONFLICT`, 422 `VALIDATION_ERROR` |
+| POST | `/rfps/{rfpId}/corrections` | `{ fieldId, value, note, baseVersion, flagId? }` → updated RFP summary; with `flagId` the flag is closed as Fixed in the same call. 409 `VERSION_CONFLICT`, 422 `VALIDATION_ERROR` |
 
 ## Mock data
-Invented fields: "Emirate of the plot", "Podium retail class", "Podium retail GFA", "Medical centre GFA".
+Invented, in the design's shape: fields "Emirate of the plot", "Podium retail class", "Podium retail GFA", "Medical centre GFA". One open flag for Fix: flag 2 of 6, "Retail GFA has no source: assumed at 5 percent", detail "Plan B assumption, not confirmed by the client. Could change the study level.", field "Podium retail GFA". Invented RFP identity (no real plot or client).
 
 ## States
 - Apply running: button busy, card fields read-only.
@@ -49,6 +56,7 @@ Invented fields: "Emirate of the plot", "Podium retail class", "Podium retail GF
 - Command menu follows the combobox pattern: `aria-expanded`, `aria-controls`, `aria-activedescendant`; arrow keys move, Enter picks, Escape closes the menu without closing the chat.
 - Field pills are a radio group. Cards are labelled regions.
 - After a card action, focus moves to the reply.
+- `openFix` moves focus to the "New value" input of the new card.
 
 ## Tests
 - `/` shows four commands on an RFP screen and only `/teach` and `/help` on the admin home (when no sources or fields are registered).
@@ -56,9 +64,12 @@ Invented fields: "Emirate of the plot", "Podium retail class", "Podium retail GF
 - /help text ends with the "never change data" sentence.
 - /correct: missing note shows the error; success posts the right body and shows the success reply; 409 shows the conflict message.
 - /source button calls the screen's open-source handler.
+- S06.4: `openFix` opens the chat, the context line ends " · fixing: {title}", the fix message names flag "2 of 6", and the /correct card has "Podium retail GFA" picked.
+- S06.5: Apply with a value and note posts `flagId`; the reply starts "Flag closed as Fixed."; the context line loses "fixing".
 
 ## Out of scope
-/teach and the rule builder (C03c).
+- /teach and the rule builder (C03c).
+- The flag card, its "Fixed" label and Undo (S06).
 
 ## Done
 - [ ] README §5 checklist
