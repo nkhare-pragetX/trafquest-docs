@@ -51,4 +51,4 @@ Badge text is read as is. Bars expose value and label.
 Editing bands (S15a). Computing scores.
 
 ## Done
-- [ ] README §5 checklist
+- [x] README §5 checklist
