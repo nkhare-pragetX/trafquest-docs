@@ -39,6 +39,7 @@ Engineers manage the output templates (upload a new version, see each placeholde
 2. File per kind: `proposal` takes a DOCX, `tg_sheet` an XLSX, the two email kinds a UTF-8 `.txt` whose first line is `Subject: …`, then a blank line, then the body. Macro files (`.docm`, `.xlsm`) are refused. Files are opened as data only; no macro runs (W §18.2).
 3. A placeholder is `{{ key }}` with a flat key (`[a-z_][a-z0-9_]*`). `{% for plot in plots %}` loops are allowed over list fields. Reading: DOCX with docxtpl `get_undeclared_template_variables()`; XLSX by scanning cell strings with openpyxl; email text with `jinja2.meta.find_undeclared_variables` on subject and body.
 4. Upload makes the next `version_no`. In one transaction: store the file through `Storage`, insert the version as `published`, set the previous published version to `retired`, read the placeholders. The partial unique index `ix_template_version_output_template_id` keeps one published version per template (W §16.5, S14.1). Old versions are never deleted; approved RFPs keep the version they used (FK `ON DELETE RESTRICT`).
+   **New template** (BQ26, `POST /templates`): any signed-in user adds a `proposal` template with a name and a Word file prepared outside the platform. It is created `active` with version 1 `published`, and its placeholders are read as for any upload. It can be picked on S08b at once (`GET /templates?kind=proposal`). `code` is a slug of the name, with a number suffix if taken. The other kinds keep their seeded templates and only get new versions, because generation expects one current template of each.
 5. Mapping each placeholder (FR-OP-06): a key equal to a `fields()` key maps itself; otherwise the mapping of the same name in the previous version is carried over; otherwise it is `null` (unknown). `placeholder_check` is `passed` when every placeholder is mapped, else `has_unmapped`. Unknown placeholders block nothing; the engineer fills them on S08a, and generation leaves them empty (B15, B22).
 6. Mapping can be changed only on the published version. It changes `template_version.placeholders` and `placeholder_check`, and applies from the next generation.
 7. A new version marks affected RFPs: RFPs with status not `approved` and not `closed` whose `generated_output`, `email_draft` or `proposal` used an older version of the same template get `review.mark_for_recalculation(db, ids, 'template_change')`. Approved RFPs are not touched (FR-OP-08, W §15.5).
@@ -54,7 +55,8 @@ Engineers manage the output templates (upload a new version, see each placeholde
 | `rate_table_version`, `revision_no` | Rates version, Revision | snapshot | yes |
 | `study_date` | Date | system | yes |
 | `analyst`, `liaison_engineer` | Analyst, RTA Liaison Engineer | engineer | no |
-| `authority_tis_no`, `fee` | RTA TIS No., Study level fee | engineer | yes |
+| `authority_tis_no` | RTA TIS No. | engineer | yes |
+| `fee` | Study level fee | engineer; has no input for now, so it is left blank in the output (BQ24) | yes |
 | `plots` (list of `plot_no`, `study_level`, `governing_trips`) | One section per plot | snapshot | yes |
 | `fee_basis_clause` | Fee-basis clause | system (B22) | no |
 
@@ -92,6 +94,7 @@ All paths under `/api/v1`, signed-in session required. Writes use the shared err
 | Method and path | Request | Response | Status |
 |---|---|---|---|
 | `GET /templates?kind=&status=&page=&pageSize=` | `status`: `published` (default: active template with a published version) or `retired` | `{ items: [{ id, code, kind, name, status, currentVersion: { version, placeholderCheck, unmappedCount, publishedAt, publishedBy: { id, name } } }], total, page, pageSize }` | 200 |
+| `POST /templates` | multipart `name` (1 to 120 characters), `kind` (`proposal`), `file` | `{ templateId, version: 1, placeholderCheck, newPlaceholders: string[] }` | 201, 413, 415, 422 |
 | `POST /templates/{id}/versions` | multipart `file`, optional `reason` | `{ templateId, version, placeholderCheck, newPlaceholders: string[], affectedRfps }` | 201, 404, 413, 415, 422 |
 | `GET /templates/{id}/versions/{v}/file` | none | file stream (DOCX, XLSX, or `.txt` built from subject and body) with `Content-Disposition` | 200, 404 |
 | `GET /templates/{id}/versions/{v}/placeholders` | none | `{ templateId, version, status, placeholderCheck, items: [{ name, field, fieldLabel, mapped, isNew }] }` | 200, 404 |
@@ -114,7 +117,7 @@ All paths under `/api/v1`, signed-in session required. Writes use the shared err
 
 | Frontend | Match |
 |---|---|
-| S14 | Matches. Email kinds upload a `.txt` (first line `Subject: …`). `reason` is optional |
+| S14 | Matches, but has no "add template" action for `POST /templates` (gap, BQ26). Email kinds upload a `.txt` (first line `Subject: …`). `reason` is optional |
 | S15a | Matches field names. Adds optional `reason`, `updatedAt`, `updatedBy`, `markedRfps`. Health `status` is lowercase `ok`, `degraded`, `down`, `unknown`; the screen shows "OK" |
 | C06 | Matches (`highFrom`, `lowBelow`) |
 | F05 | Matches (`mode`) |
@@ -145,7 +148,7 @@ All paths under `/api/v1`, signed-in session required. Writes use the shared err
 
 ## Security and audit
 - Every route needs a signed-in session; Admin is open to every user (W §16).
-- `audit_entry` for: template version upload (template, version, file hash, `newPlaceholders`, `affectedRfps`), mapping change (before and after), every settings save (key, old and new value, versions, reason, `markedRfps`), a manual health-check run (user only).
+- `audit_entry` for: new template (name, file hash), template version upload (template, version, file hash, `newPlaceholders`, `affectedRfps`), mapping change (before and after), every settings save (key, old and new value, versions, reason, `markedRfps`), a manual health-check run (user only).
 - Template files go through `Storage` and are downloaded only through the server after the session check (W §18.2). Uploaded Office files are parsed as XML; no macro runs; ZIP-bomb limits from B06a apply.
 - Deployment responses never contain keys, credentials, bucket names or connection strings. Health `detail` is a fixed text.
 - Never logged: template contents, keys, connection strings.
@@ -173,6 +176,7 @@ All paths under `/api/v1`, signed-in session required. Writes use the shared err
   - PUT calculation writes one new row per changed key, flips `is_current`, writes `audit_entry`, and marks only open calculated RFPs (`uploaded`, `approved`, `closed` untouched).
   - Two saves with the same `baseVersion`: one 200, one 409 with the current values.
   - Upload a DOCX: version 2 `published`, version 1 `retired`, version 1 file still downloads; `newPlaceholders` correct; an open RFP with output from version 1 gets a `template_change` mark, an approved one does not.
+  - Add a proposal template: 201 with version 1 `published`, listed for S08b; two templates with the same name get different codes; `kind` `tg_sheet` gives 422.
   - Mapping PUT on a retired version gives 422.
   - Deployment with fake storage down: `storage` `down`, others `ok`; no secret in the response.
   - Summary counts from invented rows.

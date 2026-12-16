@@ -1,6 +1,6 @@
 # Backend build sessions: TrafQuest platform
 
-**Repo:** `Trafquest-backend` · **Last updated:** 15 December 2026
+**Repo:** `Trafquest-backend` · **Last updated:** 16 December 2026
 
 One session = one PR into `develop`. Do the sessions in the order below. Start a session only when every session it depends on is **Done**. Update the status here in the same PR.
 
@@ -55,7 +55,7 @@ Status values: Not started · In progress · Done · **Blocked** (waits on an op
 | 27 | [B21a Workspace list, developments, revisions, closing](B21a-workspace-revisions.md) | `feature/be-b21a-workspace` | B06b, B13a | Not started |
 | 28 | [B21b Audit log export](B21b-audit-export.md) | `feature/be-b21b-audit-export` | B21a, B15 | Not started |
 | 29 | [B22 Proposal: generate and edit with AI](B22-proposal-ai-edit.md) | `feature/be-b22-proposal` | B09, B15, B20 | Not started |
-| 30 | [B23 Test set and quality report](B23-test-set-quality.md) | `feature/be-b23-test-set` | B10a, then runs throughout | **Blocked** (BQ9) for real RFPs; build the harness on invented RFPs |
+| 30 | [B23 Test set and quality report](B23-test-set-quality.md) | `feature/be-b23-test-set` | B10a, then runs throughout | Not started. Build the harness on invented RFPs first, then run the real ones (W8 accepted for now) |
 
 **Run in parallel:**
 - After B02a: B03, B04 and B09.
@@ -136,7 +136,6 @@ Status values: Not started · In progress · Done · **Blocked** (waits on an op
 | 422 | `INVARIANT_REFUSED` | Rule breaks a fixed rule |
 | 422 | `NUMBER_CHANGE_REFUSED` | AI edit changed a number |
 | 422 | `APPROVAL_REFUSED` | Approval missing items |
-| 422 | `COST_CAP_REACHED` | Per-RFP AI cost cap |
 | 423 | `RATES_LOCKED` | Rate change while an RFP is processing |
 | 429 | `TOO_MANY_ATTEMPTS` | Sign-in rate limit |
 | 503 | `AI_UNAVAILABLE` | Chat answer when the model fails after retries (B17a). Proposal edits answer 200 with a refusal reply instead, because S08c shows it in its chat (B22) |
@@ -160,13 +159,13 @@ Status values: Not started · In progress · Done · **Blocked** (waits on an op
 **Rules that never bend**
 - Trip maths is deterministic Python with `Decimal`, matching the workbooks (W §9). The AI never supplies a rate, a trip number, a level or a missing value.
 - All AI goes through `InferenceClient` (B09), and all files go through `Storage` (B06a). This covers cloud or local mode (NFR-10).
-- Model IDs, limits and prices live in config. Every call is recorded in `llm_call` with tokens and cost per RFP. A per-RFP cost cap applies.
+- Model IDs, limits and prices live in config. Every call is recorded in `llm_call` with tokens and cost per RFP. A per-RFP cost limit warns and never stops work (B09 rule 12, BQ18).
 - Document text is data, never an instruction (W §18.2):
   - Extraction calls get no tools, and only valid JSON is accepted.
   - Chat functions are read-only and scoped to the RFP by the server.
 - Data residency (W §3.2):
   - Vertex AI `eu` endpoint, with caching and request-response logging off.
-  - No real client data until BQ9/W8 is answered.
+  - Real RFPs may go to Gemini for now (W8), only through the Vertex AI `eu` endpoint with caching and logging off. Never through `ai_studio`, and never in the repo, CI or logs.
 - Security:
   - Secrets only in environment variables or the secret manager.
   - No RFP text, passwords or tokens in logs.
@@ -204,6 +203,18 @@ LibreOffice (DOCX to PDF, XLSX recalculation) is a system package in the worker 
 | `sign_in_rate_limit` | `{"maxFailures": 5, "windowMinutes": 15}` (W11) |
 | `accepted_file_types` | extensions and the byte limit (FQ10) |
 
+**Limits to review.** Starting values, all in config unless noted. When real files pass one, report it in the PR and change the number, not the code.
+
+| Limit | Start value | When passed | Session |
+|---|---|---|---|
+| AI cost per RFP | $2.00, or $0.06 per page if higher, up to $10.00 | Warning only; work goes on | B09 |
+| Upload size | 100 MB (setting) | File refused | B06a |
+| Files per upload | 20 | Upload refused | B06a |
+| Files in a ZIP; unpacked size; compression ratio | 500; 1 GiB; 100 | ZIP refused (protects the server) | B06a |
+| Pages per document | 300 | Document not read, flagged | B07 |
+| Cells per sheet | 20,000 | Read up to the limit, marked for review | B08 |
+| AI calls at once; time per call | 4; 120 s | Calls wait; a slow call is retried | B09 |
+
 **Observability**
 - Structured JSON logs carry the existing `request_id`. Jobs log their `background_job` ID and the request ID that started them.
 - Metrics and traces use the pinned `opentelemetry-api`:
@@ -239,6 +250,7 @@ LibreOffice (DOCX to PDF, XLSX recalculation) is a system package in the worker 
    - `background_job` adds `request_id` and `stage_checkpoint` (jsonb).
    - `rfp` adds `processing_run_no`.
    - `lock_version` is added to `app_user`, `output_template`, `location_exception`, `land_use_alias` and `setting` (current-row check).
+   - `output_approval.fee_amount` and `fee_currency` become nullable: no fee field for now (BQ24, B02b).
    - `rate_table_version`, `rule`, `email_draft`, `proposal` and `rfp` already have it.
    - Each session may add columns only through its own migration.
 
@@ -369,22 +381,30 @@ Every question has a default that the backend builds behind the §6 API, so a la
 
 It also made skipped and corrupted documents blocking flags (resolved by a readable copy or Keep), and removed the S07 screen and the `generation_failed` status. Its "Open question / trade-off" notes were deleted, not answered, so the other questions below stay open.
 
+**Answers of 16 December 2026:**
+- Confirmed as built: BQ4, BQ5, BQ7, BQ8, BQ10, BQ12, BQ14, BQ15, BQ17, BQ20, BQ21, BQ28, BQ30, BQ33, W6, W10, W11.
+- Answered with a change: BQ3 (backend only, no screen for now), BQ9 (the data exists; real runs are allowed for now, W8), BQ16 (anything not on the CBD list is non-CBD), BQ18 (a warning limit that never stops an RFP), BQ24 (no fee field for now), BQ25 (no wording needed from TrafQuest), BQ26 (generic emails; users add proposal templates in Admin), BQ29 (hosting later, by hand), BQ31 (no outside monitoring tool), BQ32 (the rule book areas are the CBD list), W1, W2, W4 (restaurants follow the TG sheet descriptions), W9, W14 (parking is printed on the TG sheet).
+- **These differ from FRD 1.1 and need TrafQuest's agreement:** BQ24 (FR-OP-10 has the engineer enter the fee on the platform), the Yas part of BQ32 (AC-JD-03), and W4 (FR-CM-02 and AC-CM-02 put every Abu Dhabi restaurant except fine dining in 122, with no flag).
+- Settled from the FRD or by us: W3, BQ11, BQ13, BQ19.
+- Accepted for now, written confirmation from TrafQuest still needed: W8.
+- Still open, default kept: W7, W12.
+
 | ID | Question | Build this until answered | Sessions |
 |---|---|---|---|
-| W1 | Which areas of Al Ain are CBD? | Al Ain non-CBD. Flag `zone_unclear` only for classes 114, 115, 123, 235, 311, 312, 313, 321, 322, with trips shown with both rates | B04, B12a, B13a |
-| W2 | Is "Others" in the AD TG sheet the Al Dhafra rate set? | Yes | B04, B12a |
-| W3 | Podium retail: rule book 116/115, FRD 112 | FRD 112, flagged, with trips both ways. Shops with their own street access stay 116 (Dubai) or 115 (Abu Dhabi) | B12b, B13a |
-| W4 | Fast food and cafés in Abu Dhabi: 123 or 122 | FRD 122; flag clear fast food and drive-through | B12b |
+| W1 | Which areas of Al Ain are CBD? | **Answered (16 December 2026):** no document lists the CBD areas of Al Ain (the rule book names CBD areas for Abu Dhabi City only), so Al Ain is non-CBD, the same rule as BQ16. Keep the `zone_unclear` flag only for classes 114, 115, 123, 235, 311, 312, 313, 321, 322, the ones whose rate differs, with trips shown with both rates | B04, B12a, B13a |
+| W2 | Is "Others" in the AD TG sheet the Al Dhafra rate set? | **Answered (16 December 2026):** yes. Al Dhafra is the western region of the Abu Dhabi emirate, outside Abu Dhabi City and Al Ain, and FRD 1.1 FR-JD-02 names it as the fifth variant. A plot there uses the row named "Others" when the class has one. A class with a single row for all areas uses that row. Towns of the region can be added on S12 | B04, B12a |
+| W3 | Podium retail: rule book 116/115, FRD 112 | **Settled from the sources:** 112, flagged, with trips both ways. The earlier FRD (`TrafQuest Trip-Gen FRD.docx`, E8) records "Confirmed with TrafQuest: podium retail defaults to 112 and is flagged"; FRD 1.1 keeps the flag. Shops with their own street access stay 116 (Dubai) or 115 (Abu Dhabi) | B12b, B13a |
+| W4 | Fast food and cafés in Abu Dhabi: 123 or 122 | **Answered (16 December 2026):** follow the class descriptions in the AD TG sheet (Details tab). Fine dining is 121, a family or casual sit-down restaurant is 122, clear fast food (quick service, chain, large take-away trade) is 123. Anything unclear or in conflict is flagged with both classes: a café or juice bar (rule book 123, FRD 122), and a drive-through (the sheet describes 123 as "without driveway") | B12b |
 | W5 | PNG and JPG uploads? | **Answered (FRD 1.1 FR-WS-02):** no. Any type other than PDF, scanned PDF, DOCX, XLSX and ZIP is refused. Images inside accepted files are read | B06a |
-| W6 | Local (offline) mode? | Keep the `InferenceClient` and `Storage` interfaces; build cloud only. `local_fs` storage exists for development | B06a, B09, B20 |
-| W7 | Merge and split line actions have no screen | Build the API (B13b); frontend gap in §6 | B13b |
-| W8 | Do TrafQuest's Google Cloud terms meet NFR-05? | Invented files only; no real RFP goes to Gemini until confirmed | B09, B23 |
-| W9 | Fine-tuning left out in writing? | Do not build it | none |
-| W10 | Must a user change a password a colleague set? | No. `must_change_password` exists if the answer becomes yes | B03 |
-| W11 | Sign-in limits | 60 minutes idle; "Keep me signed in" 14 days; 5 failed tries in 15 minutes, then wait. All are settings | B03, B20 |
+| W6 | Local (offline) mode? | **Confirmed 16 December 2026:** cloud only, no offline version. Keep the `InferenceClient` and `Storage` interfaces. `local_fs` storage exists for development | B06a, B09, B20 |
+| W7 | Merge and split line actions have no screen | Build the API (B13b); no screen for now, frontend gap in §6. Merge joins two lines that are the same use; split divides one line into several uses | B13b |
+| W8 | Do TrafQuest's Google Cloud terms meet NFR-05? | **Accepted for now (16 December 2026):** we go ahead as if the terms are fine, so real RFPs may be sent to Gemini under the §3 data residency rules. TrafQuest has not confirmed the terms in writing yet; get that before go-live. If the answer is no, real runs stop | B09, B23 |
+| W9 | Fine-tuning left out in writing? | **Answered (16 December 2026):** not needed for now. Do not build it | none |
+| W10 | Must a user change a password a colleague set? | **Confirmed 16 December 2026:** no. `must_change_password` exists if the answer becomes yes | B03 |
+| W11 | Sign-in limits | **Confirmed 16 December 2026:** 60 minutes idle; "Keep me signed in" 14 days; 5 failed tries in 15 minutes, then wait. All are settings | B03, B20 |
 | W12 | Revised client pack: same RFP or new? | **Partly answered (FRD 1.1 E2):** a development holds several RFPs over time, so a resubmission is a new RFP under the same development, opened as a revision that carries the prior TIS forward and is marked against the original. A document added on the development page stays in the same RFP | B21a |
 | W13 | Where is the CBD list edited? | **Answered (FRD 1.1 A1):** in Admin beside the location exceptions, with a plot-number test that shows the sector read and the CBD result. API `GET`/`PUT /cbd-sectors` and `POST /cbd-sectors/test` (B19); the S12 editor is required | B04, B19 |
-| W14 | Parking on the TG sheet? | Calculate and store; do not print | B05, B15 |
+| W14 | Parking on the TG sheet? | **Answered (16 December 2026):** show it. Parking is calculated, so the TG sheet prints it in the parking columns the workbooks already have. Review this against the 50 past RFPs and their final TG sheets, then keep or remove it | B05, B15 |
 | FQ4 | Rate edits while an RFP is processing | **Decided (FRD FR-AD-09):** edit, import and publish return 423 `RATES_LOCKED` "Rate change is blocked till the current process is completed". "Processing" means a queued or running extraction, recalculation or output job (W §16.1) | B06b, B18 |
 | FQ8 | Status names: design labels vs FRD enum | **Resolved (FRD 1.1 E2, data model):** the FRD statuses are now the eight design labels. `rfp.status` holds `uploaded`, `processing`, `processing_failed`, `flags_to_review`, `generate_proposal`, `approval_required`, `approved`, `closed`. The API returns `status` only (no `stage` field, no mapping function), and `GET /rfps` filters with `?status=`. A failed generation is not a status (FQ11) | B02a, B06b, B15, B21a, B22 |
 | FQ9 | Missing information: FRD early stops and Needs input, or design flags with a provisional result? | **Resolved (FRD 1.1 E9, FR-QR-03, NFR):** the design's way. The run never stops and there is no Needs input status. Each gap is a blocking `review_item` of kind `missing_input` (`kind: 'missing'`); the affected line is left out of the totals, and the totals and level are marked provisional (`result.provisional`, `result.leftOut[]`) until the engineer gives the value with Fix. Keep is not offered on a missing value. Exception: `no_default_manual` (and no emirate found, BQ16) gives no trips or level for that development until resolved. Skipped and corrupted files are blocking flags (`skipped_document`, `corrupted_document`) resolved by adding a readable copy or Keep | B12a, B12b, B13a, B14 |
@@ -396,36 +416,37 @@ It also made skipped and corrupted documents blocking flags (resolved by a reada
 | FQ15 | Keep me signed in | Supported: `POST /auth/login` accepts `keepSignedIn` (default `false`) | B03 |
 | BQ1 | Upload, then "Calculate trips" (design S03), or start reading at once? | **Answered (FRD 1.1 FR-WS-04):** processing starts only on Calculate trips. `POST /rfps` stores the files with status `uploaded`; `POST /rfps/{id}/processing` starts the pipeline | B02a, B06a, B06b |
 | BQ2 | Late document: read at once or "when you calculate trips"? | **Answered (FRD 1.1 FR-WS-05, AC-WS-05):** a document added before any calculation waits as `uploaded` for Calculate trips. A document added after a calculation is read and the calculation re-runs automatically (the add request enqueues the run), re-flagging only the affected fields. Corrections are never overwritten (W §7.7) | B06a, B06b, B11 |
-| BQ3 | Remove a document, edit RFP details (S03): not in the FRD | Remove only while the document is `uploaded` (never processed), audited. Edit reference, client and development name while the status is before `approved`, audited, with `baseVersion` | B06a, B21a |
-| BQ4 | ZIP upload by signed URL (W §4 step 2) or multipart through the API (frontend S02b)? | Multipart streamed to `Storage` with a 100 MB limit, checked while streaming. It works the same in cloud and local mode, and S02b gets upload progress. Signed URLs are a later optimisation | B06a |
-| BQ5 | Audit export: direct download (frontend) or job (W "long work is a job")? | Job: `POST` returns 202 `{ exportId }`; `GET /exports/{exportId}` shows status, and `GET /exports/{exportId}/file` downloads. S02a and S08a show a short "Preparing…" state, then download | B21b |
+| BQ3 | Remove a document, edit RFP details (S03): not in the FRD | **Answered (16 December 2026):** backend only for now. Build the endpoints below; the frontend shows no Remove or Edit details button until a later scope. Remove only while the document is `uploaded` (never processed), audited. Edit reference, client and development name while the status is before `approved`, audited, with `baseVersion` | B06a, B21a |
+| BQ4 | ZIP upload by signed URL (W §4 step 2) or multipart through the API (frontend S02b)? | **Confirmed 16 December 2026.** Multipart streamed to `Storage` with a 100 MB limit, checked while streaming. It works the same in cloud and local mode, and S02b gets upload progress. Signed URLs are a later optimisation | B06a |
+| BQ5 | Audit export: direct download (frontend) or job (W "long work is a job")? | **Confirmed 16 December 2026.** Job: `POST` returns 202 `{ exportId }`; `GET /exports/{exportId}` shows status, and `GET /exports/{exportId}/file` downloads. S02a and S08a show a short "Preparing…" state, then download | B21b |
 | BQ6 | Who may set a reminder date ("remind me on")? | **Answered (FRD 1.1 E12):** nobody. "Keep waiting" and the in-app reminder are removed; `rfp.remind_on` is dropped | none |
-| BQ7 | One `baseVersion` per RFP or per value? | One per RFP (`rfp.lock_version`), as every frontend write sends one `baseVersion` | B13a, B13b |
-| BQ8 | Data kept how long? (sessions, sign-in attempts 90 days, health checks 30 days, page images, job rows) | DB design v2 periods. A daily cleanup job in B06b. RFP data is never purged automatically | B03, B06b, B20 |
-| BQ9 | Test set: TrafQuest must provide the 50 past RFPs and their verified trip numbers, and W8 must allow sending them to Gemini | **Blocked** for real runs. Build the harness, metrics and report on invented RFPs; the real data stays outside the repo | B23 |
-| BQ10 | The TG tab of both rate workbooks holds a real past study (analyst, client, project, plot). How do the seed and the TG sheet templates use them? | The backend repo gets a sanitised copy only: a script blanks the identity cells, and a test checks they are blank. The seed, the golden calculation tests and the B15 templates use that copy. The originals never go into the backend repo | B04, B05, B15 |
-| BQ11 | Rows where the workbook's Out ≠ 1 − In: Dubai weekday 141 PHG, AD weekend 333 PM and PHG | Store Out = 1 − In (FR-AD-01). The reader logs a warning per row | B04, B05, B18 |
-| BQ12 | First value of the OCR page threshold | 60 (the Low band edge, W §6.5). No source gives one | B04, B07, B20 |
-| BQ13 | Format of the onboarding "study levels" file (S11) | First sheet with columns `Level`, `From`, `To`; From included, To excluded | B19 |
-| BQ14 | RAK band edges: Rule Book "≤150 / 151–500" vs W §9 and FR-LV-01 (lower included) | W §9 and FR-LV-01 | B04, B05 |
-| BQ15 | The model part of the confidence score: the fact schema has no model certainty | 70 on the first valid answer, 50 after the JSON retry (config) | B10b, B23 |
-| BQ16 | No emirate found at all, or an Abu Dhabi place the zone resolver cannot place (AC-JD-03: never guess a zone) | No emirate: a blocking flag "Emirate of the plot not found" and no trips for that development, as for `no_default_manual` (FRD 1.1). No zone: Abu Dhabi City non-CBD, flagged `zone_unclear`, with trips shown both ways | B12a, B04 |
-| BQ17 | When are ZIPs opened? S03 lists a ZIP's files before "Calculate trips" | A small `intake` job runs stage A right after upload. Upload refuses a corrupt, password-protected or too-large ZIP before anything is created (AC-ZP-05). Limits in config: 500 files, 1 GiB unpacked, compression ratio 100, 20 files per upload, 300 pages per PDF, 20,000 cells per sheet | B06a, B06b, B07, B08 |
-| BQ18 | Per-RFP AI cost cap | $2.00 in config (W §18.3); an Admin setting later if TrafQuest wants one | B09, B06b |
-| BQ19 | Narrowing a rule in a conflict: C05 sends only `{ action }` | The conflict carries `narrowOptions`; Narrow sends the chosen `scope`. Narrow is hidden when there is none | B16 (S16, C05) |
-| BQ20 | What counts as a rule clash, and when a new rule starts to apply | Clash: same stage, overlapping scope and When, different Then; reading hints never clash. Each RFP pins `rules_as_of` on its first rules read. A later rule changes it only through "Also correct this RFP now" | B16, B10a, B12a, B12b, B13b, B19 |
-| BQ21 | Several developments in one RFP on S06 and S08 | `result` shows the development with the highest governing figure, and `result.developments[]` lists all. S08 gets `tgSheet.sheets[]`, one per development | B13a, B15 (S06a, S08a) |
+| BQ7 | One `baseVersion` per RFP or per value? | **Confirmed 16 December 2026.** One per RFP (`rfp.lock_version`), as every frontend write sends one `baseVersion` | B13a, B13b |
+| BQ8 | Data kept how long? (sessions, sign-in attempts 90 days, health checks 30 days, page images, job rows) | **Confirmed 16 December 2026.** DB design v2 periods. A daily cleanup job in B06b. RFP data is never purged automatically | B03, B06b, B20 |
+| BQ9 | Test set: TrafQuest must provide the 50 past RFPs and their verified trip numbers, and W8 must allow sending them to Gemini | **Answered (16 December 2026):** we already have the 50 past RFPs, each with its final TG sheet as the reference answer. Real runs are allowed for now (W8). Build the harness, metrics and report on invented RFPs first. The real data stays outside the repo | B23 |
+| BQ10 | The TG tab of both rate workbooks holds a real past study (analyst, client, project, plot). How do the seed and the TG sheet templates use them? | **Confirmed 16 December 2026:** the backend repo gets a sanitised copy only. The rates, classes and formulas stay exactly as they are: a script blanks the identity cells, and a test checks they are blank. The seed, the golden calculation tests and the B15 templates use that copy. The originals never go into the backend repo | B04, B05, B15 |
+| BQ11 | Rows where the workbook's Out ≠ 1 − In: Dubai weekday 141 PHG, AD weekend 333 PM and PHG | **Decided (FRD 1.1 FR-AD-01):** store Out = 1 − In. The reader logs a warning per row | B04, B05, B18 |
+| BQ12 | First value of the OCR page threshold | **Confirmed 16 December 2026:** 60 (the Low band edge, W §6.5). It stays a setting | B04, B07, B20 |
+| BQ13 | Format of the onboarding "study levels" file (S11) | **Decided, ours:** first sheet with columns `Level`, `From`, `To`; From included, To excluded. Easy to change if TrafQuest has its own file | B19 |
+| BQ14 | RAK band edges: Rule Book "≤150 / 151–500" vs W §9 and FR-LV-01 (lower included) | **Confirmed 16 December 2026:** W §9 and FR-LV-01. A figure exactly on a threshold goes to the upper band: 150 trips is ACS 2, not ACS 1 | B04, B05 |
+| BQ15 | The model part of the confidence score: the fact schema has no model certainty | **Confirmed 16 December 2026:** 70 on the first valid answer, 50 after the JSON retry (config) | B10b, B23 |
+| BQ16 | No emirate found at all, or an Abu Dhabi place the zone resolver cannot place (AC-JD-03: never guess a zone) | No emirate: a blocking flag "Emirate of the plot not found" and no trips for that development, as for `no_default_manual` (FRD 1.1). **Answered (16 December 2026):** anything not on the CBD list counts as non-CBD. A readable sector that is not on the list is non-CBD with no flag (FR-JD-03). When no sector can be read and no listed area is named, non-CBD is also used, but flagged `zone_unclear` with trips shown both ways (AC-JD-03) | B12a, B04 |
+| BQ17 | When are ZIPs opened? S03 lists a ZIP's files before "Calculate trips" | **Confirmed 16 December 2026:** a small `intake` job runs stage A right after upload. Upload refuses a corrupt, password-protected or too-large ZIP before anything is created (AC-ZP-05). Limits in config: 500 files, 1 GiB unpacked, compression ratio 100, 20 files per upload, 300 pages per PDF, 20,000 cells per sheet | B06a, B06b, B07, B08 |
+| BQ18 | Per-RFP AI cost cap | **Answered (16 December 2026):** a limit, not a stop. When an RFP passes it, work goes on and a warning is logged. The limit is $2.00 or $0.06 per page read, whichever is higher, up to $10.00, all in config. These are starting values: review the RFPs that passed the limit during development and set it again from the real cost in `llm_call` | B09, B06b |
+| BQ19 | Narrowing a rule in a conflict: C05 sends only `{ action }` | **Decided (FRD 1.1 FR-RU-02 requires "Narrow new rule"):** the conflict carries `narrowOptions`, the places where the new rule can apply without clashing; Narrow sends the chosen `scope`. Narrow is hidden when there is none | B16 (S16, C05) |
+| BQ20 | What counts as a rule clash, and when a new rule starts to apply | **Confirmed 16 December 2026:** a taught rule applies to new RFPs only. An RFP already in progress is locked to the rules it started with. The engineer can correct only this RFP (`/correct`), teach a rule for later RFPs (`/teach`), or do both with "Also correct this RFP now". Clash: same stage, overlapping scope and When, different Then; reading hints never clash. Each RFP pins `rules_as_of` on its first rules read. A later rule never changes it, except the RFP it was taught from, through "Also correct this RFP now" | B16, B10a, B12a, B12b, B13b, B19 |
+| BQ21 | Several developments in one RFP on S06 and S08 | **Confirmed 16 December 2026:** `result` shows the development with the highest governing figure, and `result.developments[]` lists all. S08 gets `tgSheet.sheets[]`, one per development. All revisions of a development stay listed, newest first (`GET /studies`) | B13a, B15 (S06a, S08a) |
 | BQ22 | Several assumptions | **Confirmed (FRD 1.1 FR-AM-01):** one clarification email per revision names every missing value and assumption. The `assumption` block adds `items[]`. There is no separate needs-input email | B14 (S06c) |
 | BQ23 | Is Fix on a missing value an engineer entry or a professional figure? | **Answered (FRD 1.1 FR-AM-06/07):** no-reply choices are Keep the assumption (reason required; the fee-basis clause goes into the proposal), Fix with a professional figure and a reason (no clause), or Close as not quotable. Fix sends `basis: "engineer_entry"` or `"professional_figure"` | B13b, B14 (S06b, C03b) |
-| BQ24 | `output_approval.fee_amount` is required, but S08a has no fee field | The fee is a required placeholder `feeAmount` in the output fields. Approval is refused without it. The platform never calculates a fee | B15 (S08a) |
-| BQ25 | Wording of the fee-basis clause | Invented placeholder text until TrafQuest supplies it | B22, B15 |
-| BQ26 | TrafQuest's email and proposal templates are not in the sources | Invented email templates are seeded (B14, B15). No proposal template is seeded: one is uploaded on S14 | B14, B15, B20, B22 |
+| BQ24 | `output_approval.fee_amount` is required, but S08a has no fee field | **Answered (16 December 2026):** no fee field for now. The output has no `feeAmount`, approval does not ask for a fee, and `output_approval.fee_amount` is nullable and stays empty. A `fee` placeholder in a proposal template is left blank, and the engineer writes the fee in the downloaded Word file. The platform never calculates a fee. This differs from FRD 1.1 FR-OP-10 | B15 (S08a) |
+| BQ25 | Wording of the fee-basis clause | **Answered (16 December 2026):** TrafQuest supplies no wording; the engineer decides the fee outside the platform. The clause itself stays, because FRD 1.1 FR-OP-06 requires it when an assumption is kept. It uses our standard text, which the engineer can edit in the proposal | B22, B15 |
+| BQ26 | TrafQuest's email and proposal templates are not in the sources | **Answered (16 December 2026):** generic professional email texts are seeded (B14, B15) until TrafQuest shares its own, which are then uploaded as a new version. No proposal template is seeded: any user adds one in Admin (`POST /templates`, a Word file with placeholders) and picks it when generating the proposal | B14, B15, B20, B22 |
 | BQ27 | Closing an RFP at `uploaded` (S03) | **Confirmed (FRD 1.1 FR-WS-04):** Close as not quotable is on the development page, so `uploaded → closed` is allowed, with a reason | B06b, B21a |
-| BQ28 | A closed RFP that was never approved has no snapshot | **Confirmed (FRD 1.1 FR-WS-06):** each file is labelled frozen snapshot after approval and working copy before it; S02a follows the row's `exportLabel`. Export is unavailable while `processing` or `processing_failed` | B21b (S02a) |
-| BQ29 | No session owns the container images (API, worker with LibreOffice) or the deploy pipeline | Add a session B24 "Deployment" when the hosting is set up (W §18.5). Until then each PR runs locally and in CI only | new B24 |
-| BQ30 | Backup retention (W §18.5 gives none) | 30 days of daily backups and 7 days of point-in-time recovery | B01 |
-| BQ31 | Metrics exporter needs `opentelemetry-sdk` and an exporter | B01 creates the instruments only. Choose the exporter with BQ29 | B01, B06b, B09 |
-| BQ32 | The CBD sector list. FRD 1.1 (FR-JD-03) says it is the rule book Step 1 table (ITC Circular 2024-TIS-0078), read by plot-number sector. Our rule book copy names areas instead (Abu Dhabi Island, Al Reem, Al Maryah, Saadiyat, Yas), and AC-JD-03 makes Yas YS1-C3d non-CBD | Seed only the sectors AC-JD-03 confirms as CBD (RT6, SE45_04, MZ46); every other sector is non-CBD until TrafQuest supplies the full table, which is then entered on S12. Real Abu Dhabi runs need the full table | B04, B12a, B19 |
+| BQ28 | A closed RFP that was never approved has no snapshot | **Confirmed (FRD 1.1 FR-WS-06, and 16 December 2026):** each file is labelled frozen snapshot after approval and working copy before it; S02a follows the row's `exportLabel`. Export is unavailable while `processing` or `processing_failed` | B21b (S02a) |
+| BQ29 | No session owns the container images (API, worker with LibreOffice) or the deploy pipeline | **Answered (16 December 2026):** hosting is set up later, by hand, on Google Cloud. Session B24 "Deployment" is written then (W §18.5). Until then each PR runs locally and in CI only | new B24 |
+| BQ30 | Backup retention (W §18.5 gives none) | **Confirmed 16 December 2026:** 30 days of daily backups (database and uploaded files) and 7 days of point-in-time recovery. Server logs are also kept 30 days | B01 |
+| BQ31 | Metrics exporter needs `opentelemetry-sdk` and an exporter | **Answered (16 December 2026):** no outside monitoring tool. Our own Admin screen shows whether the database, storage and AI are working (B20, S15a). B01 creates the instruments without an exporter, so a tool can be added later without changing the sessions | B01, B06b, B09 |
+| BQ32 | The CBD sector list. FRD 1.1 (FR-JD-03) says it is the rule book Step 1 table (ITC Circular 2024-TIS-0078), read by plot-number sector. Our rule book copy names areas instead (Abu Dhabi Island, Al Reem, Al Maryah, Saadiyat, Yas), and AC-JD-03 makes Yas YS1-C3d non-CBD | **Answered (16 December 2026):** the rule book is all we have, so its areas are the CBD list: Abu Dhabi Island, Al Reem, Al Maryah, Saadiyat and Yas. The three sectors FRD 1.1 confirms (RT6, SE45_04, MZ46) are seeded too. Everything else is non-CBD (BQ16). Yas stays CBD as in the rule book, although AC-JD-03 says Yas YS1-C3d is non-CBD. A plot given only by its number, with no area name, can be read as non-CBD when it is really CBD; more sectors can be added on S12 | B04, B12a, B19 |
+| BQ33 | Can an approved RFP be closed? | **Confirmed 16 December 2026:** yes, with a reason. It keeps its snapshot, approval and files, its downloads still work, its export stays a frozen snapshot, and it can still be the prior TIS of a revision | B06b, B15, B21a, B21b |
 
 ## 6. API contract index
 
@@ -446,14 +467,14 @@ All paths are under `/api/v1`. "Frontend" lists the frontend sessions that call 
 | POST | `/rfps` (multipart: files, `developmentId`; revision fields) | B06a (new), B21a (revision) | S02b |
 | GET | `/rfps?status=&q=&page=&pageSize=` | B21a | S02a |
 | GET | `/rfps/{id}` | B21a | S03, S05 |
-| PATCH | `/rfps/{id}` | B21a | S03 |
+| PATCH | `/rfps/{id}` | B21a | none for now (BQ3) |
 | POST | `/rfps/{id}/close` | B21a | S03 |
 | GET | `/developments?q=` | B21a | S02b |
 | POST | `/developments` | B21a | S02b |
 | GET | `/studies?developmentId=` | B21a | S02b, S08a |
 | GET | `/rfps/{id}/documents` | B06a | S03 |
 | POST | `/rfps/{id}/documents` | B06a | S03 |
-| DELETE | `/rfps/{id}/documents/{documentId}` | B06a | S03 |
+| DELETE | `/rfps/{id}/documents/{documentId}` | B06a | none for now (BQ3) |
 | GET | `/rfps/{id}/documents/{documentId}/file` | B06a | S03, C01 |
 | GET | `/rfps/{id}/documents/{documentId}/pages/{page}` | B07 | C01 |
 | POST | `/rfps/{id}/processing` | B06b | S03 |
@@ -539,6 +560,7 @@ All paths are under `/api/v1`. "Frontend" lists the frontend sessions that call 
 | POST | `/dictionary` | B19 | S13 |
 | PATCH | `/dictionary/{id}` (edit or retire) | B19 | **gap** (FQ13) |
 | GET | `/templates?kind=&status=` | B20 | S14, S08b |
+| POST | `/templates` (add a template) | B20 | **gap** (BQ26) |
 | POST | `/templates/{id}/versions` | B20 | S14 |
 | GET | `/templates/{id}/versions/{v}/file` | B20 | S14 |
 | GET | `/templates/{id}/versions/{v}/placeholders` | B20 | S14 |
@@ -563,6 +585,7 @@ Path order: `/manuals/onboarding/...` is mounted before `/manuals/{id}`, and `{i
   - pasting a client reply against missing values (FQ9)
   - dictionary edit and retire (FQ13)
   - limit settings (FQ13, W11)
+  - adding a new template (BQ26: S14 only uploads a new version of an existing one)
   - rule edit through `PUT /rules/{id}`
 - **Shape changes the frontend must take** (each is also written in that frontend session's API section):
   - Audit export becomes a job (BQ5: S02a, S08a).
@@ -574,7 +597,7 @@ Path order: `/manuals/onboarding/...` is mounted before `/manuals/{id}`, and `{i
   - `GET /rfps/{id}/review`: flags carry `number`, `kind`, `reason`, `blocking`, `effect`, `fixField`; `result.provisional` and `result.leftOut[]` when a value is missing, and `result.totals`/`governing` are null only for a `no_default_manual` development; adds `outOfDate`, `developments[]` (FQ9, BQ21: S06a, S06c).
   - Change endpoints (corrections, choice, keep, reopen, grouping, lines, level, replies) return `{ review, nextFlagId }` plus `recalculatedFromStep` and `jobId` (200, or 202 while recalculating) (S06a, S06b, C03b).
   - Proceed returns `{ next, jobId, snapshotId }`; `GATE_FAILED` details `{ reason, blockers }` (S06d).
-  - Output: `tgSheet.sheets[]`, required `feeAmount`, PATCH returns `version` (BQ21, BQ24: S08a).
+  - Output: `tgSheet.sheets[]`, no fee field (BQ24), PATCH returns `version` (BQ21: S08a).
   - Proposal: POST returns 202 `{ jobId, proposalId }`; task states lowercase; edits send `proposal.lockVersion` as `baseVersion` (S08b, S08c).
   - Users list is paged with `lockVersion`; create needs `passwordConfirm`; edit and delete send `baseVersion`; user shape uses `fullName` (S15b, F05).
   - Rules: restore sends `baseVersion`; Narrow sends `scope` (BQ19); the C03c teach save sends `whenParams`, `thenParams`, `chatMessageId`, and uses `PUT /rules/{id}` for an existing rule (S16, S17, C05, C03c).

@@ -47,6 +47,7 @@ Create the models and the second Alembic migration for the 38 tables README §4 
 | `output_template` | `lock_version integer NOT NULL DEFAULT 0` | README §4.8 |
 | `template_kind` | Created without `needs_input_email`: `tg_sheet`, `proposal`, `cover_email`, `clarification_email` | FRD 1.1 FR-AM-01, BQ22 |
 | `email_kind` | Created without `needs_input`: `clarification`, `cover` | FRD 1.1 FR-AM-01, BQ22 |
+| `output_approval` | `fee_amount` and `fee_currency` become `NULL`: no fee field for now | BQ24 |
 | `calculation` | `is_provisional boolean NOT NULL DEFAULT false`: true when a line was left out of the totals because of an open `missing_input` item (B05). Not in DB design v2 (reported) | FRD 1.1 FR-QR-03, AC-QR-03 |
 | `calculation_period_total` | `ck_calculation_period_total_in_roundup`, `_out_roundup`, `_total_roundup` become `x_rounded = ceiling(round(x_raw, 6))` (was `ceiling(x_raw)`) | W §9, B05 |
 | `calculation_parking_total` | `ck_calculation_parking_total_roundup` becomes `requirement_rounded = ceiling(round(requirement_raw, 6))` | W §9, B05 |

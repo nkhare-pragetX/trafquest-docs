@@ -33,7 +33,7 @@ Let any signed-in user onboard a same-method emirate from a workbook, maintain l
 3. `methodMatches = true` → `status draft`, `same_method_as_manual_id` (default `dubai_rta`), `authority_name` (default "{emirate name} authority").
 4. Upload `kind=workbook` and `kind=levels` (XLSX, B06a limits). Each new upload replaces the previous file of that kind and resets the status to `draft`.
 5. **Check** (job). Runs `read_workbook` on the workbook in import mode (fixed variable list; layout Dubai or AD, R1 of B04) and reads the levels file:
-   - Levels file: first sheet, header row 1 `Level | From | To`, one row per band, `From` included, `To` excluded, `To` blank only on the last row, bands contiguous and ascending. Open: reported (no source defines this file).
+   - Levels file: first sheet, header row 1 `Level | From | To`, one row per band, `From` included, `To` excluded, `To` blank only on the last row, bands contiguous and ascending. Our format (BQ13).
    - All issues `{ sheet, row, column, severity, message }` go to `rate_import.issues` (`purpose onboarding`). Any error → `workbook_rejected`, nothing created (AC-AD-05). No error → `workbook_valid` with a summary (classes, rate cells, levels).
 6. **Go live** (only from `workbook_valid`), one transaction:
    - `manual` (`code` = emirate code, name "{Emirate} ({authority})", `method_code` of the same-method manual, `uses_rate_zones` true only if a class name carries zone words, `status live`), its `manual_parking_type` rows from the parking headers;

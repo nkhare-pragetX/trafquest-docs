@@ -1,9 +1,9 @@
 # B23 Test set and quality report
 
-**Branch:** `feature/be-b23-test-set` · **Depends on:** B10a, then runs throughout · **Status:** see [README](README.md) §2 (**Blocked** by BQ9 for real RFPs; the harness on invented RFPs is not blocked)
+**Branch:** `feature/be-b23-test-set` · **Depends on:** B10a, then runs throughout · **Status:** see [README](README.md) §2 (not blocked; W8 is accepted for now)
 
 ## Goal
-A harness that runs the whole pipeline on a test set of RFPs with known answers and scores it against the W §18.4 targets: fields read, source references, duplicates without a flag, conflicts found, calculation against the workbooks, and classes outside the manual. Every result stores the prompt, model and scorer versions. It runs in CI on invented RFPs with recorded model answers, and by hand on the 50 real RFPs once BQ9 and W8 allow it, with that data kept outside the repo.
+A harness that runs the whole pipeline on a test set of RFPs with known answers and scores it against the W §18.4 targets: fields read, source references, duplicates without a flag, conflicts found, calculation against the workbooks, and classes outside the manual. Every result stores the prompt, model and scorer versions. It runs in CI on invented RFPs with recorded model answers, and by hand on the 50 real RFPs (W8, accepted for now), with that data kept outside the repo.
 
 ## FRD IDs and workflow sections
 - NFR-03 (90% field accuracy, 95% correct source references), NFR-12 (confidence calibration report), NFR-04 (the source chain is what the source metric checks), NFR-07 (cost per run from `llm_call`).
@@ -55,7 +55,7 @@ A harness that runs the whole pipeline on a test set of RFPs with known answers 
 | Calculation against the workbooks | B05 on the truth lines (truth class and quantity) equals `expectedTrips`, period by period, and the level matches | Exact |
 | Classes outside the manual | Lines whose class is not in the RFP's manual and rate-table version, or is reserved or superseded, plus shortlist answers outside the list that were accepted | 0 accepted |
 
-Also reported, without a target: class accuracy against truth, blocking flags (`missing_input` reasons, `no_default_manual`) against `expectedBlockingFlags` (the run never stops early, FRD 1.1 FR-QR-03), end-to-end governing trips and level against truth, flags per RFP, run time per RFP against NFR-01 (10 minutes for 50 pages), cost per RFP against the $2 plan (W §18.3).
+Also reported, without a target: class accuracy against truth, blocking flags (`missing_input` reasons, `no_default_manual`) against `expectedBlockingFlags` (the run never stops early, FRD 1.1 FR-QR-03), end-to-end governing trips and level against truth, flags per RFP, run time per RFP against NFR-01 (10 minutes for 50 pages), cost per RFP against the $2 plan (W §18.3), with a list of the RFPs that passed the B09 cost limit, so the limit can be set again (BQ18).
 
 4. **Calibration (NFR-12):** accuracy of values per confidence band (`band_for` with the current settings). The report shows whether High meets the agreed accuracy. Until it does, scores stay `is_provisional = true` and the weights setting `confidence_weights` (B10b) is tuned from this table, never in code.
 5. **Release rule (W §12):** a prompt, model or parser change ships only when the set passes. The PR that changes a prompt version attaches the report summary (numbers only).
@@ -64,10 +64,10 @@ Also reported, without a target: class accuracy against truth, blocking flags (`
 6. At least 12 invented RFPs, built by code in `tests/fixtures/quality/` with the B07/B10a fixture builders: the W §17 example; separate plots; a master plan with internal roads; existing plus proposed with phases; Al Ain (W1); Al Marjan Island exception; Ajman (`no_default_manual` flag, no trips for that development); a Plan B GFA rung 4 and an Abu Dhabi units rung 5; an XLSX with merged headers; a scan with an OCR mismatch; two drawing revisions; a late document against an engineer value; a residents-only gym; a podium retail judgement call. Names and plots are invented ("Example Harbour", "0000000").
 7. Each has `truth.json` and recorded model answers, so the CI run makes no network call and costs nothing.
 
-**Real test set (Blocked: BQ9, W8)**
-8. TrafQuest provides the 50 past RFPs and their verified trip numbers. Their engineers write or check each `truth.json`.
+**Real test set (W8 accepted for now)**
+8. The 50 past RFPs are available, each with its final TG sheet (BQ9, answered). The final TG sheet is the reference: it gives the classes, quantities, trips, governing figure and level in `truth.json`. It does not say which file and page each value came from, nor which documents disagreed, so an engineer adds `source`, `expectedConflicts` and `duplicateTraps`, and checks the file before `verified` is set to true. Where the final sheet uses a value that is not in the RFP files (a later client reply, a professional figure), the engineer leaves that field out of the field-accuracy count.
 9. The files and truth stay outside the repo, in a bucket in TrafQuest's own Google Cloud project (EU region), readable only by named accounts.
-10. Runs happen only after W8 is confirmed in writing, from a job in that project, by a named person. The report goes to the same bucket. Only aggregate numbers (no file names, wording or values) may be copied into a PR or this repo.
+10. W8 is accepted for now, so runs may start before TrafQuest confirms the terms in writing. They need the rule 3 settings and run from a job in that project, by a named person. The report goes to the same bucket. Only aggregate numbers (no file names, wording or values) may be copied into a PR or this repo.
 11. One full run costs about $25 to $50 (W §18.3); a budget alert covers it.
 
 ## Data
@@ -95,7 +95,7 @@ The CLI exits 0 (all targets met), 1 (a target missed), 2 (harness error, such a
 | none | | | |
 
 ## Security and audit
-- Real data never enters the repo, CI, logs or artifacts (rules 3, 9, 10; README §3 "No real client data until BQ9/W8 is answered").
+- Real data never enters the repo, CI, logs or artifacts (rules 3, 9, 10; README §3 "real RFPs go to Gemini only through Vertex AI `eu` with caching and logging off").
 - `report.md` for a real set lists RFP keys and numbers only; no wording, quotes or file names. A test asserts the report writer drops those fields when `real` is true.
 - Audit entries are written by the pipeline into the throwaway database and discarded with it.
 - Never logged: document text, truth values.
@@ -123,11 +123,11 @@ The CLI exits 0 (all targets met), 1 (a target missed), 2 (harness error, such a
 - **Fixtures:** the invented set and its recorded answers (rule 6), built by code.
 
 ## Out of scope
-The pipeline stages themselves (B07 to B13a). Prompt writing (B10a, B11, B12b). Collecting the real RFPs and verified trips (TrafQuest, BQ9). Confirming W8 (TrafQuest and Google).
+The pipeline stages themselves (B07 to B13a). Prompt writing (B10a, B11, B12b). Confirming W8 (TrafQuest and Google).
 
 ## Done
 - [ ] README §7 checklist
 - [ ] `quality-invented` CI job green, report uploaded as an artifact
 - [ ] Every per-RFP result carries prompt, model and scorer versions and the commit SHA
 - [ ] Real-set guard tested; no real file, truth or report in the repo
-- [ ] Status in README §2 stays **Blocked** for real runs until BQ9 and W8 are answered
+- [ ] Written confirmation of W8 from TrafQuest collected before go-live

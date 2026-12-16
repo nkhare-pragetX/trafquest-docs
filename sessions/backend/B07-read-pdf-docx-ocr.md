@@ -49,7 +49,7 @@ New dependencies (approval first): `pdfplumber`, `pypdfium2`, `google-cloud-docu
 
 **Page confidence and the threshold (FR-IN-03, W §5.1 steps 5–6, §16.7)**
 14. `ocr_confidence` = the mean token confidence of the page's OCR tokens × 100, rounded to 2 places. It is null for a native page; B10b uses 100 as the `ocr` part for native pages.
-15. The threshold is the current `ocr_page_threshold` setting, read once at the start of the document through `settings.current(db, 'ocr_page_threshold')` (B20; a direct read of the current row until B20 lands). B04 seeds a first value with no source; the FRD leaves it to the pilot (E3 open question). B07 does not hard-code it. Open: reported.
+15. The threshold is the current `ocr_page_threshold` setting, read once at the start of the document through `settings.current(db, 'ocr_page_threshold')` (B20; a direct read of the current row until B20 lands). B04 seeds 60 (BQ12, confirmed); it can be tuned in the pilot (FRD E3). B07 does not hard-code it.
 16. A page below the threshold gets `needs_review = true` and `review_reason` "Page confidence {c} is below the threshold {t} (setting v{n})." B10a does not send such pages for extraction; B13a raises a `low_confidence_page` flag naming the document and page; its values are not used until the engineer resolves it (FRD 1.1 FR-IN-03, W §5.1 step 6).
 
 **Page images and tiles (W §5.1 step 4)**

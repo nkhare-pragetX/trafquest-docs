@@ -111,7 +111,7 @@ B15 seeds the TG sheet and cover email templates. TrafQuest's own wording replac
 |---|---|---|---|---|
 | `PUT /rfps/{id}/assumptions/{assumptionId}/email` | `{ subject, body, baseVersion }` | `{ assumption, version }` | 200, 404, 409 `VERSION_CONFLICT`, 422 | S06c: match; the screen must take `version` as its next `baseVersion` |
 | `POST /rfps/{id}/assumptions/{assumptionId}/redraft` | `{ baseVersion }` | `{ assumption, version }` | 200, 404, 409 | S06c: adds `baseVersion` |
-| `POST /rfps/{id}/assumptions/{assumptionId}/reply` | `{ text, baseVersion }` | B13b change response plus `message` | 200, 202, 404, 409, 422, 422 `COST_CAP_REACHED` | S06c: match |
+| `POST /rfps/{id}/assumptions/{assumptionId}/reply` | `{ text, baseVersion }` | B13b change response plus `message` | 200, 202, 404, 409, 422 | S06c: match |
 | `POST /rfps/{id}/assumptions/{assumptionId}/keep` | `{ reason, baseVersion }` | `{ review, nextFlagId, message }` | 200, 404, 409, 422 | S06c: match |
 | `POST /rfps/{id}/replies` | `{ text, baseVersion }` | B13b change response plus `message` | as reply | **gap** (FQ9) |
 | `POST /rfps/{id}/corrections` | B13b, plus optional `basis` | B13b | B13b | C03b, S06b: optional field, no change needed |
@@ -127,7 +127,6 @@ None of its own. The reply match is one AI call inside the request (timeout 30 s
 | `NotFoundError` | 404 | `NOT_FOUND` | "This assumption does not exist on this RFP." |
 | `VersionConflictError` | 409 | `VERSION_CONFLICT` | "Someone else changed this RFP. It has been reloaded." |
 | `ValidationError` | 422 | `VALIDATION_ERROR` | "Paste the client reply first." (S06c) / "No value for the open items was found in the reply. Give the value with Fix instead." / "Give a reason to keep the assumption." (S06c) / "There is no assumption to keep. Give the missing values with Fix." (ours) |
-| `CostCapReachedError` | 422 | `COST_CAP_REACHED` | "The AI cost limit for this RFP has been reached. Give the value with Fix instead." |
 
 ## Security and audit
 - Signed-in session; item IDs must belong to the RFP. The reply text never reaches a prompt as an instruction (W §18.2) and the matched values are checked in code.

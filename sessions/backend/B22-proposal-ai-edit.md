@@ -16,7 +16,7 @@ Generate the proposal from a published proposal template and the frozen snapshot
 |---|---|
 | B15 | `rfp_snapshot` (payload, `snapshot_no`), the TG sheet `generated_output` of the same snapshot, the S08a output fields (`PATCH /rfps/{id}/output/fields`), reopen (new `rfp.revision_no`), approval |
 | B20 | `templates.published(db, 'proposal')`, `templates.version_file(db, template_id, version_no)`, `templates.fields()`, the placeholder mapping in `template_version.placeholders` |
-| B09 | `InferenceClient` with purpose `proposal_edit`, `llm_call`, the per-RFP cost cap |
+| B09 | `InferenceClient` with purpose `proposal_edit`, `llm_call`, the per-RFP cost limit (warning only) |
 | B06b | Job runner: `background_job` (kind `proposal_generation`), steps, progress, `cancel_requested_at`, retries |
 | B06a | `Storage` for the template file and the built DOCX |
 | B13a/B14 | `review_item` kinds `assumption` and `missing_input` as frozen in the snapshot (fee-basis clause) |
@@ -42,11 +42,11 @@ Generate the proposal from a published proposal template and the frozen snapshot
 | `read_results` | Reading the study results and the TG sheet | Load the snapshot payload and the TG sheet row of the same `snapshot_id` |
 | `fill_placeholders` | Filling the template placeholders | Render the DOCX with docxtpl. **Every** placeholder value is written as a marker `⟦key⟧` (list items `⟦plots[0].governing_trips⟧`), never as the value. A placeholder whose mapping is null (B20) gets the marker `⟦field:name⟧` |
 | `write_scope_fee` | Writing scope and basis of fee | The template's own `{% if %}` blocks choose scope by `study_level`, `study_type` (master plan parts) and one section per plot (`plots` loop). Code sets `fee_basis_clause` (Rule 5). No AI: the text comes from the template |
-| `check_figures` | Checking fee and figures against the TG sheet | Every marker resolves to a snapshot value or a known field; trip, level and plot markers resolve from the same `snapshot_id` as the TG sheet. The fee is an engineer field and is never calculated (AC-OP-10) |
+| `check_figures` | Checking fee and figures against the TG sheet | Every marker resolves to a snapshot value or a known field; trip, level and plot markers resolve from the same `snapshot_id` as the TG sheet. The fee has no input for now, so a `fee` marker resolves to blank and does not fail this step (BQ24); it is never calculated (AC-OP-10) |
 | `build_document` | Building the document | Store the masked DOCX as `proposal.base_stored_file_id`; split it into `sections` (Rule 6); set `status = ready`, `generated_at`, and in the same transaction the RFP status `approval_required` (audited `status_change`) |
 
    Progress: `background_job.current_step` = step key; `progress = { percent, tasks: [{ key, label, state }] }` with `state` `done`, `working` or `waiting`; percent 0, 20, 40, 60, 80, 100.
-5. **Fee-basis clause** (FR-OP-06, AC-OP-06, W §14.4, §14.5). Inserted when the snapshot's `feeClauseRequired` is true, that is when an `assumption` item was kept with Keep (status `kept_with_fee_clause`, FRD 1.1 FR-AM-06/07). A value fixed with a professional figure, a client reply or an engineer entry gets no clause. The clause goes into the `fee_basis_clause` placeholder; `proposal.fee_basis_clause_inserted = true`, which B15 copies to `output_approval`. A template without that placeholder fails `check_figures` when the clause is needed ("This template has no place for the fee-basis clause. Pick another template."). Clause text, until TrafQuest gives one (Open: reported): "This fee is based on the assumed values listed in the basis of the study, which the client has not confirmed. If they change, the scope and fee may be revised."
+5. **Fee-basis clause** (FR-OP-06, AC-OP-06, W §14.4, §14.5). Inserted when the snapshot's `feeClauseRequired` is true, that is when an `assumption` item was kept with Keep (status `kept_with_fee_clause`, FRD 1.1 FR-AM-06/07). A value fixed with a professional figure, a client reply or an engineer entry gets no clause. The clause goes into the `fee_basis_clause` placeholder; `proposal.fee_basis_clause_inserted = true`, which B15 copies to `output_approval`. A template without that placeholder fails `check_figures` when the clause is needed ("This template has no place for the fee-basis clause. Pick another template."). Clause text (ours; no TrafQuest wording is expected, and the engineer can edit it in the proposal, BQ25): "This fee is based on the assumed values listed in the basis of the study, which the client has not confirmed. If they change, the scope and fee may be revised."
 6. **Sections.** The rendered DOCX is split at each Heading 1 paragraph. `sections` jsonb: `[{ key, title, blocks: [{ type: 'heading' | 'paragraph' | 'table', text?, rows? }], lastEditId }]`. `key` is the heading slug (with a number suffix if repeated). Stored masked; markers are filled only when read (Rule 8).
 7. **Cancel** (AC-OP-04): sets `cancel_requested_at`. The worker checks before each step, deletes any file it wrote, sets the proposal `cancelled` with `sections = null` and the job `cancelled`. The RFP stays `generate_proposal`. Nothing is kept that the screens show. Cancel after `ready` gives 409.
 
@@ -90,7 +90,7 @@ All under `/api/v1`, signed-in session. A `sections` item in responses is `{ key
 | `GET /rfps/{id}/output/proposal` | | `{ status: 'none' \| 'generating' \| 'ready' \| 'failed' \| 'cancelled' \| 'out_of_date', proposalId, templateId, templateName, templateVersion, title, step, percent, tasks: [{ key, label, state }], sections?, lockVersion, unmappedPlaceholders: [{ name, label, filled }], feeBasisClauseInserted, outOfDateReason?, error?: { code, message } }` | 200, 404 |
 | `POST /rfps/{id}/output/proposal/cancel` | none | `{ status: 'cancelled', message: "Generation cancelled. Nothing was saved." }` | 200, 404, 409 |
 | `GET /rfps/{id}/output/proposal/edits` | | `{ messages: [{ id, author: 'user' \| 'trafquest', text, editId?, at }], suggestions: string[], edits: [{ id, editNo, sectionKey, sectionTitle, status, instruction, by: { id, name }, at, undoneAt }] }` | 200, 404 |
-| `POST /rfps/{id}/output/proposal/edits` | `{ instruction, baseVersion }` | `{ reply, editId, changedSection: { key, title } \| null, sections, lockVersion }` | 200, 404, 409, 422 `NUMBER_CHANGE_REFUSED`/`VALIDATION_ERROR`/`COST_CAP_REACHED` |
+| `POST /rfps/{id}/output/proposal/edits` | `{ instruction, baseVersion }` | `{ reply, editId, changedSection: { key, title } \| null, sections, lockVersion }` | 200, 404, 409, 422 `NUMBER_CHANGE_REFUSED`/`VALIDATION_ERROR` |
 | `POST /rfps/{id}/output/proposal/edits/{editId}/undo` | none | `{ message, sections, lockVersion }` | 200, 404, 409, 422 |
 
 - `title`: "Proposal: Traffic Impact Study, {project}" (S08b). `messages` start with the fixed greeting "The proposal is ready. Tell me what to change: tone, length, wording, or a section. I will show the change on the left so you can keep or undo it." and are built from `proposal_edit` rows (instruction, then the reply for its status). No `chat_message` rows: this panel is not the C03 chat.
@@ -120,7 +120,6 @@ All under `/api/v1`, signed-in session. A `sections` item in responses is `{ key
 | `InstructionError` | 422 | `VALIDATION_ERROR` | "Write what to change, in up to 1,000 characters." |
 | `UndoNotLatestError` | 422 | `VALIDATION_ERROR` | "Undo the later change to {section} first." |
 | shared `VersionConflictError` | 409 | `VERSION_CONFLICT` | "Someone else changed this proposal. The newer version is shown." |
-| (B09) `CostCapReachedError` | 422 | `COST_CAP_REACHED` | B09's message |
 | shared `NotFoundError` | 404 | `NOT_FOUND` | "Proposal not found." |
 
 Job failure texts in `error.message`: "The proposal could not be built from this template. Try again, or pick another template." and the `FEE_CLAUSE_PLACE_MISSING` text in Rule 5.

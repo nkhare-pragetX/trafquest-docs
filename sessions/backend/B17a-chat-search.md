@@ -14,7 +14,7 @@ Give every signed-in screen a chat that answers questions and never changes data
 | Session | What this session uses |
 |---|---|
 | B13a | `review.list_flags(db, rfp_id)` (S06a flag list) and `values.get_value(db, rfp_id, value_id)` (C02 shape, same as `GET /rfps/{id}/values/{valueId}`) |
-| B09 | `InferenceClient.generate(...)` with function calling and JSON output, `InferenceClient.embed(texts)`, `llm_call` recording, the per-RFP cost cap |
+| B09 | `InferenceClient.generate(...)` with function calling and JSON output, `InferenceClient.embed(texts)`, `llm_call` recording, the per-RFP cost limit (warning only) |
 | B05 | `calculation.current_for_rfp(db, rfp_id)`: lines, period totals, governing figure, level, rates version |
 | B04 | Published coefficient rows (`coefficient.class_name`, `class_description`, rates) for `get_rate` and class indexing |
 | B06b | Job runner, `background_job`, the hook after stage B |
@@ -145,7 +145,6 @@ Each embedding batch writes `llm_call` (`purpose = 'embedding'`, `rfp_id` for RF
 | `NotFoundError` | 404 | `NOT_FOUND` | "RFP not found." |
 | `ValidationError` | 422 | `VALIDATION_ERROR` | "Type a message." / "Messages can be at most 4,000 characters." |
 | `ValidationError` | 422 | `VALIDATION_ERROR` | "This message does not belong to this chat." (context RFP or flag does not match the thread) |
-| `CostCapReachedError` (B09) | 422 | `COST_CAP_REACHED` | B09's message |
 | `AiUnavailableError` | 503 | `AI_UNAVAILABLE` | "The assistant could not reply. Try again." (new code, reported) |
 
 ## Security and audit

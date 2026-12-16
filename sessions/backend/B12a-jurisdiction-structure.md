@@ -44,8 +44,8 @@ Pipeline stage E, steps 1 and 2. Decide the emirate of the plot, the manual, the
 9. Dubai manual: `rate_zone = null` (no variants).
 10. Ras Al Khaimah: `emirate.forced_rate_zone` (`al_ain_city_non_cbd`) and the Ras Al Khaimah levels through `emirate.study_level_scheme_id` (FR-JD-02, AC-JD-02).
 11. Abu Dhabi: `resolve_zone` (B04). It applies rate-zone exceptions and the CBD list and returns one of `abu_dhabi_city_cbd` (Abu Dhabi Island, Al Reem, Al Maryah, Saadiyat, Yas), `abu_dhabi_city_non_cbd` (mainland), `al_ain_city_cbd`, `al_ain_city_non_cbd`, `others` (Al Dhafra, W2). The CBD rule follows the rule book (W §2 decision 5), so Yas is CBD.
-12. Al Ain: always `al_ain_city_non_cbd` until W1 is answered. B12b raises `zone_unclear` only for lines in classes 114, 115, 123, 235, 311, 312, 313, 321, 322 (W1). This stage raises nothing for Al Ain.
-13. Location in Abu Dhabi that `resolve_zone` cannot place (`certain = false`): use `abu_dhabi_city_non_cbd`, flag `zone_unclear` on `rfp.rate_zone`. Open: reported (AC-JD-03 says "no variant is guessed", but every later step needs a zone).
+12. Al Ain: always `al_ain_city_non_cbd` (W1, answered). B12b raises `zone_unclear` only for lines in classes 114, 115, 123, 235, 311, 312, 313, 321, 322 (W1). This stage raises nothing for Al Ain.
+13. Anything in Abu Dhabi that is not on the CBD list is `abu_dhabi_city_non_cbd` (BQ16). With a readable sector there is no flag (FR-JD-03). When `resolve_zone` can read no sector and finds no listed area (`certain = false`), use the same zone and flag `zone_unclear` on `rfp.rate_zone`, so the engineer sees that the zone was not read (AC-JD-03).
 14. Never choose a rate row by its suffix letter. B12b looks up the class variant by class plus zone through `coefficient.applies_to_zones` (W §8.1).
 15. Write `rfp.emirate_id`, `manual_id`, `authority_name`, `rate_zone`, `sector_code`, `location_text`, `jurisdiction_decided_by`, `jurisdiction_location_exception_id` or `jurisdiction_rule_id` + version, and one `field_value` each for `rfp.emirate`, `rfp.manual`, `rfp.rate_zone` (`section_no` 1), with the deciding facts as sources. An exception-decided value has `driven_by = 'derivation'` and the exception named in `derivation_explanation`; a rule-decided value has `driven_by = 'taught_rule'` and `set_by_rule_id`.
 
@@ -140,7 +140,7 @@ None of its own. The no default manual flag is a `missing_input` item, not an er
 |---|---|
 | AC-JD-01 | `test_ac_jd_01_plot_not_address`: an Al Ain plot is Abu Dhabi with zone `al_ain_city_non_cbd`; a Dubai client address changes nothing; source recorded |
 | AC-JD-02 | `test_ac_jd_02_five_variants`: each zone resolves; RAK uses Al Ain non-CBD and RAK levels; `decided_by` recorded |
-| AC-JD-03 | `test_ac_jd_03_cbd_rule_book`: replaced by W §2 decision 5; Yas and Saadiyat are CBD, Khalifa City non-CBD, an unplaceable location is flagged `zone_unclear` |
+| AC-JD-03 | `test_ac_jd_03_cbd_rule_book`: replaced by W §2 decision 5; Yas and Saadiyat are CBD, Khalifa City non-CBD, a readable sector not on the list is non-CBD with no flag; no readable sector and no listed area is non-CBD, flagged `zone_unclear` |
 | AC-JD-04 | `test_ac_jd_04_al_marjan`: Al Marjan Island resolves to RAK with a `location_exception` flag naming the exception |
 | AC-JD-05 | `test_ac_jd_05_ajman_no_manual_flag`: one blocking flag with the reason shown; no trips, no level; the run completes |
 | AC-JD-06 | `test_ac_jd_06_no_confirmation`: the run completes with no confirmation item; each of the three resolutions of a `no_default_manual` flag is available (correct with Fix, onboard, close) |

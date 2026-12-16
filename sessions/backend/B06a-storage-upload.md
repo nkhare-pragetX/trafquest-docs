@@ -70,7 +70,7 @@ New dependencies (approval first): `python-multipart`, `google-cloud-storage`.
 20. Count check (W §4 step 5, AC-ZP-04): files received = files read + files not read, per ZIP. `run_intake` asserts it and logs the counts.
 
 **Documents (BQ3, W §18.2)**
-21. Remove only while the document `status` is `uploaded` or it was `rejected` by stage A, and the RFP status is `uploaded` or `flags_to_review` (BQ3). Removing a ZIP removes its children. The row, its `stored_file` and the object are deleted; the audit row keeps the name.
+21. Backend only for now: no screen shows a Remove button (BQ3). Remove only while the document `status` is `uploaded` or it was `rejected` by stage A, and the RFP status is `uploaded` or `flags_to_review` (BQ3). Removing a ZIP removes its children. The row, its `stored_file` and the object are deleted; the audit row keeps the name.
 22. Downloads go through the server after the session check. The RFP is part of every lookup (`rfp_id` and `id`), so a document ID from another RFP returns 404.
 
 ## Data
@@ -114,7 +114,7 @@ S03: shape differs: the list is wrapped in the paged envelope (README §3), and 
 
 **`POST /rfps/{id}/documents`** (multipart: `files`, optional `replacesDocumentId`) → **201** `{ items: [document], jobId }`. `jobId` is the processing run started for a document added after a calculation (rule 12), else null. Codes 201, 404, 409, 413, 415, 422. S03: matches, plus `jobId`.
 
-**`DELETE /rfps/{id}/documents/{documentId}`** → **204**. Codes 204, 404, 409. S03: matches.
+**`DELETE /rfps/{id}/documents/{documentId}`** → **204**. Codes 204, 404, 409. No screen calls it for now (BQ3).
 
 **`GET /rfps/{id}/documents/{documentId}/file[?copy=pdf]`** → 200, the original bytes streamed. `Content-Type` from `stored_file.mime_type`; `Content-Disposition: inline` for PDF, `attachment` for others, with an RFC 5987 file name; `Cache-Control: private, no-store`. `?copy=pdf` returns B07's PDF copy of a DOCX (404 until it exists). S03, C01: matches (`#page={n}` works on the PDF or the copy).
 

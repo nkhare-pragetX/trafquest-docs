@@ -59,7 +59,7 @@ New dependency (approval first): `procrastinate` (psycopg 3 connector).
 13. **Late-document run** (FR-WS-04, FRD 1.1, BQ2, W §7.7): a document added after a calculation re-runs it automatically. B06a's add request calls `start_processing(session, rfp, user_id=…, late=True)` in its own transaction, while the status is `flags_to_review` and at least one document is in `status = uploaded`; the status goes to `processing` and the job is enqueued after commit. `documentIds` = documents in `status = uploaded`. Stages A–C run for those only; D–G run for the whole RFP, and only the affected fields are re-flagged. B11 keeps corrections (W §7.7). A document added while the RFP is still `uploaded` waits for Calculate trips (rule 12).
 14. **Recalculation run:** `pipeline.start_recalculation(rfp_id, from_step, reason)`, called by B13b, B18 and B19. Kind `recalculation` (created by B02a), key `recalc:{rfp_id}:{lock_version}` (B13b). `from_step` is `merge` (stage D, after merge, split or exclude, W §10.3), `step_1` to `step_5` (stage E, which starts at that rule-book step), `calculation` (F) or `flags` (G). No AI is called again (W §10.3). The same key returns the running job; a different active run gives `PipelineRunning`. `current_step` reports the step (`step_4`, `calculation`, …) so B13b can show it. The status does not change while it runs (W §14.1 has no recalculating status); a filled gap closes its flag and the RFP stays `flags_to_review`. Retry waits follow B13b (1 s, 4 s, 16 s).
 15. **One active run per RFP:** partial unique index `uq_background_job_rfp_id_active_run` on `rfp_id` where kind is `extraction` or `recalculation` and status is `queued`, `running` or `retrying`. A second start gets 409 `PIPELINE_RUNNING` with `details: [{ jobId }]`. The idempotency key stops a double click from making two rows (README §3).
-16. **Failure:** a stage error is retried by Procrastinate up to `max_attempts` (waits 30 s, then 120 s), resuming from the checkpoint. After the last attempt: job `failed` with `error_code` and the user-facing `error_message`, document statuses kept, RFP `processing_failed` (W §18.1). `COST_CAP_REACHED` (B09) fails at once, without automatic retries.
+16. **Failure:** a stage error is retried by Procrastinate up to `max_attempts` (waits 30 s, then 120 s), resuming from the checkpoint. After the last attempt: job `failed` with `error_code` and the user-facing `error_message`, document statuses kept, RFP `processing_failed` (W §18.1).
 17. **Manual retry** (`POST /processing/retry`): only from `processing_failed`. The same job row goes back to `queued` with `attempt = 1`, keeping its checkpoint and idempotency key; status `processing`; audited.
 18. **Cancellation:** `cancel_run(rfp_id, user)` sets `cancel_requested_at`. The runner stops at the next check: job `cancelled`, RFP `processing_failed` with error "Processing was cancelled."; retry resumes. No endpoint: S04 has no cancel (S04 out of scope). Used by tests and later sessions.
 19. **End of run:** after stage G the status always goes to `flags_to_review`, even with no open flag (Proceed is then unlocked). The run never stops early for missing information: a gap is a blocking flag (FRD 1.1 FR-QR-03, FQ9). The frontend opens the flags page when it sees `flags_to_review` (FR-IN-05).
@@ -77,7 +77,7 @@ New dependency (approval first): `procrastinate` (psycopg 3 connector).
 | `generate_proposal` | `approval_required` | B15 (proposal generated) |
 | `approval_required` | `approved` | B15 approve (required fields complete) |
 | `generate_proposal`, `approval_required`, `approved` | `flags_to_review` | B15 reopen (next revision) |
-| any status except `closed` | `closed` | B21a Close as not quotable, reason required (allowed from `uploaded`, BQ27) |
+| any status except `closed` | `closed` | B21a Close as not quotable, reason required (allowed from `uploaded`, BQ27, and from `approved`, BQ33) |
 
 There is no separate `stage` field and no mapping function (FQ8, FRD 1.1): every API returns `rfp.status` with the values above. A failed generation is not a status: the RFP stays `generate_proposal` (FQ11, B15).
 
@@ -152,7 +152,7 @@ AI and OCR calls retry inside B09 and B07 (README §3); the job retry is for cra
 | `InvalidStatusChange` | 500 (internal bug, logged) | `INTERNAL_ERROR` | "Something went wrong. Try again later." |
 | `NotFound` | 404 | `NOT_FOUND` | "This RFP does not exist." |
 
-Job error messages stored in `background_job.error_message`: "Processing failed. Retry it, or contact support with reference {jobId}." (generic), "The AI cost limit for this RFP has been reached." (`COST_CAP_REACHED`), "Processing was cancelled." (`CANCELLED`).
+Job error messages stored in `background_job.error_message`: "Processing failed. Retry it, or contact support with reference {jobId}." (generic), "Processing was cancelled." (`CANCELLED`).
 
 ## Security and audit
 - Session required. Every query filters by `rfp_id` from the path; a job only touches its own RFP.

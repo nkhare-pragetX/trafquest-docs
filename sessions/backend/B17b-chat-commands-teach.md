@@ -18,7 +18,7 @@ Run the chat commands on the server: `/help`, `/source`, `/correct` and `/teach`
 | B13b | `corrections.apply(db, *, rfp_id, field_id, value, note, base_version, flag_id=None, user, channel, chat_message_id)` → `{ review, nextFlagId }` |
 | B13a | The value-source reader behind `GET /rfps/{id}/values/{valueId}` (C02 shape) |
 | B16 | `rules.read_for_draft(db, *, stage, manual_id, development_id)` → `{ active_rules, open_conflicts }`; `rules.find_conflicts(...)`; `rules.check_invariants(draft)` → refusal message or `None`; `rule_type` rows with their when/then parameter keys; `POST /rules` and `PUT /rules/{id}`, which call `teach.post_outcome` here |
-| B09 | `InferenceClient` with purpose `teach_drafting`, `llm_call` rows, the per-RFP cost cap |
+| B09 | `InferenceClient` with purpose `teach_drafting`, `llm_call` rows, the per-RFP cost limit (warning only) |
 | B04 | `manual` and `rate_class` (published version) to check a drafted class code and emirate |
 | B03 | Session user, `audit.record(...)` |
 
@@ -94,7 +94,7 @@ Run the chat commands on the server: `/help`, `/source`, `/correct` and `/teach`
   - `teach`: `{ stage, type, when, then, scope: { kind: 'all_rfps' | 'manual' | 'development', manualId?, developmentId? }, alsoCorrectRfpId?, ruleId?, baseVersion? }`
   - `source`: `{ valueId }`
 - **Response 201:** the agent reply message in the B17a shape, plus `card` (shapes in Rules 4–9).
-- **Status codes:** 201; 404 `NOT_FOUND` (thread not visible to the user, value or field not on this RFP); 409 `VERSION_CONFLICT` (with the current `lock_version` in `details`); 409 `WRONG_STATUS` (from B13b); 422 `VALIDATION_ERROR`; 422 `COST_CAP_REACHED`.
+- **Status codes:** 201; 404 `NOT_FOUND` (thread not visible to the user, value or field not on this RFP); 409 `VERSION_CONFLICT` (with the current `lock_version` in `details`); 409 `WRONG_STATUS` (from B13b); 422 `VALIDATION_ERROR`.
 - **Pagination:** none.
 - **Frontend:**
 
@@ -121,7 +121,6 @@ None. `/teach` drafting is one synchronous model call inside the request. Recalc
 | `ContextMismatchError` | 422 | `VALIDATION_ERROR` | This chat belongs to another RFP. Reload the page. |
 | (B13b) `VersionConflictError` | 409 | `VERSION_CONFLICT` | Someone else changed this RFP. It has been reloaded; check the value and apply again. |
 | (B13b) | 409 | `WRONG_STATUS` | B13b's message |
-| (B09) `CostCapReachedError` | 422 | `COST_CAP_REACHED` | B09's message |
 | `NotFoundError` | 404 | `NOT_FOUND` | Not found. |
 
 A model failure during drafting is not an error. The reply says so (Rule 8).

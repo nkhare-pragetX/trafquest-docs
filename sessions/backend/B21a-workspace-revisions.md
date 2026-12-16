@@ -40,21 +40,21 @@ Serve the RFP workspace: every RFP grouped by development, filtered by status wi
 
 **2. Summary** (S03, S05): identity, status, development, client, emirate (null until detected), upload date and user, calculations per development, document count, revision lineage, and `closed: { reason, by, at }` for a closed RFP.
 
-**3. Edit details** (BQ3, BQ6)
+**3. Edit details** (BQ3, BQ6). Backend only for now: no screen shows an Edit details button (BQ3).
 - `reference` (1 to 20 characters, unique), `clientName` (200), `developmentName` (200): allowed while the status is not `approved` or `closed`.
 - `developmentName` moves this RFP to the development with that name, found or created (rule 5). It never renames a development other RFPs share. **Open: reported.**
 - Each change checks `baseVersion`, increments `lock_version` and writes `audit_entry` with old and new value.
 
 **4. Close as not quotable** (W §14.4, FR-AM-07)
 - Reason required, 10 to 2,000 characters (S03).
-- Allowed from any status except `closed`, including `uploaded` (FRD 1.1, BQ27). Refused while a job runs.
+- Allowed from any status except `closed`, including `uploaded` (FRD 1.1, BQ27) and `approved` (BQ33). A closed approved RFP keeps its snapshot, approval and files, and they can still be downloaded. Refused while a job runs.
 - Sets `status='closed'`, `closed_reason`, `closed_by`, `closed_at`; open `missing_input` items become `closed` with `resolution='closed_not_quotable'`; `audit_entry` `close`. The record is read-only afterwards; every write endpoint returns 409 `WRONG_STATUS` for a closed RFP.
 
 **5. Developments** (FR-WS-03, E2 open question: a lightweight label)
 - `name_normalized` = NFKC, trimmed, inner spaces collapsed, lower case. Unique (`uq_development_name_normalized`).
 - `POST /developments` is find or create: an existing normalised name returns that development (200); a new one is created (201).
 
-**6. Studies of a development** (S02b, S08a): every RFP of the development with reference, revision, status, date (approval date when approved, else last update) and level; `approved=true` limits to `approved` RFPs, which are the "prior TIS on the platform" choices.
+**6. Studies of a development** (S02b, S08a): every RFP of the development with reference, revision, status, date (approval date when approved, else last update) and level, newest first (`created_at`, BQ21); `approved=true` limits to RFPs that are `approved`, or `closed` after an approval (BQ33), which are the "prior TIS on the platform" choices.
 
 **7. Revision and re-quote** (W §14.3, W12, FR-WS-04). Through `POST /rfps` with `revisionOf`. A revised or resubmitted client pack is always a new RFP under the same development, marked against the original (FRD 1.1, C5). Adding a document on the development page stays the same RFP (B06a).
 
@@ -62,7 +62,7 @@ Serve the RFP workspace: every RFP grouped by development, filtered by status wi
 | Case | Request | Result |
 |---|---|---|
 | Revised pack for an RFP still open | `revisionOf` an RFP that is not `approved` or `closed`, plus the new files | New RFP under the same development, `revision_of_rfp_id` set. No prior TIS is needed (the original has none yet). The original is not changed; the engineer may close it (rule 4). |
-| Prior TIS on the platform | `revisionOf`, `priorStudyId` (an `approved` RFP of the same development), optional files | New RFP, `prior_tis_source='on_platform'`. A `source_document` `kind='prior_tis'`, `format='xlsx'`, `read_state='read'`, pointing at the prior study's approved TG sheet `stored_file`. One `fact` per prior line (existing use, class, quantity) with `sheet_name='Basis and sources'` and the row's cell, so each carried figure has that study as its source (W §14.3). No AI reads it. |
+| Prior TIS on the platform | `revisionOf`, `priorStudyId` (an RFP of the same development that is `approved`, or `closed` after an approval), optional files | New RFP, `prior_tis_source='on_platform'`. A `source_document` `kind='prior_tis'`, `format='xlsx'`, `read_state='read'`, pointing at the prior study's approved TG sheet `stored_file`. One `fact` per prior line (existing use, class, quantity) with `sheet_name='Basis and sources'` and the row's cell, so each carried figure has that study as its source (W §14.3). No AI reads it. |
 | Prior TIS not on the platform | `revisionOf` or just `developmentId`, plus the file `priorTis` (PDF) | New RFP, `prior_tis_source='off_platform'`; the PDF is a `source_document` `kind='prior_tis'`, read like any other document. Its figures are tagged existing; B12a flags the existing GFA for a check (S02b). **Open: reported** (no flag reason names it; default `other`, title "Existing GFA from the earlier TIS: check it", ours). |
 | Re-quote a closed RFP | `revisionOf` a `closed` RFP, optional new files | New RFP linked by `revision_of_rfp_id`; the closed RFP's documents are added again as `uploaded` documents (same `stored_file`, no copy); the closed record stays read-only (W12). |
 
@@ -113,7 +113,7 @@ No seed data.
 ```
 `revisionOf`: `{ id, reference }`. `closed`: `{ reason, by, at }`. S03 and S05: match.
 
-**`PATCH /rfps/{id}`** `{ reference?, clientName?, developmentName?, baseVersion }` → 200 the summary. 404, 409 `VERSION_CONFLICT` / `WRONG_STATUS`, 422. S03: match.
+**`PATCH /rfps/{id}`** `{ reference?, clientName?, developmentName?, baseVersion }` → 200 the summary. 404, 409 `VERSION_CONFLICT` / `WRONG_STATUS`, 422. No screen calls it for now (BQ3).
 
 **`POST /rfps/{id}/close`** `{ reason, baseVersion }` → 200 the summary. 404, 409 `VERSION_CONFLICT` / `WRONG_STATUS` / `PIPELINE_RUNNING`, 422. S03: match.
 
@@ -152,7 +152,7 @@ None. Revision setup writes rows in the request (no file is read).
 
 ## Tests
 **Unit:** the status filter accepts the eight statuses and rejects any other value; `name_normalized`; search length rules; rows ordered by development.
-**Integration:** status filter and counts on nine invented RFPs (one per status, two approved); search by reference fragment, RFP name and development name; detail edit with stale version → 409; development move keeps the other RFPs; close with short reason → 422, then close → read-only (a later PATCH → 409); close an `uploaded` RFP → 200; revision on the platform creates a `prior_tis` document and facts pointing at "Basis and sources" cells; off-platform revision stores the PDF; re-quote of a closed RFP re-adds its documents; revised pack for an open RFP → a new RFP in the same development with the link, the original unchanged.
+**Integration:** status filter and counts on nine invented RFPs (one per status, two approved); search by reference fragment, RFP name and development name; detail edit with stale version → 409; development move keeps the other RFPs; close with short reason → 422, then close → read-only (a later PATCH → 409); close an `uploaded` RFP → 200; close an `approved` RFP → 200, its downloads still work and it is still offered as a prior TIS; studies listed newest first; revision on the platform creates a `prior_tis` document and facts pointing at "Basis and sources" cells; off-platform revision stores the PDF; re-quote of a closed RFP re-adds its documents; revised pack for an open RFP → a new RFP in the same development with the link, the original unchanged.
 
 **Acceptance:**
 | AC | Test |

@@ -3,7 +3,7 @@
 **Branch:** `feature/be-b09-inference-client` · **Depends on:** B02a · **Status:** see [README](README.md) §2
 
 ## Goal
-Put every AI call behind one `InferenceClient` interface, with Gemini on Vertex AI (`eu`) as the first implementation. Record every call in `llm_call` with tokens, cost and purpose, retry throttled calls with backoff, limit how many run at once, and stop an RFP at its cost cap. Keep prompts versioned in code and give tests a fake client with recorded answers.
+Put every AI call behind one `InferenceClient` interface, with Gemini on Vertex AI (`eu`) as the first implementation. Record every call in `llm_call` with tokens, cost and purpose, retry throttled calls with backoff, limit how many run at once, and warn when an RFP passes its cost limit. Keep prompts versioned in code and give tests a fake client with recorded answers.
 
 ## FRD IDs and workflow sections
 - NFR-05 (data conditions: caching off, no abuse logging, no grounding, no RFP text in logs, EU region, TrafQuest-owned credentials), NFR-06 (retries at each boundary), NFR-07 (rate limits, token budget, retry and backoff, per-RFP cost), NFR-10 (one inference interface; local mode later).
@@ -19,7 +19,7 @@ New dependency (approval first): `google-genai`.
 
 ## Inputs and outputs
 - **In:** calls from B10a, B11, B12b, B14, B17a, B17b, B22 with a prompt, content parts, an optional response schema, a purpose and the RFP.
-- **Out:** model results (validated Pydantic objects, text or vectors); one `llm_call` row per attempt; `CostCapReached` when the cap is hit.
+- **Out:** model results (validated Pydantic objects, text or vectors); one `llm_call` row per attempt; a warning when an RFP passes its cost limit.
 - **Service functions:** `get_inference_client()`, `client.generate_json(...)`, `client.generate_text(...)`, `client.embed(...)`, `client.count_tokens(...)`, `rfp_ai_cost(session, rfp_id) -> Decimal`.
 
 ## Rules
@@ -54,7 +54,7 @@ New dependency (approval first): `google-genai`.
 
    Choosing the strong model while `GEMINI_STRONG_ENABLED` is false raises a configuration error. Before turning it on, check the "Frontier" logging rule (W §3.2).
 6. Structured output: `response_mime_type = "application/json"` with `response_schema` from the Pydantic model. The answer is then validated with `model_validate_json`, because Gemini ignores some schema limits (W §6.4 step 1). The retry-once-with-the-error policy belongs to the caller (B10a, W §6.4 step 5).
-7. Data settings (NFR-05, W §3.2): no `cached_content` is ever created or passed; no Google Search or other grounding tool is ever passed; request-response logging is never enabled. Project-level caching off, the abuse-logging exemption and invoiced billing are deployment checks, listed for B20's health page and the handover checklist (W §18.5 step 4). Until W8 is answered, only invented documents are sent (W8).
+7. Data settings (NFR-05, W §3.2): no `cached_content` is ever created or passed; no Google Search or other grounding tool is ever passed; request-response logging is never enabled. Project-level caching off, the abuse-logging exemption and invoiced billing are deployment checks, listed for B20's health page and the handover checklist (W §18.5 step 4). Real RFPs may be sent for now (W8, accepted 16 December 2026, not yet confirmed in writing by TrafQuest), only with these settings in place; tests and recordings still use invented documents only.
 
 **Retries, limits and cost (NFR-06, NFR-07, W §18.1)**
 8. Retry on throttling (HTTP 429, `RESOURCE_EXHAUSTED`), 500, 503 and timeouts: up to `AI_MAX_RETRIES` (3) more attempts, waiting `AI_BACKOFF_BASE_SECONDS` × 2^(attempt−1) (2, 4, 8 s) plus up to 1 s of jitter, or the server's `Retry-After` when given. Other errors are not retried. After the last attempt, `InferenceUnavailable` is raised.
@@ -63,7 +63,7 @@ New dependency (approval first): `google-genai`.
 11. One `llm_call` row per attempt, written in its own short transaction, so failed and throttled attempts are kept even when the caller's stage rolls back:
     - `rfp_id`, `source_document_id`, `purpose`, `deployment_mode = cloud`, `model_name`, `model_version` (from the response), `prompt_version`, `attempt`, `status` (`succeeded`, `failed`, `throttled`), `input_tokens`, `output_tokens` (thinking tokens included, as billed), `cost_usd`, `latency_ms`, `error_code`.
     - `cost_usd` = (input × price in + output × price out) / 1,000,000 × (1 + surcharge / 100), in `Decimal`, rounded to 6 places. Throttled and failed attempts with no usage cost 0.
-12. **Cost cap per RFP** (README §3, NFR-07): before each call with an `rfp_id`, `rfp_ai_cost` sums `llm_call.cost_usd` for the RFP (index `ix_llm_call_rfp_id_created_at`). If it is at or above `AI_COST_CAP_USD_PER_RFP` (default `2.00`, W §18.3 "Plan for $2 per RFP"), `CostCapReached` is raised and no call is made. Calls already running may finish, so the cap can be passed by at most `AI_MAX_CONCURRENT` calls. Open: reported (whether the default should be higher than the planning figure, and whether it should be an Admin setting).
+12. **Cost limit per RFP: a warning, never a stop** (BQ18, NFR-07): after each call with an `rfp_id`, `rfp_ai_cost` sums `llm_call.cost_usd` for the RFP (index `ix_llm_call_rfp_id_created_at`). `limit = min(AI_COST_LIMIT_USD_MAX, max(AI_COST_LIMIT_USD_PER_RFP, pages × AI_COST_LIMIT_USD_PER_PAGE))`, where `pages` is the sum of `source_document.page_count` over the RFP's read documents. Defaults: `10.00`, `2.00` (W §18.3 "Plan for $2 per RFP") and `0.06` ($2 over 36 pages, rounded up). So up to 33 pages gives $2.00, 100 pages $6.00, and 167 pages or more $10.00. When this call takes the sum past the limit, `llm.cost_limit_passed` is logged as a warning. The call's answer is used and later calls go on as normal: no error, no failed run, nothing shown to the engineer. Runaway cost is held by the retry limit (rule 8), the page and file limits (README §3) and the Google Cloud budget alert. The defaults are starting values: in development, review the RFPs that passed the limit and set it again.
 
 **Prompts (W §12, §18.2)**
 13. Each prompt is a module in `app/integrations/inference/prompts/`, for example `extract_area_statement.py`, with `NAME`, `VERSION` (an integer raised on every change), the system text, a `render(...)` function for the instruction text and the response schema. `prompt_version` in `llm_call` is `{NAME}@{VERSION}`.
@@ -73,11 +73,11 @@ New dependency (approval first): `google-genai`.
 **Purposes.** `llm_purpose` values used: `extraction` (page sort and extraction, B10a), `merge` (B11), `terminology_mapping` (B12b), `reply_reading` (B14), `email_drafting` (B14), `chat_answer` (B17a), `teach_drafting` (B17b), `proposal_generation`, `proposal_edit` (B22). `embed` calls use `embedding`, which B17a's migration adds (B17a owns search chunks).
 
 ## Data
-**Writes:** `llm_call` (all columns above). **Reads:** `llm_call` (cost sum).
+**Writes:** `llm_call` (all columns above). **Reads:** `llm_call` (cost sum), `source_document.page_count` (cost limit).
 
 No migration. The `embedding` purpose is added by B17a.
 
-Indexes used: `ix_llm_call_rfp_id_created_at` (cost cap, per-RFP cost), `ix_llm_call_purpose_created_at` (cost by purpose).
+Indexes used: `ix_llm_call_rfp_id_created_at` (cost limit, per-RFP cost), `ix_llm_call_purpose_created_at` (cost by purpose).
 
 No seed data.
 
@@ -85,12 +85,11 @@ No seed data.
 None. Service functions as listed in Inputs and outputs. B20 reads `GEMINI_MODEL_MAIN` and the backend for `GET /settings/deployment` (model and version, never keys).
 
 ## Background jobs
-None of its own. Retries happen inside the call (rule 8). Callers in jobs let `InferenceUnavailable` fail their stage, so B06b's job retry resumes from the checkpoint; `CostCapReached` fails the run at once with `COST_CAP_REACHED` (B06b rule 16).
+None of its own. Retries happen inside the call (rule 8). Callers in jobs let `InferenceUnavailable` fail their stage, so B06b's job retry resumes from the checkpoint.
 
 ## Errors
 | `AppError` subclass | HTTP | Code | Message |
 |---|---|---|---|
-| `CostCapReached` | 422 | `COST_CAP_REACHED` | "The AI cost limit for this RFP has been reached." |
 | `InferenceUnavailable` | 503 | `AI_UNAVAILABLE` | "The AI service is not responding. Try again in a few minutes." |
 | `ModelOutputInvalid` | not raised to the API; the caller handles it (B10a retries once, then marks pages for manual entry) | — | — |
 | `InferenceConfigError` | startup failure, not an API error | — | — |
@@ -110,11 +109,11 @@ None of its own. Retries happen inside the call (rule 8). Callers in jobs let `I
 - NFR-07 burst: 20 calls at once against a fake that throttles every other request finish without failure.
 
 ## Observability
-- Logs: `llm.call` (fields above), `llm.retry` (`attempt`, `wait_s`, `status_code`), `llm.cost_cap` (`rfp_id`, `spent`, `cap`). With `request_id` and, in jobs, `background_job_id`.
+- Logs: `llm.call` (fields above), `llm.retry` (`attempt`, `wait_s`, `status_code`), `llm.cost_limit_passed` (warning: `rfp_id`, `spent`, `limit`, `pages`). With `request_id` and, in jobs, `background_job_id`.
 - Metrics: `ai_tokens_total{model,direction}`, `ai_cost_usd_total{purpose}`, `ai_call_seconds{purpose}`, `ai_throttled_total`, `ai_failures_total{code}`, `ai_concurrent_calls`.
 
 ## Tests
-- **Unit:** cost maths with `Decimal` and the surcharge; backoff waits and `Retry-After`; retry only on retryable codes; cap reached before the call; `tools` refused for `extraction`; strong model refused when off; `ai_studio` refused in production; embed input over 8,192 tokens refused; no log record contains a prompt or part text (a log capture test feeds a marker string through every method).
+- **Unit:** cost maths with `Decimal` and the surcharge; backoff waits and `Retry-After`; retry only on retryable codes; past the limit the call still runs and one warning is logged; limit by size (no pages and 20 pages $2.00, 100 pages $6.00, 300 pages $10.00); `tools` refused for `extraction`; strong model refused when off; `ai_studio` refused in production; embed input over 8,192 tokens refused; no log record contains a prompt or part text (a log capture test feeds a marker string through every method).
 - **Integration** (PostgreSQL, `FakeInferenceClient`): one `llm_call` row per attempt, kept after the caller rolls back; per-RFP cost sum; `health()` with the fake and with a failing fake.
 - **Recorded answers:** `tests/fixtures/inference/{NAME}@{VERSION}/{case}.json`, keyed by prompt version and the SHA-256 of the parts. `FakeInferenceClient` serves them and fails on a missing key, so a prompt change forces new recordings. `INFERENCE_RECORD=1` records against Vertex, allowed only with invented fixtures and `ENVIRONMENT=local`.
 - **Live check** (marked `live`, manual, never in CI): one `generate_json` and one `embed` against Vertex `eu` with an invented text.

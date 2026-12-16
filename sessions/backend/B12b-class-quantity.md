@@ -53,10 +53,10 @@ Pipeline stage E, steps 3 to 5. Give every land-use line a class from the manual
 | `office_tenancy` | One named tenant or HQ / anything else | 221 / 222 | 221 / 222 |
 | `industry_gfa` | GFA up to 7,500 / 7,500 to 20,000 / over 20,000 sqm | 611 goods or 612 services / 621 / 631 | 711 or 712 / 721 / 731 |
 | `bank_hq` | Bank headquarters | 235 customer areas + 221 offices; split unclear: all 221, judgement | 238 |
-| `restaurant_ad` | Fine dining / every other restaurant (FR-CM-02, W4) | (not a special case) | 121 / 122, no flag; clear fast food or drive-through: 122, judgement, alt 123 |
+| `restaurant_ad` | Standalone restaurant, by the AD TG sheet descriptions (W4) | (not a special case) | Fine dining 121 · family or casual sit-down 122 · clear fast food or quick service 123, no flag for these three. Café or juice bar: 122, judgement, alt 123. Drive-through: 123, judgement, alt 122. Type not clear: 122, judgement, alt 123. F&B inside a podium or mall stays in that retail or mall class (Rule Book Step 3) |
 | `public_amenity` | Gym or club open to the public | 531 members' club, 532 single-sport centre | 632 sports club, 634 special sport centre, 631 social club |
 
-   Codes and thresholds are from Rule Book Step 3 and FRD E8. Industry with goods or services unknown goes to step 5 with only that band's two classes.
+   Codes and thresholds are from Rule Book Step 3, FRD E8 and, for `restaurant_ad`, the AD TG sheet Details tab. 122 is by seats and 123 by GFA, so the alternative class takes its quantity from its own ladder (Step 5). Industry with goods or services unknown goes to step 5 with only that band's two classes.
 5. **Gemini shortlist** (`workbook_baseline`, `llm_call_id` on the class value): code picks the `CLASS_SHORTLIST_SIZE` (8, range 5–10) closest base classes by trigram similarity of the wording to `class_name` and `class_description` (`ix_coefficient_class_name`), from the RFP's rate-table version, without reserved or superseded classes. Gemini gets the wording, the line's quotes and each candidate's code, name and Details description, with no tools and JSON only, and returns `{ "classCode", "fits", "reason" }`. A code outside the shortlist is rejected (metric `class_outside_shortlist_total`), retried once, then treated as no fit.
 6. **No class fits** (`fits = false`, or rejected twice): the nearest class (Gemini's pick, else the top trigram candidate), `matched_by = 'workbook_baseline_nearest'`, flag `nearest_class` naming the class used (FR-CM-05).
 7. Wording that cannot be read at all: no class is invented; `rate_class_id = null`, flag `missing_value` "Class not found for this use. Set it with Fix." The line is left out of the totals until mapped and the result is provisional (FRD E8 failure case, rule below).
@@ -140,11 +140,7 @@ None. Service functions:
 - Shortlist calls retry through B09; if they still fail, the line gets the nearest class and the `nearest_class` flag, so the run continues.
 
 ## Errors
-None of its own. Missing information is a `missing_input` flag, not an error. B09's `COST_CAP_REACHED` fails the stage with B09's message.
-
-| Class | HTTP | Code | Message |
-|---|---|---|---|
-| B09 `CostCapReached` | 422 | `COST_CAP_REACHED` | B09's message |
+None of its own. Missing information is a `missing_input` flag, not an error.
 
 ## Security and audit
 - Worker only; scoped by `rfp_id`. The shortlist prompt holds wording and quotes of one RFP and reference descriptions.
@@ -166,7 +162,7 @@ None of its own. Missing information is a `missing_input` flag, not an error. B0
 |---|---|
 | AC-CL-10 | `test_ac_cl_10_audit_names_deciding_level`: a class set by a correction, a taught rule, the dictionary and the baseline in turn; each `audit_entry` names that level and, for a rule, its `rule_version_id` |
 | AC-CM-01 | `test_ac_cm_01_retail_access`: street access 116 (Dubai) and 115 (Abu Dhabi); mall entrance 112; the case recorded |
-| AC-CM-02 | `test_ac_cm_02_ad_restaurants`: fine dining 121, café 122, no flag |
+| AC-CM-02 | `test_ac_cm_02_ad_restaurants`: fine dining 121, casual restaurant 122 and fast food chain 123 with no flag; café 122 and drive-through 123 each with one flag naming 122 and 123 (differs from the FRD text, W4) |
 | AC-CM-03 | `test_ac_cm_03_residents_only`: residents-only gym excluded; public gym its own line |
 | AC-CM-04 | `test_ac_cm_04_one_flag_two_classes`: clear match no item; each judgement call one flag naming both |
 | AC-CM-05 | `test_ac_cm_05_nearest_class`: no class fits, nearest used and flagged |

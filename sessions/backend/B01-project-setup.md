@@ -46,7 +46,7 @@ The scaffold in `Trafquest-backend`: `app/core/config.py`, `app/core/errors.py`,
 | Storage | `STORAGE_BACKEND` (`object_store` or `local_fs`, the `storage_backend` enum), `STORAGE_BUCKET`, `STORAGE_LOCAL_ROOT`, `UPLOAD_MAX_BYTES` | B06a |
 | OCR | `DOCUMENTAI_PROJECT_ID`, `DOCUMENTAI_LOCATION` (`eu`), `DOCUMENTAI_PROCESSOR_ID`, `OCR_MAX_CONCURRENCY` | B07 |
 | Inference | `DEPLOYMENT_MODE` (`cloud` or `local`), `VERTEX_PROJECT_ID`, `VERTEX_LOCATION` (`eu`), `GEMINI_MODEL`, `GEMINI_SECOND_READ_MODEL` (empty = off), `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS`, `AI_MAX_CONCURRENCY`, `AI_TIMEOUT_SECONDS` | B09 |
-| Cost | `GEMINI_PRICE_INPUT_PER_MTOK_USD`, `GEMINI_PRICE_OUTPUT_PER_MTOK_USD`, `RFP_COST_CAP_USD` | B09 |
+| Cost | `GEMINI_PRICE_INPUT_PER_MTOK_USD`, `GEMINI_PRICE_OUTPUT_PER_MTOK_USD`, `AI_COST_LIMIT_USD_PER_RFP`, `AI_COST_LIMIT_USD_PER_PAGE`, `AI_COST_LIMIT_USD_MAX` | B09 |
 
 6. **Request ID into jobs.** `app/core/logging.py` gains `job_id_var` (default `-`) and a context manager `job_context(job_id, request_id)` that sets both context variables and resets them on exit. The enqueue side (B06b) copies `request_id_var.get()` into `background_job.request_id`. The worker wraps each task in `job_context(row.id, row.request_id)`, so its log lines and its `audit_entry.request_id` carry the request that started the job (README §3 Observability).
 7. **JSON logs.** The formatter writes one JSON object per line with `ts`, `level`, `logger`, `msg`, `request_id`, `job_id`, plus `exc_type` on errors. It uses the standard `json` module, keeps `_ContextFilter` and `redact()`, and adds no dependency. This makes the scaffold's key=value lines match README §3 ("structured JSON logs").
@@ -59,11 +59,11 @@ The scaffold in `Trafquest-backend`: `app/core/config.py`, `app/core/errors.py`,
 | `tq.ai.cost` | counter, USD | `purpose` | B09 |
 | `tq.failures` | counter | `code` | `app/core/errors.py` handlers (B01), job failures (B06b) |
 
-   Without an SDK the API calls are no-ops. Exporting needs `opentelemetry-sdk` and an exporter, which are new dependencies. Open: reported. Default: no exporter until the deployment target is chosen; the instruments are in place.
+   Without an SDK the API calls are no-ops. Exporting needs `opentelemetry-sdk` and an exporter, which are new dependencies. No exporter is added (BQ31): the Admin health screen (B20) shows the platform's health, and the instruments stay in place for a later tool.
 9. **`GET /health` does not change.** `/health` stays liveness (no database). `/health/ready` keeps `SELECT 1`. Component checks for database, storage and inference are B20 (`POST /settings/deployment/health-checks`). B03 keeps both health routes outside the session check.
 10. **`current_user`.** B01 adds no placeholder. Until B03 the only routes are the health routes, and every session with a protected route depends on B03.
 11. **Backup and restore** (`docs/backup-restore.md`, W §18.5 step 6). The document has these parts:
-    - **Cloud mode:** managed PostgreSQL daily automated backups plus point-in-time recovery, in the same EU or Middle East region as the database (NFR-05). Object versioning and soft delete on the storage bucket. Retention is an install choice. Open: reported; default 30 days for backups, 7 days for point-in-time logs.
+    - **Cloud mode:** managed PostgreSQL daily automated backups plus point-in-time recovery, in the same EU or Middle East region as the database (NFR-05). Object versioning and soft delete on the storage bucket. Retention (BQ30, confirmed): 30 days for backups, 7 days for point-in-time recovery. Server logs are kept 30 days.
     - **Local mode (NFR-10):** a nightly `pg_dump --format=custom` and a copy of the `STORAGE_LOCAL_ROOT` folder to a second disk, kept for the same period.
     - **Restore test:** done at installation and after every major upgrade.
       1. Restore into a new instance or database, never over the live one.

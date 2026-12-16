@@ -3,7 +3,7 @@
 **Branch:** `feature/be-b15-output-approval` · **Depends on:** B13b, B14 · **Status:** see [README](README.md) §2
 
 ## Goal
-Proceed re-checks the gate on the server, freezes an immutable snapshot, and generates the TG sheet and cover email from TrafQuest's templates in a job with up to 3 tries. The Output screen gets its data, the engineer-only fields (including the fee, never calculated) and approval; downloads open only after approval. Reopen starts the next revision and marks the old outputs out of date, and a rate publish marks unapproved outputs out of date.
+Proceed re-checks the gate on the server, freezes an immutable snapshot, and generates the TG sheet and cover email from TrafQuest's templates in a job with up to 3 tries. The Output screen gets its data, the engineer-only fields (no fee field for now, BQ24) and approval; downloads open only after approval. Reopen starts the next revision and marks the old outputs out of date, and a rate publish marks unapproved outputs out of date.
 
 ## FRD IDs and workflow sections
 - FR-OP-01, FR-OP-02, FR-OP-06 (clause part), FR-OP-07, FR-OP-08, FR-OP-10 (AC-OP-01, AC-OP-02, AC-OP-06, AC-OP-07, AC-OP-08, AC-OP-10)
@@ -18,7 +18,7 @@ Proceed re-checks the gate on the server, freezes an immutable snapshot, and gen
 | B13a | `review.gate`, `values.to_c02`, flag copy on a new revision |
 | B13b, B06b | `pipeline.start_recalculation(rfp_id, 6, 'reopen')` for the new revision; the one-run-per-RFP lock |
 | B14 | `fee_clause.required` |
-| B05 | Calculation rows, exact and ROUNDUP totals, parking (stored, not printed, W14), level |
+| B05 | Calculation rows, exact and ROUNDUP totals, parking (printed, W14), level |
 | B06a | `Storage`, `stored_file` |
 | B06b | Job queue, `background_job` |
 | B07 | LibreOffice in the worker image (test recalculation of the template formulas only) |
@@ -38,7 +38,7 @@ Proceed re-checks the gate on the server, freezes an immutable snapshot, and gen
 **2. Snapshot** (W §15.1, E10 data note). `rfp_snapshot.payload` (jsonb), never updated afterwards (AC-OP-02):
 - RFP identity, revision, emirate, manual, authority, rate zone and what decided them; grouping and developments.
 - Per development: options and the chosen or governing one; lines with wording, class code, `coefficient` ID, quantity, unit, basis, Plan B rung, excluded lines with reason; every line value in the C02 shape with all its sources.
-- Per line and period (weekday and weekend): rate, In and Out shares, exact trips; period totals exact and rounded up; parking per type (W14: stored, not printed); governing period and trips; calculated and decided level, threshold compared, borderline data.
+- Per line and period (weekday and weekend): rate, In and Out shares, exact trips; period totals exact and rounded up; parking per type (W14); governing period and trips; calculated and decided level, threshold compared, borderline data.
 - Versions used: `rate_table_version_id`, rules used (rule ID and version per value), `dictionary_as_of`, settings versions, study-level scheme version.
 - Review state (B22 reads these names): `flags` (every flag with `reason`, `state`, `how`, `closedBy`); `assumptions` and `missingInputs`, each item as `{ id, reason, fieldKey, valueId, status, resolution, resolutionNote, resolvedBy, resolvedAt }` with its final `review_item.status` (`confirmed_by_client`, `replaced`, `kept_with_fee_clause`, `resolved`, `open`) and `resolution` (`client_reply`, `professional_figure`, `engineer_entry`, …); `feeClauseRequired` (B14 `fee_clause.required` at proceed: true only when an assumption was kept with Keep; a professional figure gives no clause, FRD 1.1 FR-AM-06/07).
 `payload_sha256` is the SHA-256 of the canonical JSON (sorted keys). `snapshot_no` is 1 per revision; a generation retry reuses the snapshot.
@@ -50,18 +50,18 @@ Proceed re-checks the gate on the server, freezes an immutable snapshot, and gen
 2. One worksheet per TG sheet decided in W §8.2 (one per `rfp_development`), copied from the template sheet and named by the development label (31 characters at most, made unique).
 3. Header cells from the placeholder map (Seed data, DB design v2): Analyst, Client, Project Name, Location, TIS No., Date, Liaison Engineer, Revision ← `rfp.analyst`, `client_name`, `project_name`, `location_text`, `authority_tis_no`, `study_date` (today if empty), `liaison_engineer`, "R{revision_no}".
 4. Table rows: class number and name, variable, rates and In/Out shares per period, quantity, trips per period, written as **values from the snapshot**, so the file always matches it. Template formulas in the filled range are replaced by values. Excluded lines are listed with no trips.
-5. Parking columns are left empty (W14). Study level text cell gets our level label (`study_level_band.label`), which also fixes the Abu Dhabi sheet's printed level names (W §9).
+5. Parking columns are filled from the snapshot (W14): the rate per line in Table 1, the requirement per line and the rounded-up total in Table 2. Dubai has one column; Abu Dhabi has three (employees and residents, visitors, buses and trucks). W14 is reviewed against the 50 past TG sheets, so this stays one function that can be removed. Study level text cell gets our level label (`study_level_band.label`), which also fixes the Abu Dhabi sheet's printed level names (W §9).
 6. A second sheet **"Basis and sources"**, one row per line: development, line, land use, class, quantity, unit, basis (stated, derived or assumed), file, page or `sheet!cell`, folder path, Plan B rung and assumption text (W §15.2 [Proposed]).
 7. File name: `{reference}_R{n}_TG_sheet.xlsx`.
 
 **5. Cover email.** From the published `cover_email` template version: subject "Proposal: Traffic Impact Study, {project}"; body "Dear {client contact name or [Client contact name]}, please find attached our proposal for the {level} Traffic Impact Study for {project}, with the trip generation sheet. We remain available for any clarification." (S08b). Stored as `email_draft` `kind='cover'` and as a plain-text file `{reference}_R{n}_cover_email.txt`. Never sent.
 
 **6. Fields and approval** (W §15.4, FR-OP-07, FR-OP-10)
-- Fields on S08a map to `rfp` columns: `analyst` → `analyst` (120), `rtaTisNo` → `authority_tis_no` (50), `liaisonEngineer` → `liaison_engineer` (120), `placeholders.clientContactName` → `client_contact_name` (200), `placeholders.feeAmount` → `fee_amount` (numeric(14,2), ≥ 0, currency `fee_currency` 'AED'). The fee is entered, never calculated (AC-OP-10).
+- Fields on S08a map to `rfp` columns: `analyst` → `analyst` (120), `rtaTisNo` → `authority_tis_no` (50), `liaisonEngineer` → `liaison_engineer` (120), `placeholders.clientContactName` → `client_contact_name` (200). There is no fee field for now (BQ24): `rfp.fee_amount` and `output_approval.fee_amount` stay empty, and the engineer writes the fee in the downloaded proposal. The platform never calculates a fee (AC-OP-10).
 - Fields can change while the status is `generate_proposal` or `approval_required`.
-- Approve is locked until the proposal is generated (status `approval_required`, else 409 `WRONG_STATUS`) and refused while a required field is missing (FRD 1.1 AC-OP-07). Approval checks, all reported together as 422 `APPROVAL_REFUSED`: Analyst, Client contact name and Fee filled; a `ready` proposal for this revision (B22); outputs `ready` and not out of date (no open `recalc` item); generation succeeded. A stale `baseVersion` gets 409 `VERSION_CONFLICT` with the current version (AC-OP-08).
-- On approval, in this order: render the final TG sheet and cover email with the entered fields (rules 4 and 5, under 2 s, new `generated_output` rows), call `proposal.render_final` (B22), then in one transaction write `output_approval` (`snapshot_id`, `proposal_id`, `fee_amount`, `fee_currency`, `fee_basis_clause_inserted` = the snapshot's `feeClauseRequired`, which B22 also used for the proposal), set status `approved`, write `audit_entry` `approve`.
-- Downloads serve the latest `ready` output of each kind for the approved revision, only while the status is `approved`.
+- Approve is locked until the proposal is generated (status `approval_required`, else 409 `WRONG_STATUS`) and refused while a required field is missing (FRD 1.1 AC-OP-07). Approval checks, all reported together as 422 `APPROVAL_REFUSED`: Analyst and Client contact name filled (no fee, BQ24); a `ready` proposal for this revision (B22); outputs `ready` and not out of date (no open `recalc` item); generation succeeded. A stale `baseVersion` gets 409 `VERSION_CONFLICT` with the current version (AC-OP-08).
+- On approval, in this order: render the final TG sheet and cover email with the entered fields (rules 4 and 5, under 2 s, new `generated_output` rows), call `proposal.render_final` (B22), then in one transaction write `output_approval` (`snapshot_id`, `proposal_id`, `fee_basis_clause_inserted` = the snapshot's `feeClauseRequired`, which B22 also used for the proposal), set status `approved`, write `audit_entry` `approve`.
+- Downloads serve the latest `ready` output of each kind for the approved revision, while the status is `approved`, or `closed` after an approval (BQ33).
 
 **7. Reopen** (FR-OP-08, W §15.5, AC-OP-08). Allowed from `generate_proposal`, `approval_required` and `approved`, but refused with 409 `JOB_RUNNING` "Generation is running. Cancel it or wait for it to finish, then reopen." while a TG sheet, cover email or proposal job is queued or running: `revision_no` + 1; old `generated_output` and `proposal` → `out_of_date` with "Reopened as revision R{n}."; the snapshot, approval and files stay; flags are copied to the new revision (B13a rule 5); `pipeline.start_recalculation(rfp_id, 6, 'reopen')` builds the new working calculation and clears open `recalc` items; status `flags_to_review`; `audit_entry` `reopen`. The review then shows `reopenedFrom`.
 
@@ -92,7 +92,7 @@ No new columns. Indexes used: `uq_rfp_snapshot_rfp_id_revision_no_snapshot_no`, 
 |---|---|---|---|---|
 | `POST /rfps/{id}/review/proceed` | `{ baseVersion }` | 202 `{ next: "/rfps/{id}/output", jobId, snapshotId }` | 202, 404, 409 `VERSION_CONFLICT` / `PIPELINE_RUNNING` / `WRONG_STATUS` (not `flags_to_review`), 422 `GATE_FAILED` (`details: [{ reason, blockers }]`, the failing item first) | S06d: match (adds `jobId`, `snapshotId`) |
 | `GET /rfps/{id}/output` | | output object below | 200, 404, 409 `WRONG_STATUS` before proceed | S08a, S08b |
-| `PATCH /rfps/{id}/output/fields` | `{ analyst?, rtaTisNo?, liaisonEngineer?, placeholders?: { clientContactName?, feeAmount? }, baseVersion }` | `{ version, fields, placeholders }` | 200, 409, 422 `VALIDATION_ERROR` | S08a: adds `feeAmount`; take `version` |
+| `PATCH /rfps/{id}/output/fields` | `{ analyst?, rtaTisNo?, liaisonEngineer?, placeholders?: { clientContactName? }, baseVersion }` | `{ version, fields, placeholders }` | 200, 409, 422 `VALIDATION_ERROR` | S08a: take `version` |
 | `POST /rfps/{id}/output/approve` | `{ baseVersion }` | `{ status: "approved", approval, downloads }` | 200, 409 (`VERSION_CONFLICT`, or `WRONG_STATUS` unless `approval_required`), 422 `APPROVAL_REFUSED` (`details: [{ item, message }]`) | S08a: match |
 | `POST /rfps/{id}/output/reopen` | `{ baseVersion }` | `{ next: "/rfps/{id}/review", revision }` | 200, 409 | S08a: match |
 | `GET /rfps/{id}/output/files/{kind}` | `kind`: `tg-sheet`, `proposal`, `cover-email` | file stream with `Content-Disposition` | 200, 404, 409 `WRONG_STATUS` | S08a: match |
@@ -108,8 +108,7 @@ No new columns. Indexes used: `uq_rfp_snapshot_rfp_id_revision_no_snapshot_no`, 
   "snapshot": { "id": "uuid", "number": 1, "createdAt": "..." },
   "fields": { "analyst": null, "rtaTisNo": null, "liaisonEngineer": null, "revision": "R0" },
   "placeholders": [
-    { "key": "clientContactName", "label": "Client contact name", "required": true, "value": null },
-    { "key": "feeAmount", "label": "Fee (AED)", "required": true, "value": null } ],
+    { "key": "clientContactName", "label": "Client contact name", "required": true, "value": null } ],
   "tgSheet": { "sheets": [{ "developmentId": "uuid", "label": "Example Tower", "level": "Level 2",
       "rows": [{ "lineId": "uuid", "classCode": "701", "landUse": "Residential apartments", "quantityValueId": "uuid",
                  "am": 120.5, "lt": 160.2, "pm": 210.9, "phg": 215.0, "excluded": false }],
@@ -124,9 +123,9 @@ No new columns. Indexes used: `uq_rfp_snapshot_rfp_id_revision_no_snapshot_no`, 
   "studies": [{ "rfpId": "uuid", "reference": "RFP-0000-151", "revision": 0, "date": "2026-12-16", "level": "Level 2", "status": "approval_required", "isThis": true }]
 }
 ```
-`outOfDate`: `{ reason }` (S08.4 text). `approval`: `{ by, at, feeAmount, feeCurrency, feeClauseInserted }`. Line trips are exact (6 decimals); totals are rounded up. `generation.status` is the `background_job.status`; `error` is a user-facing message, shown with Retry when `status` is `failed` (the RFP stays `generate_proposal`). There is no `stage` field: `status` is one of the eight FRD 1.1 values. `studies` lists the RFPs of the same development (B21a `/studies` query). `templates.proposal` and the proposal state are added by B22.
+`outOfDate`: `{ reason }` (S08.4 text). `approval`: `{ by, at, feeClauseInserted }`. Line trips are exact (6 decimals); totals are rounded up. `generation.status` is the `background_job.status`; `error` is a user-facing message, shown with Retry when `status` is `failed` (the RFP stays `generate_proposal`). There is no `stage` field: `status` is one of the eight FRD 1.1 values. `studies` lists the RFPs of the same development (B21a `/studies` query). `templates.proposal` and the proposal state are added by B22.
 
-**Shape against S08a:** S08a draws one table; with several developments the server sends one `sheets` entry each, so the screen needs one table per sheet. `rtaTisNo` keeps its S08a name for both manuals; the label comes from `header.authority` ("RTA TIS No." or "ITC TIS No."). The fee is a required placeholder, so "Approve" also needs the fee (the S08a texts name only Analyst and Client contact).
+**Shape against S08a:** S08a draws one table; with several developments the server sends one `sheets` entry each, so the screen needs one table per sheet. `rtaTisNo` keeps its S08a name for both manuals; the label comes from `header.authority` ("RTA TIS No." or "ITC TIS No."). "Approve" needs only Analyst and Client contact, as the S08a texts say (BQ24).
 
 ## Background jobs
 **Generation** (`kind='generation'`):
@@ -140,15 +139,15 @@ No new columns. Indexes used: `uq_rfp_snapshot_rfp_id_revision_no_snapshot_no`, 
 | Class | Status | Code | Message |
 |---|---|---|---|
 | `GateFailedError` | 422 | `GATE_FAILED` | "The server gate did not pass: {blocker text}" |
-| `ApprovalRefusedError` | 422 | `APPROVAL_REFUSED` | "Approval refused: {missing items, comma separated}." Items: "fill Analyst", "fill Client contact name", "enter the fee", "generate the proposal first", "the outputs are out of date; reopen review" |
+| `ApprovalRefusedError` | 422 | `APPROVAL_REFUSED` | "Approval refused: {missing items, comma separated}." Items: "fill Analyst", "fill Client contact name", "generate the proposal first", "the outputs are out of date; reopen review" |
 | `VersionConflictError` | 409 | `VERSION_CONFLICT` | "Refused: someone else changed this RFP. The output screen has been reloaded." (S08.5) |
 | `WrongStatusError` | 409 | `WRONG_STATUS` | "Downloads open after approval." / "This RFP has no output yet. Proceed from the review first." / "Generation can be retried only after it failed." / "Approve opens once the proposal is generated." |
 | `PipelineRunningError` | 409 | `PIPELINE_RUNNING` | "The RFP is recalculating. Try again in a moment." |
-| `ValidationError` | 422 | `VALIDATION_ERROR` | "Analyst can be at most 120 characters." / "Enter the fee as a number of AED, 0 or more." |
+| `ValidationError` | 422 | `VALIDATION_ERROR` | "Analyst can be at most 120 characters." |
 
 ## Security and audit
 - Signed-in session; every path is scoped to the RFP. Files go through `Storage` and the server after the session check, never public (W §18.2).
-- Audited: `gate_passed`, `gate_failed`, each field change (old and new value), `approve` (fee entered), `reopen`, out-of-date marks (`status_change`), every status change, downloads (`export` with the kind).
+- Audited: `gate_passed`, `gate_failed`, each field change (old and new value), `approve`, `reopen`, out-of-date marks (`status_change`), every status change, downloads (`export` with the kind).
 - Never logged: field values, fee, file contents.
 
 ## Scale and performance
@@ -159,7 +158,7 @@ No new columns. Indexes used: `uq_rfp_snapshot_rfp_id_revision_no_snapshot_no`, 
 - Metrics: `generation_duration_ms{step}`, `generation_failures_total{error_code}`, `gate_failures_total{code}`, `approvals_total`, `reopens_total`.
 
 ## Tests
-**Unit:** snapshot canonical JSON and hash stable; sheet naming; header cell map; parking columns empty (W14); Abu Dhabi level label; approval checks combined; status transitions (`flags_to_review` → `generate_proposal` → `approval_required` → `approved`, reopen to `flags_to_review`).
+**Unit:** snapshot canonical JSON and hash stable; sheet naming; header cell map; parking columns filled, one for Dubai and three for Abu Dhabi (W14); Abu Dhabi level label; approval checks combined; status transitions (`flags_to_review` → `generate_proposal` → `approval_required` → `approved`, reopen to `flags_to_review`).
 **Integration:** gate failure changes nothing; Proceed with one open flag (any kind) is refused and the refusal names it; proceed freezes and locks; snapshot never updated (attempt raises); generation with a failing fake storage → 3 attempts → `generation.status` `failed` with the error, status still `generate_proposal`, no download; retry succeeds on the same snapshot; fields PATCH then approve renders the final files with the fields; downloads refused before approval; reopen → R1, old outputs out of date, snapshot kept; an open `recalc` item (as B18 writes it) gives `outOfDate` and refuses approval, and an approved RFP is never affected; the generated TG sheet, recalculated by LibreOffice with the template formulas in a test copy, equals the snapshot exactly for invented Dubai and Abu Dhabi cases from workbook rates.
 
 **Acceptance:**

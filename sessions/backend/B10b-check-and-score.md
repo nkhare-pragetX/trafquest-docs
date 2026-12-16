@@ -55,7 +55,7 @@ Check every extracted fact in code before it is used: schema, quote found on the
 | Part | Value |
 |---|---|
 | `confidence_parts.ocr` | Native page or XLSX 100. OCR page: `round(document_page.ocr_confidence)`. `ocr_mismatch`: 0 |
-| `confidence_parts.model` | `CONFIDENCE_MODEL_PART_DEFAULT` (70) on the first valid answer, 50 when the JSON needed the retry. Open: reported (the W §6.3 schema has no model certainty) |
+| `confidence_parts.model` | `CONFIDENCE_MODEL_PART_DEFAULT` (70) on the first valid answer, 50 when the JSON needed the retry. Confirmed (BQ15): the W §6.3 schema has no model certainty, so these are fixed values |
 | `confidence_parts.grounding` | `passed`: the alignment score (90–100); XLSX cell read back equal: 100; `ocr_mismatch`: 50; `not_traceable`: 0 |
 
 **Value score (W §6.5, FR-EX-06).** `score_value(...)` in `app/services/confidence/scorer.py`, pure Python, no database writes:

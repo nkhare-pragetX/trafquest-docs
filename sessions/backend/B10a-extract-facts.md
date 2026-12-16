@@ -17,7 +17,7 @@ Pipeline stage C. For each readable document, Gemini first sorts the pages by ty
 | B06b | The pipeline runner: stage registration, `background_job.current_step`, `progress`, `stage_checkpoint`, the per-RFP run number `rfp.processing_run_no`. |
 | B07 | The PDF for every PDF and DOCX (DOCX as its PDF copy), `document_page` rows (`text_content`, `extraction_method`, `needs_review`), page images and the enlarged parts of big drawings. |
 | B08 | The XLSX text grid per visible sheet, with cell addresses (`C7: 600`) and merged headers copied across. |
-| B09 | `InferenceClient`: JSON-only calls with a response schema, no tools, retries, `llm_call` rows, the per-RFP cost cap (`COST_CAP_REACHED`), the concurrency limit. |
+| B09 | `InferenceClient`: JSON-only calls with a response schema, no tools, retries, `llm_call` rows, the per-RFP cost limit (warning only), the concurrency limit. |
 | B16 | `rules.soft_rules_for(stage="extraction", scope)` and `rules.record_application(rule_id, version, rfp_id)`. Until B16 is Done the call returns an empty list. |
 
 ## Inputs and outputs
@@ -27,7 +27,7 @@ Pipeline stage C. For each readable document, Gemini first sorts the pages by ty
 ## Rules
 **Calls per document**
 1. One call sequence per document. A call never holds pages of two documents, and every call carries `source_document_id` (FR-EX-02, W §6).
-2. Documents run in parallel up to `EXTRACTION_DOC_CONCURRENCY`. Inside a document, pass 2 groups run one after another, so the cost cap is checked between calls (B09) (W §18.1, NFR-01).
+2. Documents run in parallel up to `EXTRACTION_DOC_CONCURRENCY`. Inside a document, pass 2 groups run one after another (W §18.1, NFR-01).
 
 **Pass 1: sort the pages (W §6.1)**
 3. Send the document PDF at low media resolution (`EXTRACTION_SORT_RESOLUTION=low`). Documents over 100 pages go in parts of 100 pages.
@@ -92,7 +92,7 @@ Pipeline stage C. For each readable document, Gemini first sorts the pages by ty
 
 **Writing**
 18. Per document, in one transaction: delete that document's facts with `outcome IS NULL`, insert the new facts with `check_status = 'unchecked'`, set `source_document.extracted_at` and `extraction_prompt_version`. A crash leaves the document unextracted, so a retry redoes only that document.
-19. The stage fails (status `processing_failed`, B06b) only when no document could be extracted, or on `COST_CAP_REACHED`. Otherwise it passes, with `low_confidence_page` flags for what failed.
+19. The stage fails (status `processing_failed`, B06b) only when no document could be extracted. Otherwise it passes, with `low_confidence_page` flags for what failed.
 
 ## Data
 **Reads:** `source_document`, `document_page`, `stored_file` (through `Storage`), `rfp` (`client_name`, `manual_id`, `processing_run_no`).
@@ -133,7 +133,6 @@ No endpoint, so no response errors. Codes stored in `background_job.error_code` 
 | Class | HTTP (if surfaced) | Code | Message |
 |---|---|---|---|
 | `ExtractionFailed` (AppError) | 500 in job state only | `EXTRACTION_FAILED` | "The documents could not be read. Try again." |
-| B09 `CostCapReached` | 422 | `COST_CAP_REACHED` | B09's message |
 
 ## Security and audit
 - Runs in the worker with the RFP ID from the job. Every query filters by `rfp_id`; a call holds one document of one RFP.

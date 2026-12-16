@@ -124,7 +124,6 @@ None. Service functions:
 | Class | HTTP (job state) | Code | Message |
 |---|---|---|---|
 | `MergeInvariantError` (AppError) | 500 | `MERGE_INVARIANT` | "Processing stopped at the merge step. Try again." |
-| B09 `CostCapReached` | 422 | `COST_CAP_REACHED` | B09's message |
 
 ## Security and audit
 - Worker only; every query filters by `rfp_id`; the pair check sends two quotes of the same RFP.

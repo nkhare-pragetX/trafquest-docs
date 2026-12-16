@@ -37,7 +37,7 @@ Export an RFP's audit log, every value with its full provenance chain and its hi
 | `flags_to_review`, `generate_proposal`, `approval_required`, and `closed` with no approval | `working_copy` | current values of the current revision |
 | `uploaded`, `processing`, `processing_failed` | not available | 422 |
 
-`export_job_rfp.snapshot_id` is set for every frozen file (DB check `ck_export_job_rfp_frozen_has_snapshot`). A closed RFP that was never approved has no snapshot, so it is a working copy (the S02a note says "Frozen snapshot" for every closed row; the server's `exportLabel` decides). **Open: reported.**
+`export_job_rfp.snapshot_id` is set for every frozen file (DB check `ck_export_job_rfp_frozen_has_snapshot`). A closed RFP that was never approved has no snapshot, so it is a working copy (the S02a note says "Frozen snapshot" for every closed row; the server's `exportLabel` decides) (BQ28, confirmed).
 
 **2. One service, identical files** (FR-OP-09, AC-OP-09). Both screens call `build_rfp_file`. The file holds no export time and no exporter; those are in `export_job` and `audit_entry`. Workbook properties (`created`, `modified`) are set to the snapshot time (frozen) or the RFP's last change (working copy), and ZIP entry times to the same, so two exports of an unchanged RFP are byte-identical whichever screen started them.
 
