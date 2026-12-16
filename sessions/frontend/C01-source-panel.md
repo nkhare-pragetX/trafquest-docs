@@ -72,6 +72,14 @@ Page buttons disabled at the first and last page.
 - Running the conflict pick or any change (the screen does it).
 - Editing documents. Annotating documents.
 
+## Built (decisions made in the PR)
+- Highlight boxes are read as `{ x, y, width, height }` page fractions (design data table). Confirm the field names with B07.
+- Narrow screen means `max-width: 900px`: the inline host then renders the drawer.
+- The highlight uses the warn tokens, not the design's yellow, to keep to tokens only.
+- CSP `img-src` now includes the API origin (page images come from `?format=png`). The production server must send the same.
+- After Back or opening a derived input, focus moves to the "Value" block so it is not lost.
+- `describeSource` (C02 line text) moved to `src/features/sources/describe.js` so C01 can label the input buttons.
+
 ## Done
 - [ ] README §5 checklist
 - [ ] Page image endpoint agreed with the backend; CSP updated if needed

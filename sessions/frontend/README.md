@@ -35,7 +35,7 @@ Status values: Not started · In progress · Done · **Blocked** (waits on an op
 | 5 | [F05 Routing, auth shell and data layer](F05-routing-auth-data.md) | `feature/fe-f05-routing-auth-data` | F04 | Done |
 | 6 | [C06 Confidence badge](C06-confidence-badge.md) | `feature/fe-c06-confidence-badge` | F02 | Done |
 | 7 | [C02 Source line](C02-source-line.md) | `feature/fe-c02-source-line` | C06 | Done |
-| 8 | [C01 Source panel](C01-source-panel.md) | `feature/fe-c01-source-panel` | C02, F03 | Not started |
+| 8 | [C01 Source panel](C01-source-panel.md) | `feature/fe-c01-source-panel` | C02, F03 | Done |
 | 9 | [C04 Email draft](C04-email-draft.md) | `feature/fe-c04-email-draft` | F02, F03 | Not started |
 | 10 | [C03a Chat shell](C03a-chat-shell.md) | `feature/fe-c03a-chat-shell` | F05 | Not started |
 | 11 | [C03b Chat commands: /help, /correct, /source](C03b-chat-commands.md) | `feature/fe-c03b-chat-commands` | C03a, C02 | Not started |
