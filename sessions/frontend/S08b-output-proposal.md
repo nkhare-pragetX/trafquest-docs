@@ -32,6 +32,8 @@ Engineers select a proposal template, generate the proposal with progress, and r
 
 Proposal format to agree with the backend: a list of blocks (heading, paragraph, table) rendered by our components is the safe default.
 
+**Backend contract (backend README §6):** `POST …/proposal` returns 202 `{ jobId, proposalId, statusUrl }`. Task `state` is lowercase (`done`, `working`, `waiting`); status is `none` before the first generation. Backend: B22.
+
 ## Mock data
 Three invented templates in the shape of the design ("Level 2 TIS proposal, v5", "Master plan TMP proposal, v3", "Revision proposal (R1 and later), v2"); a generation job that completes in five polls; four invented proposal sections; an invented cover email.
 

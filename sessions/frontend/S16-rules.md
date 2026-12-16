@@ -44,6 +44,8 @@ Everyone can see the rules taught through the chat, edit or retire them, restore
 | GET | `/rules/conflicts` | Shared with C05 |
 | POST | `/rules/conflicts/{conflictId}/decision` | `{ action: keep\|replace\|narrow\|delete }` (shared with C05); delete refused for a rule that has been active |
 
+**Backend contract (backend README §6):** Restore sends `{ baseVersion }`. Narrow sends `scope`, chosen from the conflict's `narrowOptions`; hide Narrow when there are none (BQ19). Retiring the active side of an open conflict is refused until it is decided. Toast texts come from the response `message`. Backend: B16.
+
 ## Mock data
 Invented: 6 active rules across stages, 1 retired, 1 open conflict, in the design's shape (ID, stage, text, scope, author initials, version, used count). Initials and RFP numbers invented.
 

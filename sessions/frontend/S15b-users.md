@@ -35,6 +35,8 @@ Any signed-in user can create, edit, deactivate, reactivate and delete accounts 
 | PATCH | `/users/{id}` | Edit name, email, password (optional) or `status`; 409 `EMAIL_TAKEN`, 409 `LAST_ACTIVE_USER` |
 | DELETE | `/users/{id}` | Delete; 409 `LAST_ACTIVE_USER` |
 
+**Backend contract (backend README §6):** `GET /users` returns `{ items, total, page, pageSize }`, items with `lockVersion`. Create needs `passwordConfirm`. PATCH sends `baseVersion`; DELETE sends `?baseVersion=`; a stale one gets 409 `VERSION_CONFLICT`. Backend: B03.
+
 ## Mock data
 Three invented users at `example.test` (two active, one inactive), plus a fourth for S15.3/S15.4 with "Not signed in yet".
 

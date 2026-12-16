@@ -34,7 +34,7 @@ In `src/features/review/` (uses C03a/C03b APIs, no second chat):
 ## API (proposed)
 | Method | Path | Use |
 |---|---|---|
-| POST | `/rfps/{id}/corrections` | `{ fieldId, value, note, flagId?, baseVersion }` (shared with C03b); with `flagId` the server closes the flag as fixed and returns the new result, flags and next open flag |
+| POST | `/rfps/{id}/corrections` | `{ fieldId, value, note, flagId?, baseVersion }` (shared with C03b); response `{ review, nextFlagId }` (backend B13b); with `flagId` the server closes the flag as fixed and returns the new result, flags and next open flag |
 
 ## Mock data
 Fix on the assumed-quantity flag (flag 2 of 6) with the card filled "3,100 sqm" and an invented note; S06.5 state: that flag Fixed with its "how" text and one other flag Kept.

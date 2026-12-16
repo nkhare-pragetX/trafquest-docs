@@ -48,10 +48,12 @@ The home screen after sign-in: every RFP in one table with its status and one cl
 ## API (proposed)
 | Method | Path | Use |
 |---|---|---|
-| GET | `/rfps?status=&q=` | Rows `{ id, reference, name, development, status, governing: { trips, period } \| null, level \| null, openFlags \| null }` and counts per filter |
+| GET | `/rfps?stage=&q=&page=&pageSize=` | Rows `{ id, reference, name, development, status, stage, governing: { trips, period } \| null, level \| null, openFlags \| null }` and counts per stage. Backend change (backend README §5–§6): filter by `stage` (one of `uploaded`, `processing`, `processing_failed`, `flags_to_review`, `generate_proposal`, `approval_required`, `approved`, `closed`), which maps 1:1 to the design labels; `status` is the backend enum (FQ8, B21a) |
 | POST | `/rfps/{id}/processing/retry` | Retry processing |
-| POST | `/rfps/{id}/audit-log/export` | One file; the server picks snapshot or working copy from the status |
-| POST | `/rfps/audit-logs/export` | `{ rfpIds }` → one zip |
+| POST | `/rfps/{id}/audit-log/export` | One file; the server picks snapshot or working copy from the status. Backend change (backend README §5–§6): returns 202 `{ exportId }`; poll `GET /exports/{exportId}` until `ready`, then download `GET /exports/{exportId}/file` (BQ5, B21b). Show "Preparing…" on the menu item meanwhile |
+| POST | `/rfps/audit-logs/export` | `{ rfpIds }` → one zip. Same job flow as above (BQ5) |
+
+**Backend contract (backend README §6):** Rows also carry `development { id, name }`, `emirate`, `revision`, `remindOn` and `exportLabel` (`frozen_snapshot` or `working_copy`). Use `exportLabel` for the export note: a closed RFP that was never approved exports as a working copy (BQ28). Backend: B21a, B21b.
 
 ## Mock data
 Nine invented RFPs, one per status in the table above (two "Proposal approved"), references `RFP-0000-1xx`, invented development names. Rows before calculation show "-" for trips, level and flags.

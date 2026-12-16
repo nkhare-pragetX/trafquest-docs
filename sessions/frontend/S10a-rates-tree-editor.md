@@ -42,6 +42,8 @@ Users browse a manual's land-use classes and edit a class and its trip rates in 
 | PUT | `/manuals/{id}/draft/classes/{code}` | Save to draft `{ ..., baseVersion }`; 423 `RATES_LOCKED` while an RFP is processing (Q4) |
 | DELETE | `/manuals/{id}/draft` | Discard draft |
 
+**Backend contract (backend README §6):** The Abu Dhabi rate variant is `appliesToZones` (a list of zones; 113-A covers two), not one of five choices. `DELETE /draft` takes `?baseVersion=`; the first edit sends `baseVersion: null`. Backend: B18.
+
 ## Mock data
 Invented: two manuals (Dubai with 1 parking field, Abu Dhabi with 3, names as above), published v12, a small tree (2 groups, 3 categories, 6 classes), weekday and weekend rate and In (share 0 to 1) for the four periods. Values invented, **not** copied from the real rate sheets or the design.
 

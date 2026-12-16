@@ -38,7 +38,9 @@ The same endpoint as the S06 change dialog, so both paths behave the same:
 
 | Method | Path | Use |
 |---|---|---|
-| POST | `/rfps/{rfpId}/corrections` | `{ fieldId, value, note, baseVersion, flagId? }` → updated RFP summary; with `flagId` the flag is closed as Fixed in the same call. 409 `VERSION_CONFLICT`, 422 `VALIDATION_ERROR` |
+| POST | `/rfps/{rfpId}/corrections` | `{ fieldId, value, note, baseVersion, flagId? }` → `{ review, nextFlagId }` (`review` is the S06a payload; backend B13b); with `flagId` the flag is closed as Fixed in the same call. 409 `VERSION_CONFLICT`, 422 `VALIDATION_ERROR` |
+
+**Backend contract (backend README §6):** `/help`, `/source` and `/correct` go through `POST /chat/threads/{threadId}/messages` with structured parts; the reply carries `card.review` and `card.nextFlagId`. Backend: B17b.
 
 ## Mock data
 Invented, in the design's shape: fields "Emirate of the plot", "Podium retail class", "Podium retail GFA", "Medical centre GFA". One open flag for Fix: flag 2 of 6, "Retail GFA has no source: assumed at 5 percent", detail "Plan B assumption, not confirmed by the client. Could change the study level.", field "Podium retail GFA". Invented RFP identity (no real plot or client).

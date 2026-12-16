@@ -36,6 +36,8 @@ Engineers can proceed to output only when every flag is reviewed, and the server
 | POST | `/rfps/{id}/review/proceed` | `{ baseVersion }` → 202 `{ next }` or 422 `GATE_FAILED` `{ reason }` |
 | GET | `/rfps/{id}/review` | Includes `canProceed`, `blockers`, `revision`, `reopenedFrom` |
 
+**Backend contract (backend README §6):** Proceed returns 202 `{ next, jobId, snapshotId }`. `GATE_FAILED` puts `{ reason, blockers }` in `details`; the message starts "The server gate did not pass: …". Backend: B15.
+
 ## Mock data
 Variants of the S06a mock: all six flags reviewed and the conflict picked (S06.7); a 409 on the next save (S06.8); proceed returns `GATE_FAILED` with the class-without-rate reason (S06.9); revision R1 reopened (S06.10).
 

@@ -46,6 +46,8 @@ All S06 case files are the base screen opened in a preset state; they add no new
 
 All writes send `baseVersion`; a 409 shows the S06.8 banner (S06d).
 
+**Backend contract (backend README §6):** Flags add `number`, `kind`, `reason`, `alsoReasons`, `blocking`, `effect`, `fixField { fieldId, label }` and `closedBy`. The payload adds `counts`, `correctableFields`, `recalculating`, `outOfDate`, `result.levelLabel`, `bandsText`, `levelText`, `ratesVersion`, `developments[]` (BQ21) and `header.stage`. `result.totals` and `result.governing` are null while a missing value stops the calculation (FQ9). Keep, reopen and choice return `{ review, nextFlagId }`; a conflict pick also closes its flag. Backend: B13a, B13b.
+
 ## Mock data
 An invented RFP shaped like the design example ("Example Tower", `RFP-0000-151`, Dubai, RTA, Governing PM 527, Level 2, R0; totals AM 312, LT 401, PM 527, PHG 540) with flags of these kinds: governing within the review band of the 500 threshold; an assumed quantity with no source (Plan B); a quantity two documents disagree on (600 vs 650 sqm); a judgement-call class (116 or 112); a superseded client class (711 replaced by 701); and automatic low-confidence flags. Values for S06.1 (stated, 97), S06.2 (conflict, score 55, agreement 30) and S06.3 (assumed, score 30, capped at Low).
 

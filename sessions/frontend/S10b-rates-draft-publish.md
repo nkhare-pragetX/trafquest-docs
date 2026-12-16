@@ -46,6 +46,8 @@ Users add new classes, import a revised workbook, review every change in the dra
 | POST | `/manuals/{id}/draft/import` | multipart workbook → `{ importId, fileName, differences }` |
 | POST | `/manuals/{id}/draft/import/{importId}` | `{ accepted: [differenceId] }` |
 
+**Backend contract (backend README §6):** `POST /draft/import` returns 202 `{ importId, jobId, fileName, status }`; poll `GET /manuals/{id}/draft/import/{importId}` for `differences`. Accept sends `baseVersion`. The diff adds `incomplete`, `invalidShares`, `blockReasons` and `affectedRfps { count, items }` (FQ13). The publish toast says "marked for recalculation", not "recalculated" (W §15.5). Backend: B18.
+
 ## Mock data
 Invented: S10.1 a new class 117 "Furniture showroom" under 100 / 110 with variable "100 Sqm of GFA"; S10.2 that class with 2 of 8 rows filled; S10.3 a diff with four changed values on two classes (three rate changes, one name change) and 5 affected open RFPs; S10.4 an import with 3 differences (two accepted, one rejected). Values invented.
 

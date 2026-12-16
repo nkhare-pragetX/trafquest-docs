@@ -31,6 +31,8 @@ An audit trail of every rule event, each rule's versions, a comparison between t
 | POST | `/rules/{id}/versions/{v}/restore` | New version; 409 `RULE_CONFLICT` → conflict ID |
 | GET | `/rules/{id}/versions/{v}/applications` | Where applied (RFP, field) |
 
+**Backend contract (backend README §6):** Restore sends `{ baseVersion }`. Versions add `isCurrent`. Applications return `{ rfpId, rfpReference, valueId, fieldKey, fieldLabel, lineId, appliedAt }` (links, FQ13). Backend: B16.
+
 ## Mock data
 Invented rule IDs with 1–3 versions each (one with v1–v3 where the scope widens in v3), eight events across the five actions, initials as users, a few invented RFP numbers where applied.
 

@@ -43,6 +43,8 @@ Two buttons switch the panel: "New RFP" and "Revision or re-quote".
 | POST | `/rfps` with `revisionOf` | Revision or re-quote: `{ developmentId, priorStudyId }` or multipart with the old TIS PDF (agree with the backend) |
 | GET | `/uploads/accepted-types` | Accepted types and limits for the hint and checks |
 
+**Backend contract (backend README §6):** Files go as multipart to `POST /rfps` (no signed URL, BQ4); 201 `{ id, reference, status, stage }`, status `uploaded` (BQ1). Revisions are multipart too: `revisionOf`, `priorStudyId` or the file `priorTis`. `GET /uploads/accepted-types` returns `{ extensions, mimeTypes, maxFileBytes, maxFiles, hint, dwgMessage }`. A lone DWG, XLS or DOC gets 415 with the accepted-formats message. Backend: B06a, B21a.
+
 ## Mock data
 Invented developments "Example Harbour", "Sample Gardens"; an invented pack "Example_Pack.zip" with six files in folders (a PDF letter, an XLSX area schedule, a PDF brief, a scanned PDF plan, a password-protected PDF, a PDF that cannot be opened); one prior study on the platform.
 

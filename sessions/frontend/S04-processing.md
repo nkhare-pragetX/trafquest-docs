@@ -35,6 +35,8 @@ This replaces the old S03 Extraction progress and the old S04 Needs input screen
 | GET | `/rfps/{id}/processing` | `{ status, percent, current: { n, of }, flagsRaised?, documents: [{ name, result: 'accepted' \| 'reading' \| 'waiting' \| 'skipped' \| 'corrupted', detail }], error? }` |
 | POST | `/rfps/{id}/processing/retry` | Retry |
 
+**Backend contract (backend README §6):** The payload adds `stage`, `jobId` and `documents[].id`; `error` is `{ code, message }`. Backend: B06b.
+
 ## Mock data
 Eight invented document rows shaped like the design (client letter, brief, area schedule, a corrupted plan, scanned plan, a password-protected file skipped, revised brief); a sequence that ends with "Processing complete: 9 flags raised" and "6 accepted, 1 skipped, 1 corrupted"; a variant that fails.
 

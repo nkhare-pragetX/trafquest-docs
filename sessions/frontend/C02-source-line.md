@@ -42,6 +42,8 @@ None.
 ## API and mock data
 No calls. Mock one value of each kind, taken from the design's examples but invented: `Affection_Plan.pdf` p1 "Plot details" High 97; a derived value from 3 inputs; a conflict between `Area_Sheet.pdf` 600 sqm and an email 650 sqm (Low 55); an assumed value "No source: assumed" (Low 30).
 
+**Backend contract (backend README §6):** Backend shape (B13a): values add optional `stated.folderPath`, `stated.sheetName`, `stated.cellRef` (the same on conflict options), `confidence.band` and `changedBy { userName, at, note, previousValue }`. `confidence` is null for a value an engineer set.
+
 ## States
 Not applicable (pure display).
 

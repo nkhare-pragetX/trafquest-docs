@@ -43,6 +43,8 @@ Note: the S00 screen map still says "S03 and S07 have no blue card in Miro: they
 | POST | `/rfps/{id}/processing` | Calculate trips → 202, then S04 |
 | POST | `/rfps/{id}/close` | `{ reason, baseVersion }` → S05 |
 
+**Backend contract (backend README §6):** `GET /rfps/{id}/documents` returns `{ items, total, page, pageSize }`; items add `format`, `readState`, `notReadReason`, `status`, `pageCount`, `isLate`, `duplicateOfId`, `canRemove`. A ZIP shows as one row ("Being opened…") until the intake job lists its files (BQ17). Remove returns 204 and is allowed only while a document was never processed (BQ3). `POST /processing` returns 409 `PIPELINE_RUNNING` with `jobId` when a run is active: go to S04. `PATCH developmentName` moves the RFP to that development; it never renames a shared one. Backend: B06a, B06b, B21a.
+
 ## Mock data
 Invented RFP "Example Harbour Block" (status Uploaded) with six documents shaped like the design: files from a ZIP and its folders (one with the "Could not be opened" note, one password protected with the "will be skipped" note), one scanned PDF, one PDF "Uploaded on its own".
 

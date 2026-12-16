@@ -41,6 +41,8 @@ None. The chat link goes to `/admin/rules?tab=conflicts&conflict={conflictId}` (
 
 The chat variant needs no call: the C03c `POST /rules` 409 `RULE_CONFLICT` response carries both rules and the `conflictId`.
 
+**Backend contract (backend README §6):** Conflicts add `narrowOptions` and `canDelete`; an already decided conflict returns 409 `VERSION_CONFLICT`. Backend: B16.
+
 ## Mock data
 Invented: new rule `R-900` "Any unit with serviced apartments maps to 000", scope "Dubai manual only", taught by "A. Colleague" on 1 November 2026 from `RFP-0000-001`; active rule `R-901` v3 "Any unit with hotel services maps to 000", taught by "B. Colleague", applied on 12 RFPs.
 

@@ -30,6 +30,8 @@ Users manage how RFP wording maps to classes, plus exclusion rules, used in Step
 | POST | `/dictionary` | Save `{ wording, kind, classCode? }`; 409 `RULE_CONFLICT` with `{ ruleId, ruleText }` |
 | GET | `/rules?affects=wording&status=active` | Taught rules, read-only |
 
+**Backend contract (backend README §6):** Needs a manual select: `manualId` on GET and POST (wording maps per manual, W §16.4). The 409 details carry `ruleId`, `ruleVersion`, `ruleText`. The taught-rule filter is `affects=wording_to_class`. Edit and retire are `PATCH /dictionary/{id}` (no screen yet, FQ13). Backend: B19.
+
 ## Mock data
 Invented: a few entries (one Wording, one Exclusion), two taught rules (one wording-to-class, one that blocks a "serviced …" wording mapped to another class, for S13.1).
 

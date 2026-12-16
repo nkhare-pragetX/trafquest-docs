@@ -1,0 +1,183 @@
+# B12b Rule book steps 3 to 5: class, quantity, Plan B, early stops
+
+**Branch:** `feature/be-b12b-class-quantity` · **Depends on:** B12a · **Status:** see [README](README.md) §2
+
+## Goal
+Pipeline stage E, steps 3 to 5. Give every land-use line a class from the manual chosen in step 1, with the rule book's special cases in code and Gemini only choosing from a shortlist. Then find the quantity in the class's unit of expression, walk the Plan B ladders when it is missing, record the rung and inputs, and stop only in the five cases the FRD allows. Compare the client's own TG table with our lines.
+
+## FRD IDs and workflow sections
+- E8: FR-CM-01 to FR-CM-05 (FR-CM-06 change is B13b). E9: FR-QR-01 to FR-QR-03 (FR-QR-04 review is B13a/B13b/B14). E12: FR-AM-01 (the flag half; the email is B14). FR-EX-04 (class mapping with the dictionary).
+- W §8.3, §8.4, §8.5, §10.1, §12.2. Rule Book Steps 3, 4, 5 and 7. W1, W3, W4, FQ9.
+
+## Depends on
+| Session | What this session uses |
+|---|---|
+| B12a | `rfp.manual_id`, `rate_zone`, `rate_table_version_id`, `jurisdiction_decided_by`; final developments and options; `clarifications.ask`. |
+| B11 | Lines and their current `field_value` rows (`line.wording`, measures, attributes), development values (`development.permissible_gfa`, `.plot_area`, `.far`, `.total_gfa`), `check_possible_duplicates`, `agrees`. |
+| B10b | `score_value` (assumed and derived caps). |
+| B04 | Published `coefficient` rows (`class_name`, `class_description` from the Details tab, `rate_variable_id`, `applies_to_zones`, `unit_bedrooms_min/max`, `is_reserved`, `superseded_by_rate_class_id`), `rate_variable`, `land_use_alias` seed, the `plan_b_ratios` setting, and `variant_for(version, manual, base_class_no, zone, bedrooms) -> coefficient`. |
+| B05 | `line_trips(...)` to compare 111 with 112 for a large mall. |
+| B09 | `InferenceClient` for the shortlist pick (`llm_purpose = 'terminology_mapping'`). |
+| B16 | `rules.active_for(stage="step_3", type="wording_to_class", scope)` and `stage="step_5"` source or ratio rules (exact, in code). |
+
+## Inputs and outputs
+- **In:** lines of every development and option, their values and facts.
+- **Out:** on each line `rate_class_id`, `class_field_value_id`, `matched_by`, `is_judgement_call`, `alt_rate_class_id`, `special_case_key`, `is_excluded`, `exclusion_reason`, `no_of_units`, `quantity_unit`, `quantity_field_value_id`, `quantity_basis`, `plan_b_ladder`, `ladder_rung`; `client_tg_line` rows; flags; `missing_input` stops.
+
+## Rules
+**Step 3: exclusions first (FR-CM-03, Rule Book Step 3)**
+1. Residents-only gym, pool, health club, lobby or community room (`residents_only`, not `open_to_public`): `is_excluded = true`, `exclusion_reason = 'residents_only_amenity'`. Residents-only gardens and landscaping: `residents_only_landscape`. A mosque or prayer hall inside another use's plot: `mosque_inside_other_use` (counted in that use's GFA). The line stays visible; its facts get outcome `excluded`.
+2. The same amenity open to the public gets its own class (below).
+
+**Step 3: class, first match wins (W §8.3, FR-CM-01)**
+1. Engineer's class on this RFP (`matched_by = 'rfp_correction'`).
+2. Active taught rule (`taught_rule`, `set_by_rule_id` and version).
+3. Dictionary: `land_use_alias` for the manual, exact `wording_normalized`, valid at `rfp.dictionary_as_of` (`dictionary`, `set_by_alias_id`).
+4. Fixed special cases in code (`workbook_baseline`, `special_case_key` set, the case named in the class value's `derivation_explanation`, AC-CM-01):
+
+| `special_case_key` | Condition | Dubai (RTA) | Abu Dhabi (ITC) |
+|---|---|---|---|
+| `retail_street_access` | Shops with their own street access | 116 | 115 |
+| `retail_mall_entrance` | Retail reached through a shared mall entrance | 112 | 112 |
+| `retail_podium` | Podium retail, access not clear (W3) | 112, judgement, alt 116 | 112, judgement, alt 115 |
+| `supermarket_named` | Supermarket named, standalone or in a podium | 115 | 114 |
+| `superstore_size` | Hypermarket or superstore, 10,000 sqm GFA or more | 114 | 113 |
+| `mall_default` | Mall or shopping centre | 112 | 112 |
+| `mall_regional` | Mall GFA 100,000 sqm or more | 111 and 112 calculated (B05), the higher used, judgement | same (111 by GLA) |
+| `mall_no_supermarket` | RFP says no supermarket or superstore | 113 | 112, flagged (no separate class) |
+| `hotel_stars` | Star rating stated | 1–2: 411 · 3–4: 412 · 5: 413 · resort only when called a resort: 414 | 3 and below: 411 · 4 and above: 412 |
+| `hotel_no_stars` | Hotel with no star rating | Class with the most trips, judgement | same |
+| `hotel_services` | Any unit with hotel services (serviced or branded residences, even if sold; keys) | 421; judgement 421 vs 701 when services are unclear | 421 |
+| `villa_plot_size` | Villa plot 800 sqm or more / under 800 or clustered in one plot | 721 / 722; plot size missing: 722, judgement | 321 (variant by bedrooms) |
+| `townhouse` | Townhouse, row, twin or semi-detached | 722 | 322 |
+| `office_tenancy` | One named tenant or HQ / anything else | 221 / 222 | 221 / 222 |
+| `industry_gfa` | GFA up to 7,500 / 7,500 to 20,000 / over 20,000 sqm | 611 goods or 612 services / 621 / 631 | 711 or 712 / 721 / 731 |
+| `bank_hq` | Bank headquarters | 235 customer areas + 221 offices; split unclear: all 221, judgement | 238 |
+| `restaurant_ad` | Fine dining / every other restaurant (FR-CM-02, W4) | (not a special case) | 121 / 122, no flag; clear fast food or drive-through: 122, judgement, alt 123 |
+| `public_amenity` | Gym or club open to the public | 531 members' club, 532 single-sport centre | 632 sports club, 634 special sport centre, 631 social club |
+
+   Codes and thresholds are from Rule Book Step 3 and FRD E8. Industry with goods or services unknown goes to step 5 with only that band's two classes.
+5. **Gemini shortlist** (`workbook_baseline`, `llm_call_id` on the class value): code picks the `CLASS_SHORTLIST_SIZE` (8, range 5–10) closest base classes by trigram similarity of the wording to `class_name` and `class_description` (`ix_coefficient_class_name`), from the RFP's rate-table version, without reserved or superseded classes. Gemini gets the wording, the line's quotes and each candidate's code, name and Details description, with no tools and JSON only, and returns `{ "classCode", "fits", "reason" }`. A code outside the shortlist is rejected (metric `class_outside_shortlist_total`), retried once, then treated as no fit.
+6. **No class fits** (`fits = false`, or rejected twice): the nearest class (Gemini's pick, else the top trigram candidate), `matched_by = 'workbook_baseline_nearest'`, flag `nearest_class` naming the class used (FR-CM-05).
+7. Wording that cannot be read at all: no class is invented; `rate_class_id = null`, flag `missing_value` "Class not found for this use. Set it with Fix." The line is left out of the calculation until mapped (FRD E8 failure case).
+
+**After the class**
+8. Zone variant: `variant_for(version, manual, base_class_no, rfp.rate_zone, bedrooms_per_unit)`; Dubai and one-row classes need no zone. Never by suffix letter (W §8.1).
+9. Superseded classes are never matched. A correction, rule, dictionary entry or client line that names one (Dubai 711, 712, 713 → 701; 311 → 301, from `superseded_by_rate_class_id`) gets the replacement and a `superseded_class` flag naming both.
+10. Judgement calls (FR-CM-04, Rule Book Step 7: 721 vs 722, 421 vs 701, 112 vs 116 or 115, 111 vs 112, bank HQ split, plus W4 and hotels with no stars): `is_judgement_call = true`, `alt_rate_class_id` = the other class, exactly one `judgement_class` flag titled "{class} or {alt}" (AC-CM-04). B05/B13a show the trips both ways. A clear match raises nothing.
+11. Al Ain (W1): when `rfp.rate_zone = 'al_ain_city_non_cbd'`, the emirate is Abu Dhabi (not RAK) and the zone came from detection, a line in base class 114, 115, 123, 235, 311, 312, 313, 321 or 322 gets `zone_unclear` with `alt_rate_class_id` = its Al Ain CBD variant.
+12. For each judgement flag, `clarifications.ask` once (`question_key` `judgement_class:{line_id}`), FR-AC-02.
+13. Then call `check_possible_duplicates(rfp_id)` (B11).
+
+**Step 4: unit and quantity (W §8.4, FR-QR-01, Rule Book Step 4)**
+14. The unit comes from the class variant's `rate_variable` (the TG sheets), never from code. The same use can need GFA in Dubai and units in Abu Dhabi.
+15. Variable → line field: GFA → `line.gfa`; GLA → `line.gla`; site area → `line.site_area`; total area → `line.total_area`; fuel positions → `line.fuel_positions`; bays, taxi bays, parking spaces, berths, seats, beds, doctors, students, invitees, residents, bedrooms → the field of the same name. "Unit": Abu Dhabi apartments → `line.units.<type>`; hotels → `line.rooms`; hotel apartments → `line.keys`; villas (Dubai) → `line.units`.
+16. Abu Dhabi apartments become one line per type (311 studio/1BR, 312 2BR, 313 3BR+); Abu Dhabi villas one line per bedroom variant where the zone splits at 4 bedrooms. New lines share `wording_field_value_id`; on a re-run they are found again by wording and class, not created twice.
+
+**Step 5: Plan B ladders (FR-QR-02, Rule Book Step 5).** Stop at the first rung that fills. Rung 1 is stated. Assumed values: `basis = 'assumed'`, `driven_by = 'plan_b'`, score 30, band `low` (B10b), flag `plan_b_assumption` with the rung and inputs.
+
+| Ladder (`plan_b_ladder`) | Rungs |
+|---|---|
+| `gfa` | 1 GFA per use stated in a text document · 2 remainder of a stated total (B11 derived) · 3 area calculation sheet in the drawings, per use or A + B + C + D · 4 only a maximum or permissible GFA: use the maximum (assumed) · 5 plot area × FAR (assumed; 3,169 × 3.65 = 11,568 sqm) · 6 BUA − parking area (assumed); planning GFA (A + D) only: use it, flagged as understating trips · 7 nothing: **stop** |
+| `units` | 1 unit count by type in a text document · 2 unit schedule on the area calculation sheet · 3 floor-plan count, per floor × floors (B11), assumed · 4 unit mix or sizes in the brief, assumed · 5 Abu Dhabi apartments with only GFA: units = GFA ÷ 107, split 50/40/10, assumed · 6 villas or townhouses with only a plot schedule: one unit per villa plot · 7 nothing: **stop** |
+| `bedrooms` | 1 from the typology (maid, guest, driver rooms excluded) · 2 only unit counts: villa 5, townhouse 3, assumed |
+| `students` | 1 design capacity (approved TIS, licence, client figure; never enrolment) · 2 Abu Dhabi only: GFA ÷ 10 (school), ÷ 6 (nursery, kindergarten), assumed. Never from classrooms. Dubai schools are by GFA |
+| `doctors` | 1 stated · 2 consulting rooms on the layout, assumed · 3 GFA ÷ 60, assumed |
+| `fuel_positions` | 1 stated · 2 dispensers × 2 sides (derived) |
+| `ratio` | Rooms (GFA ÷ 60 for 3-star and below, ÷ 90 for 4-star and above), keys (÷ 110), seats (÷ 3, or chairs counted on the layout), beds (÷ 150): rung 1 stated, 2 counted on drawings, 3 ratio; rungs 2–3 assumed |
+
+17. Splitting a total with no use mix: ground-floor retail in a residential tower gets 5% of the total GFA, or the RFP's cap ("not to exceed 5%") as the worst case, assumed and flagged; a mall takes the whole GFA unless the RFP shows a split (Rule Book Step 5).
+18. Plot-level figures (rungs 4 and 5) go to the one line still without GFA after the stated lines are taken off. More than one line still without a figure: each of them stops with `no_gfa_or_units`. Open: reported.
+19. Ratios and defaults come from the setting `plan_b_ratios`, never code (W §8.4). Keys read: `abuDhabiMix { studio1Bed, twoBed, threePlus }` (edited on S15a), `apartmentGfaPerUnit { studio1Bed, twoBed, threePlus, average }`, `podiumRetailPct`, `sqmPerStudent { school, nursery }`, `sqmPerRoom { hotel3StarAndBelow, hotel4StarAndAbove, hotelApartmentKey }`, `sqmPerSeat`, `sqmPerBed`, `sqmPerDoctor`, `bedroomsWhenOnlyUnits { villa, townhouse }`. B04 seeds them with the Rule Book values.
+20. Every derived or assumed quantity is a `field_value` with `field_value_input` rows for its inputs and a `derivation_explanation` ("GFA 21,400 sqm ÷ 107 = 200 units; 50% studio/1BR = 100"). Multiplications and divisions use `Decimal`; unit counts are not rounded (the workbook keeps decimals on lines).
+21. Flag `plan_b_assumption` when the GFA rung is 4 or lower, the units rung 3 or lower, or any assumed bedroom, student, doctor or ratio value (W §10.1, Rule Book Step 7).
+
+**The five early stops (FR-QR-03, FR-JD-05, FQ9).** Each is a `review_item` with `kind = 'missing_input'`, `field_key` = the missing line field, `resumes_at_step = 4` (step 1 for the manual), the line and development set. The development gets no totals (`result.totals = null`), and B06b sets status `needs_input`. Other developments still calculate. No other missing quantity stops the run (AC-QR-03).
+
+| Reason | When |
+|---|---|
+| `no_gfa_or_units` | The GFA or units ladder reaches its last rung |
+| `bua_without_parking` | Only BUA, with no parking area shown and no planning GFA |
+| `marina_without_berths` | A marina line with no berth count |
+| `dubai_hotel_rooms_only` | Dubai manual, hotel class (411–414, 421) with only rooms or keys |
+| `no_default_manual` | Raised by B12a, step 1 |
+
+**Client TG table (W §8.5).** For each fact group from a `client_tg_table` page, one `client_tg_line` (`line_no`, `client_line_text`, `client_class_code`, `client_quantity`, `field_value_id`). Match it to our line by plot, use family and wording similarity:
+- `same`: our class and quantity agree (B11 tolerance);
+- `changed`: class or quantity differ (a superseded client class such as 711 is `changed`, with the `superseded_class` flag);
+- `added`: a client line we have no line for, flagged `other` "The client's table has a use the documents did not give". Open: reported (the enum's meaning of `added` is not written down);
+- `not_in_client_table`: our line with no client line ("added by us", W §8.5), `client_line_text` empty.
+Our class and number are always our own; the client table never sets them.
+
+## Data
+**Reads:** `land_use_line`, `field_value`, `fact`, `coefficient`, `rate_class`, `rate_variable`, `land_use_alias`, `setting`, `rule`/`rule_version`, `rfp`.
+**Writes:** `land_use_line` (columns above), `field_value` (`line.class`, quantities) + sources + inputs, `client_tg_line`, `fact.outcome` (`excluded`), `review_item`.
+
+**Migration `b12b_line_class_extras`:**
+
+| Table.column | Type | Null | Notes |
+|---|---|---|---|
+| `land_use_line.alt_rate_class_id` | uuid | YES | FK `rate_class.id` ON DELETE RESTRICT; the other class of a judgement call or the other zone variant |
+| `land_use_line.special_case_key` | varchar(40) | YES | The rule-book case that decided the class |
+
+- Index `ix_land_use_line_alt_rate_class_id` on `(alt_rate_class_id)` (FK).
+- Downgrade drops the index and both columns.
+- `matched_by` keeps the DB enum: special cases and the shortlist are `workbook_baseline`, told apart by `special_case_key` and `llm_call_id`.
+
+**Config:** `CLASS_SHORTLIST_SIZE=8`.
+
+## API
+None. Service functions:
+- `app/pipeline/rulebook/step3.py::run_step_3(ctx)`, `step45.py::run_steps_4_5(ctx)`, `client_table.py::compare(ctx)`: stage `E` steps `step_3`, `step_4_5`, `client_table`.
+- `app/services/classes/special_cases.py::match(line, manual) -> SpecialCase | None` (pure, table above). B17b's teach preview may call it.
+- B13b reruns from step 3 or 4 through these functions.
+
+## Background jobs
+- Inside the pipeline job, after B12a. Each step writes in one transaction. Shortlist answers are cached in `stage_checkpoint` by line and wording hash, so a retry pays once.
+- Progress: `current_step = 'rule_book_step_3'` / `'rule_book_step_4_5'`, `progress = { linesDone, linesTotal }`.
+- Shortlist calls retry through B09; if they still fail, the line gets the nearest class and the `nearest_class` flag, so the run continues.
+
+## Errors
+None of its own. Stops are `missing_input` items. B09's `COST_CAP_REACHED` fails the stage with B09's message.
+
+| Class | HTTP | Code | Message |
+|---|---|---|---|
+| B09 `CostCapReached` | 422 | `COST_CAP_REACHED` | B09's message |
+
+## Security and audit
+- Worker only; scoped by `rfp_id`. The shortlist prompt holds wording and quotes of one RFP and reference descriptions.
+- `audit_entry` per line: class and what set it (alias, rule version, special case, model, nearest), quantity with basis, ladder and rung (FRD E8 and E9 data); each stop with its reason.
+- Never logged: wordings, quotes, quantities.
+
+## Scale and performance
+- 3 to 30 lines; 0 to 10 shortlist calls. Under 60 seconds at 50 pages. The trigram query uses `ix_coefficient_class_name`; aliases `ix_land_use_alias_manual_id_wording_normalized`.
+
+## Observability
+- Logs: `rulebook.step3.done` (`rfp_id`, `job_id`, `request_id`, lines by `matched_by`, judgement calls, nearest), `rulebook.step45.done` (rungs used, stops by reason).
+- Metrics: `class_matched_total{matched_by}`, `class_outside_shortlist_total`, `plan_b_rung_total{ladder,rung}`, `rulebook_stops_total{reason}`, `client_tg_result_total{result}`.
+
+## Tests
+- **Unit:** every row of the special-case table, both manuals; industry bands at 7,500 and 20,000; villa at 800 sqm; each ladder rung including 512,362 − 2,185 and 3,169 × 3.65; GFA ÷ 107 with the 50/40/10 split; settings change the ratios; superseded 711 → 701.
+- **Integration:** a shortlist answer outside the list is rejected and the line flagged `nearest_class` (fake `InferenceClient`); a residents-only gym is excluded but listed; each stop writes one `missing_input` and leaves the other development calculated; Al Ain line in class 115 gets `zone_unclear` with the CBD variant as alt; a re-run keeps an engineer class.
+
+| AC ID | Test |
+|---|---|
+| AC-CM-01 | `test_ac_cm_01_retail_access`: street access 116 (Dubai) and 115 (Abu Dhabi); mall entrance 112; the case recorded |
+| AC-CM-02 | `test_ac_cm_02_ad_restaurants`: fine dining 121, café 122, no flag |
+| AC-CM-03 | `test_ac_cm_03_residents_only`: residents-only gym excluded; public gym its own line |
+| AC-CM-04 | `test_ac_cm_04_one_flag_two_classes`: clear match no item; each judgement call one flag naming both |
+| AC-CM-05 | `test_ac_cm_05_nearest_class`: no class fits, nearest used and flagged |
+| AC-QR-01 | `test_ac_qr_01_unit_from_sheet`: unit from the rate table; stated beats derived beats assumed |
+| AC-QR-02 | `test_ac_qr_02_ladder_rung`: missing GFA filled from rung 4, rung and assumption stored, flag raised |
+| AC-QR-03 | `test_ac_qr_03_four_stops`: each stop with its reason; no other gap stops |
+
+- **Fixtures:** lines and values built by code on invented developments; recorded shortlist answers; a client TG table fact set.
+
+## Out of scope
+Trips and levels (B05). Flag payload, trip effects, Low flags (B13a). Assumption email items and replies (B14). Class and quantity changes (B13b). Dictionary and rule editing (B19, B16).
+
+## Done
+- [ ] README §7 checklist
+- [ ] No class code, threshold or ratio in code that is not in Rule Book Step 3, 5 or the TG sheets (reviewed line by line)
+- [ ] A shortlist answer outside the list is never accepted (test)
+- [ ] `plan_b_ratios` keys agreed with B04's seed

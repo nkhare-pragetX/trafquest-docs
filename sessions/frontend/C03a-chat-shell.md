@@ -30,6 +30,8 @@ None. Mounted once in the F04 layout slot, so it is on every route except `/logi
 | POST | `/chat/threads/{threadId}/messages` | `{ text, context }` → the reply message |
 | POST | `/chat/threads/{threadId}/read` | Clears the unread count |
 
+**Backend contract (backend README §6):** `context` is only `{ rfpId, screen, flagId? }` (FQ14). Replies carry `actions`, `sources` and `card`. A model failure returns 503 `AI_UNAVAILABLE`. Backend: B17a.
+
 ## Mock data
 Invented, in the design's shape:
 - General thread: one TrafQuest message "Ask me anything about this screen. Type / for commands such as /teach.", unread 0. Canned reply: "Here is what I can see on this screen. I only answer here; to change a value use /correct, and to teach a rule use /teach."

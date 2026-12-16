@@ -80,7 +80,7 @@ Sessions with the same dependencies can run in parallel (for example S11–S15 a
 ## 3. Conventions for every session
 
 - **Folders:** shared components in `src/components/<Name>/`; screen code in `src/pages/<area>/`; server calls in `src/features/<area>/api.js`; TanStack Query hooks in `src/features/<area>/queries.js`; invented mock data in `src/features/<area>/mocks.js`.
-- **API:** the backend is not built yet. Each session lists the endpoints it **proposes**. They are not a contract until the matching backend session confirms them. Build against `apiClient` and mocks; never call Axios from a component.
+- **API:** the backend is not built yet. Each session lists the endpoints it **proposes**. The agreed contract is `../backend/README.md` §6; where the backend changed a shape, the session's API section has a "Backend contract" note. Build against `apiClient` and mocks; never call Axios from a component.
 - **Mock data:** invented values that match the design's examples in shape. **Never real RFP, client or person data.** F05 decides how mocks are served in dev.
 - **States:** every data view handles loading, empty and error. The design rarely shows them; the session file defines them.
 - **Errors:** show `ApiError.message`; keep `ApiError.requestId` visible in error states ("Reference: …") for support.

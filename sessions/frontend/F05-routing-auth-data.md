@@ -48,6 +48,8 @@ Signed-out users can reach only `/login`. Every screen session gets the same pat
 | GET | `/auth/me` | Current user `{ id, name, email }` or 401 |
 | GET | `/settings/deployment` | `{ mode: 'cloud' | 'local' }` for the top bar badge |
 
+**Backend contract (backend README §6):** Login and `/auth/me` return `{ id, fullName, email }`. No CSRF header: the server checks the request origin (403 `ORIGIN_REJECTED`). Login failure is 401 `INVALID_CREDENTIALS`. Backend: B03.
+
 ## Mock data
 One user: name "Test Engineer", email `engineer@example.test`. Deployment mode `cloud`, with a toggle to `local`.
 

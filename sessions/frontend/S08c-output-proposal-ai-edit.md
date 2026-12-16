@@ -31,6 +31,8 @@ Engineers improve the proposal wording by asking the AI in a side panel, see eac
 | POST | `/rfps/{id}/output/proposal/edits/{editId}/undo` | Undo |
 | GET | `/rfps/{id}/output/proposal/edits` | Messages, suggestions and edit history |
 
+**Backend contract (backend README §6):** Edits send `baseVersion` = `proposal.lockVersion`. `GET …/edits` returns `{ messages, suggestions, edits }`. A model failure is a 200 reply, not an error. Backend: B22.
+
 ## Mock data
 One instruction that rewrites the fee section (the S08.8 state: "Add payment terms to the fee" applied to "2. Fee"); one that asks to change the trip total and is refused.
 

@@ -41,6 +41,8 @@ Missing information and documents that could not be read are raised as flags on 
 | POST | `/rfps/{id}/assumptions/{assumptionId}/reply` | `{ text, baseVersion }` → applied change |
 | POST | `/rfps/{id}/assumptions/{assumptionId}/keep` | Keep the assumption and add the fee-basis clause |
 
+**Backend contract (backend README §6):** Missing values are blocking flags with `kind: 'missing'`, and the provisional total is not calculated (FQ9): the missing-flag detail reads "No totals are shown until you give a value with Fix." The `assumption` block adds `items[]` (one email lists every assumption, BQ22). Redraft and keep send `baseVersion`; the email PUT returns `{ assumption, version }` and `version` is the next `baseVersion`. Backend: B14.
+
 ## Mock data
 S06.14: one missing seat count for an invented food-and-beverage use, one skipped password-protected PDF, one corrupted PDF from the ZIP, and the provisional banner. S06.6: one assumed retail GFA (5 percent of tower GFA) with a draft marked out of date; invented subject and body in the shape of the design ("{RFP name} ({reference}): please confirm one assumed value").
 

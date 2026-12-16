@@ -39,6 +39,8 @@ Content:
 
 Security: open files with `rel="noopener noreferrer"`. If page images are served from the API origin, add that origin to `img-src` in the CSP in `vite.config.js` and in the production server config.
 
+**Backend contract (backend README §6):** `GET …/pages/{page}?valueId=` returns `{ imageUrl, boxes }`, with boxes as fractions of the page (0–1); `?format=png` returns the image. `GET …/file?copy=pdf` returns the PDF copy of a DOCX. Backend: B07, B06a, B13a.
+
 ## Mock data
 Invented, in the shape of the design: `Affection_Plan.pdf`, 3 pages, quote "Plot No. 0000000, Community: Example Marina, Emirate: Dubai", section "Plot details", model reading "97 percent", basis "Stated", 97 (parts 100/99/100/100). A derived value "Residential GFA: 50,000 sqm" from three inputs (one stated, one conflict, one assumed). A stated value from `Area_Statement.xlsx`, sheet "Areas", cell C7, folder path `Pack/Schedules/`. A conflict between `Area_Sheet.pdf` (600 sqm, p2 of 3) and "RFP email body" (650 sqm, p1 of 1), score 55, agreement 30. An assumed value, score 30, all parts 0. Use a plain grey placeholder image for page previews.
 

@@ -44,6 +44,8 @@ Users manage location exceptions, places whose plot sits in a different emirate 
 | PUT | `/cbd-sectors` | Save the list `{ sectors, baseVersion }` |
 | GET | `/rules?affects=location&status=active` | Taught rules, read-only |
 
+**Backend contract (backend README §6):** Create returns `overlaps` as a list. The test result adds `zone` and `provisional`, and drops `sector`. PATCH sends `baseVersion`. The CBD list is areas with a zone (W §2 decision 5), not sector codes: `PUT /cbd-sectors` sends `{ items: [{ id?, keyword, zone }], baseVersion }`, with no `examples` block. The taught-rule list uses `affects=location`. Backend: B19.
+
 ## Mock data
 Invented: two exceptions (for example "Example Island" → Ras Al Khaimah, "Example Port" → Sharjah), a third that overlaps one of them for S12.2, a short invented CBD sector list with five plot-number examples, one taught rule.
 

@@ -44,7 +44,9 @@ Engineers check the TG sheet row by row against its sources, fill the fields the
 | POST | `/rfps/{id}/output/approve` | `{ baseVersion }` → 200, 409, 422 with missing items |
 | POST | `/rfps/{id}/output/reopen` | `{ baseVersion }` → new revision |
 | GET | `/rfps/{id}/output/files/{kind}` | Download `tg-sheet`, `proposal`, `cover-email` (after approval) |
-| POST | `/rfps/{id}/audit-log/export` | Export audit log (shared with S02a) |
+| POST | `/rfps/{id}/audit-log/export` | Export audit log (shared with S02a). Backend change (backend README §5–§6): 202 `{ exportId }`, then `GET /exports/{exportId}` and `/file` (BQ5, B21b) |
+
+**Backend contract (backend README §6):** `tgSheet.sheets[]` holds one table per development (BQ21). The fee is a required placeholder `feeAmount` (BQ24), so approve texts name it. The `rtaTisNo` label follows `header.authority` (RTA or ITC). PATCH fields returns `version`. Generation progress and failure are in `generation` on this payload (FQ11). Backend: B15.
 
 ## Mock data
 Invented TG sheet with three rows shaped like the design (residential 701 derived, retail 116 assumed, medical centre 531 with two documents disagreeing), totals AM 312, LT 401, PM 527, PHG 540; one earlier study for the development.

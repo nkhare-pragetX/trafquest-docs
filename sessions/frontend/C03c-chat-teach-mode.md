@@ -35,7 +35,9 @@ None.
 |---|---|---|
 | GET | `/rules/types?stage={stage}` | Rule types with When/Then placeholders |
 | GET | `/manuals` | Published emirate manuals for the scope list |
-| POST | `/rules` | `{ stage, type, when, then, scope, alsoCorrectRfpId? }` → 201 `{ id, version }`; 422 `INVARIANT_REFUSED`; 409 `RULE_CONFLICT` with the active rule |
+| POST | `/rules` | `{ stage, type, when, then, scope, alsoCorrectRfpId? }`; when opened from S16 "Change {id} in chat", save with `PUT /rules/{id}` `{ stage, type, when, then, scope, baseVersion }` instead (backend B16) → 201 `{ id, version }`; 422 `INVARIANT_REFUSED`; 409 `RULE_CONFLICT` with the active rule |
+
+**Backend contract (backend README §6):** Confirm sends `whenParams`, `thenParams` and `chatMessageId`, then refetches the thread (the server writes the outcome message). "Preview rule in chat" posts `/teach` through the chat endpoint. Backend: B16, B17b.
 
 ## Mock data
 Invented: the design's rule types and placeholders per stage (above); scopes "All RFPs", "Dubai manual only", "Abu Dhabi manual only", "This development only"; saved rule `R-900 v1`; one active rule `R-901` for the conflict outcome.

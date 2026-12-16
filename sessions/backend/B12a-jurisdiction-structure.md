@@ -1,0 +1,166 @@
+# B12a Rule book steps 1 and 2: manual, zone, structure, grouping
+
+**Branch:** `feature/be-b12a-jurisdiction` · **Depends on:** B04, B11 · **Status:** see [README](README.md) §2
+
+## Goal
+Pipeline stage E, steps 1 and 2. Decide the emirate of the plot, the manual, the authority and the Abu Dhabi rate zone, with location exceptions and taught location rules applied in code. Then decide regular TIS or master plan, how many developments and sheets the RFP has, the studied phase and the options, and move the merged lines into those developments. Unclear cases are decided on the rule-book default, flagged, and asked once in the RFP chat. The only stop is an emirate with no default manual.
+
+## FRD IDs and workflow sections
+- E5: FR-JD-01, FR-JD-02, FR-JD-03 (as replaced by W §2 decision 5), FR-JD-04, FR-JD-05, FR-JD-06 (the stop and the run without confirmation; overrides are B13b).
+- E6: FR-DV-01 to FR-DV-04 (FR-DV-05 change is B13b). E7: FR-MD-01 to FR-MD-05 (FR-MD-06 change is B13b). E15: FR-AC-02 (question on ambiguity), FR-AC-05 (grouping changes only through the screen action: this stage never commits one).
+- W §2 decision 5, §8.1, §8.2, §10.1, §11.4. Rule Book Steps 1 and 2. W1, W2, FQ9.
+
+## Depends on
+| Session | What this session uses |
+|---|---|
+| B04 | Seeded `emirate` (`default_manual_id`, `authority_name`, `study_level_scheme_id`, `forced_rate_zone`, `is_live`), `manual` (`uses_rate_zones`), `location_exception` (Al Marjan Island and Al Hamra → Ras Al Khaimah; rate-zone rows), the CBD list, and the zone resolver `resolve_zone(manual, location) -> ZoneResult(rate_zone, decided_by, location_exception_id, sector_code, certain)`. |
+| B11 | Lines with `merge_key`, `phase_label`, `is_existing`; the provisional development and options; facts with outcomes; `raise_item`. |
+| B16 | `rules.active_for(stage="step_1", type="location_to_emirate", scope)` (exact rules, run in code). |
+| B13b (later) | Engineer values on `rfp.emirate`, `rfp.manual`, `rfp.rate_zone` and the committed grouping (`rfp.grouping_confirmed_by`). This stage reads them and never overwrites them. |
+| B17a (later) | Replaces the no-op `clarifications.ask` with a post in the RFP thread. |
+
+## Inputs and outputs
+- **In:** location facts (`place.emirate`, `place.community`, `place.plot`, `place.road`, `page_type`), structure facts (`plot_ids`, `internal_roads`, `driveways_only`, `studied_phase`, `client_chosen_option`), lines from B11.
+- **Out:** `rfp` jurisdiction fields, `field_value` rows for them, `rfp_plot`, `development_signal`, final `rfp_development` and `calc_option` rows, lines moved to them, phase exclusions, flags, at most one chat question per unclear item, and the `no_default_manual` stop.
+
+## Rules
+**Step 1: emirate (FR-JD-01, Rule Book Step 1)**
+1. First match wins:
+   1. Engineer value on this RFP (`decided_by = 'engineer_override'`).
+   2. Active taught location rule (`taught_rule`, with rule ID and version).
+   3. Location exception from Admin, matched on `match_value_normalized` by `community`, `area_name`, `plot_prefix` or `sector_code` (`location_exception`, with the exception version).
+   4. Detection from the documents (`detection`).
+2. Detection evidence, strongest first: `affection_plan`, `site_plan`, plot data (plot table, plot number), `location_map` (printed names only), then the project location in `brief_text`. Facts tagged `is_address`, and any fact from a letterhead or a `letter_or_email` page, never decide the emirate (W §6.2).
+3. Al Ain and Al Dhafra are regions of Abu Dhabi, not emirates (FR-JD-01). Al Marjan Island and Al Hamra are Ras Al Khaimah even when the client or an old sheet says Dubai (seeded exceptions, Rule Book Step 1).
+4. Evidence that disagrees (affection plan says one emirate, site plan another): use the stronger source and flag `zone_unclear` on `rfp.emirate` with both sources. Open: reported (no `emirate_unclear` reason).
+5. No emirate found at all: stop as rule 8, with title "Emirate of the plot not found". Open: reported (the FRD lists no such stop; no manual can be chosen without it).
+6. Each exception or taught rule applied raises one `location_exception` flag naming it, for example "Location exception LE-0002 v1: Al Marjan Island → Ras Al Khaimah" (FR-JD-04, AC-JD-04).
+
+**Step 1: manual and authority (FR-JD-01, FR-JD-05)**
+7. `rfp.manual_id = emirate.default_manual_id`, `authority_name = emirate.authority_name`. Dubai and Sharjah → Dubai (RTA); Abu Dhabi and Ras Al Khaimah → Abu Dhabi (ITC).
+8. **Stop** when the emirate has no default manual, or its manual is not live (Ajman, Umm Al Quwain, Fujairah). FQ9 default: a `review_item` with `kind = 'missing_input'`, `reason = 'no_default_manual'`, `field_key = 'rfp.emirate'`, `resumes_at_step = 1`, `section_no = 1`, title "No default manual for {emirate}", detail "Correct the emirate, force a manual with a reason, or close as not quotable." No later step runs for the RFP; B06b sets status `needs_input`; `result.totals` stays null (AC-JD-05). The engineer resolves it with `POST /rfps/{id}/corrections` (B13b), which reruns from step 1.
+
+**Step 1: rate zone (FR-JD-02, W §8.1)**
+9. Dubai manual: `rate_zone = null` (no variants).
+10. Ras Al Khaimah: `emirate.forced_rate_zone` (`al_ain_city_non_cbd`) and the Ras Al Khaimah levels through `emirate.study_level_scheme_id` (FR-JD-02, AC-JD-02).
+11. Abu Dhabi: `resolve_zone` (B04). It applies rate-zone exceptions and the CBD list and returns one of `abu_dhabi_city_cbd` (Abu Dhabi Island, Al Reem, Al Maryah, Saadiyat, Yas), `abu_dhabi_city_non_cbd` (mainland), `al_ain_city_cbd`, `al_ain_city_non_cbd`, `others` (Al Dhafra, W2). The CBD rule follows the rule book (W §2 decision 5), so Yas is CBD.
+12. Al Ain: always `al_ain_city_non_cbd` until W1 is answered. B12b raises `zone_unclear` only for lines in classes 114, 115, 123, 235, 311, 312, 313, 321, 322 (W1). This stage raises nothing for Al Ain.
+13. Location in Abu Dhabi that `resolve_zone` cannot place (`certain = false`): use `abu_dhabi_city_non_cbd`, flag `zone_unclear` on `rfp.rate_zone`. Open: reported (AC-JD-03 says "no variant is guessed", but every later step needs a zone).
+14. Never choose a rate row by its suffix letter. B12b looks up the class variant by class plus zone through `coefficient.applies_to_zones` (W §8.1).
+15. Write `rfp.emirate_id`, `manual_id`, `authority_name`, `rate_zone`, `sector_code`, `location_text`, `jurisdiction_decided_by`, `jurisdiction_location_exception_id` or `jurisdiction_rule_id` + version, and one `field_value` each for `rfp.emirate`, `rfp.manual`, `rfp.rate_zone` (`section_no` 1), with the deciding facts as sources. An exception-decided value has `driven_by = 'derivation'` and the exception named in `derivation_explanation`; a rule-decided value has `driven_by = 'taught_rule'` and `set_by_rule_id`.
+
+**Step 2: structure and grouping (W §8.2, Rule Book Step 2, FR-DV-01, FR-MD-01, FR-MD-04)**
+16. Plots: one `rfp_plot` per distinct normalised plot number, with `sector_code` from `resolve_zone` and the source `field_value_id`.
+17. Signals, written to `development_signal` (`signal_key`, `found_text` = short quote, `points_to`, `field_value_id`):
+
+| `signal_key` | Found when | `points_to` |
+|---|---|---|
+| `single_plot` | One plot number | `regular_tis` |
+| `driveways_only` | Site plan shows only driveways, parking aisles, drop-off loops | `regular_tis` |
+| `internal_roads` | Internal road network between plots or buildings, public or private, even on one plot (a gated villa compound counts) | `master_plan` |
+| `plot_table` | Plot schedule, land-use budget, subplot IDs | `master_plan` |
+| `several_plots` | More than one plot number | `separate_plots` |
+| `adjoining_plots` | Adjoining plots merged into one building or development | `regular_tis` |
+| `existing_development` | Lines with `is_existing`, or a `prior_tis` document | `existing_plus_proposed` |
+| `phases` | More than one `phase_label` | (phase filter) |
+| `tis_plus_tmp` | A TIS and a TMP in one submission | `separate_plots` |
+
+18. Decision, first match wins:
+
+| Signals | `grouping_choice` | `study_type` | Developments |
+|---|---|---|---|
+| `internal_roads` | `master_plan` | `master_plan` | One, all plots summed; road design noted for pricing (FR-DV-02) |
+| `several_plots` and `adjoining_plots` | `single_development` | `regular_tis` | One; flag `adjoining_plots` |
+| `several_plots` or `tis_plus_tmp` | `separate_plots` | `regular_tis` | One per plot, each with its own sheet and level |
+| One plot and `existing_development` | `existing_plus_proposed` | `regular_tis` | One; existing lines from the last approved TIS plus the new part |
+| One plot | `single_development` | `regular_tis` | One |
+
+19. Mixed or weak signals raise one `structure_unclear` flag listing the signals, and the run continues on the table's result (FR-DV-01, AC-DV-01). Mixed means: `internal_roads` with `driveways_only`; `plot_table` without road information; several plots with no sign of whether they are one master plan.
+20. Order of work (W §8.2): filter the phase, add existing, then sum plots. Internal capture is never applied (FR-DV-04).
+21. **Phase.** The studied phase is the one with `studied_phase` set, or the only phase. Lines of other phases get `is_excluded = true`, `exclusion_reason = 'phase_not_studied'`, and their facts `excluded`, except existing or approved phases on the same plot, which count as existing (Rule Book Step 2, Dubai additions rule). Several phases and none marked: keep all, flag `structure_unclear`. Open: reported.
+22. **Options.** One `calc_option` per option label per development; the one with `client_chosen_option` gets `is_client_chosen` (unique index `ix_calc_option_rfp_development_id`).
+23. **Moving lines.** In one transaction: create or reuse `rfp_development` rows (`label` "Plot {n}" or "Development 1", `plot_scope` from the choice: `single_plot`, `master_plan`, `separate_plot`, `existing_plus_proposed`, `studied_phase`), move each line by its plot to its development and matching option, renumber `line_no`, link `rfp_plot.rfp_development_id`, and delete developments and options left empty. Line IDs never change.
+24. Write `rfp.study_type`, `grouping_choice`, `detected_development_count`, and a `field_value` `rfp.study_type` (`section_no` 2) with the signals as its explanation.
+
+**Persisted grouping (FR-MD-05, AC-MD-05)**
+25. An engineer-committed grouping (`rfp.grouping_confirmed_by` set, through `PUT /rfps/{id}/grouping`, B13b) is kept. This stage never commits one (FR-AC-05).
+26. On every run, compare the new signal set (sorted `signal_key`, `points_to`, plot numbers) with the stored rows before replacing them. Same set: reuse the grouping, raise no new flag. Different set: recompute (or, if committed, keep it) and flag `structure_unclear` "The documents changed the plot structure."
+
+**Clarifying question (W §11.4, FR-AC-02)**
+27. For each `structure_unclear`, `adjoining_plots` or `zone_unclear` flag, call `clarifications.ask(session, rfp_id, question_key, text, flag_id)` once. `question_key` is the reason plus the subject (for example `structure_unclear:grouping`), so the same question is not asked again on this RFP (FR-AC-03). Example text: "The site plan shows two plots and no internal roads. I treated them as separate plots, each with its own sheet. Is that right? Grouping is changed on the review screen."
+28. `clarifications.ask` is defined here as a protocol with a no-op default in `app/services/clarifications.py`. B17a registers the real one. Asking never stops the run and never changes data.
+
+## Data
+**Reads:** `fact`, `land_use_line`, `emirate`, `manual`, `location_exception`, CBD list (B04), `rule`/`rule_version`, `field_value` (engineer values), `rfp`.
+**Writes:** `rfp` (fields above, `lock_version` not touched: a pipeline write is not a user write), `field_value` + `field_value_source`, `rfp_plot`, `development_signal` (replaced each run), `rfp_development`, `calc_option`, `land_use_line` (`rfp_development_id`, `calc_option_id`, `line_no`, `is_excluded`, `exclusion_reason`), `fact.outcome` (`excluded`), `review_item`.
+
+**Migration `b12a_reasons`:**
+- `review_reason` enum: add `location_exception` (W §10.1; not in README §4 item 7).
+- `line_exclusion_reason` enum: add `phase_not_studied`.
+- Downgrade: refuse if any row uses either value; otherwise recreate both types without them (rename, create, cast, drop).
+- No new index: reads use `ix_rfp_development_rfp_id`, `ix_development_signal_rfp_id`, `uq_rfp_plot_rfp_id_plot_number`, `ix_land_use_line_rfp_development_id`.
+
+**Seed:** none (B04 seeds emirates, manuals, exceptions and the CBD list).
+
+## API
+None. Service functions:
+- `app/pipeline/rulebook/step1.py::run_step_1(ctx)` and `step2.py::run_step_2(ctx)`: stage `E`, steps `step_1` and `step_2` in the B06b runner.
+- `app/services/clarifications.py::ask(...)`: used by B12b too.
+- `run_from_step(rfp_id, step)` is B13b's; it calls these two functions.
+
+## Background jobs
+- Inside the pipeline job, after stage D. Each step writes in one transaction; a retry restarts at the failed step.
+- Progress: `current_step = 'rule_book_step_1'` / `'rule_book_step_2'`, `progress = { developments, plots }`.
+- No AI calls in this session.
+
+## Errors
+None of its own. The stop is a `missing_input` item, not an error. A database error fails the stage with B06b's generic code.
+
+| Class | HTTP | Code | Message |
+|---|---|---|---|
+| none | | | |
+
+## Security and audit
+- Worker only; queries filter by `rfp_id`; exceptions and rules are global reference data read as of `rfp.dictionary_as_of`.
+- `audit_entry` per decision: emirate, manual, zone (`driven_by` and what decided it, AC-JD-01, AC-JD-02), grouping choice and signal count (AC-MD-02), phase exclusions, the stop.
+- Never logged: location text, plot numbers, quotes.
+
+## Scale and performance
+- 1 to 20 plots, 3 to 30 lines. Both steps under 2 seconds. Reference rows are read once per run.
+
+## Observability
+- Logs: `rulebook.step1.done` (`rfp_id`, `job_id`, `request_id`, emirate code, manual code, zone, `decided_by`), `rulebook.step1.stop` (reason), `rulebook.step2.done` (choice, developments, signals, flags).
+- Metrics: `jurisdiction_decided_total{decided_by}`, `rulebook_stops_total{reason}`, `grouping_choice_total{choice}`, `structure_unclear_total`.
+
+## Tests
+- **Unit:** evidence order (affection plan beats brief; a Dubai letterhead does not move an Abu Dhabi plot); signal decision table, every row; mixed signals; phase filter with an existing phase on the same plot; signal-set comparison.
+- **Integration:** stop for Ajman writes one `missing_input` and nothing after step 1; RAK gets `al_ain_city_non_cbd` and the RAK scheme; separate plots give two developments with lines moved and IDs unchanged; a committed grouping survives a re-run; a changed plot structure re-flags; `clarifications.ask` called once per question key.
+
+| AC ID | Test |
+|---|---|
+| AC-JD-01 | `test_ac_jd_01_plot_not_address`: an Al Ain plot is Abu Dhabi with zone `al_ain_city_non_cbd`; a Dubai client address changes nothing; source recorded |
+| AC-JD-02 | `test_ac_jd_02_five_variants`: each zone resolves; RAK uses Al Ain non-CBD and RAK levels; `decided_by` recorded |
+| AC-JD-03 | `test_ac_jd_03_cbd_rule_book`: replaced by W §2 decision 5; Yas and Saadiyat are CBD, Khalifa City non-CBD, an unplaceable location is flagged `zone_unclear` |
+| AC-JD-04 | `test_ac_jd_04_al_marjan`: Al Marjan Island resolves to RAK with a `location_exception` flag naming the exception |
+| AC-JD-05 | `test_ac_jd_05_ajman_stops`: no trips, no level, reason shown |
+| AC-JD-06 | `test_ac_jd_06_no_confirmation`: the run completes with no confirmation item |
+| AC-DV-01 | `test_ac_dv_01_tis_or_master_plan`: single plot regular TIS; internal roads master plan; mixed signals one flag listing them |
+| AC-DV-02 | `test_ac_dv_02_master_plan_summed`: one development with all subplots |
+| AC-DV-03 | `test_ac_dv_03_existing_and_phase`: existing plus proposed in one development; other phase excluded |
+| AC-DV-04 | `test_ac_dv_04_no_internal_capture`: no capture field exists; totals are gross (with B05) |
+| AC-MD-01 | `test_ac_md_01_detect_several`: plot schedule and TIS plus TMP detected |
+| AC-MD-02, AC-MD-03 | `test_ac_md_02_03_records`: one development record per detected development, each with its own lines and options |
+| AC-MD-04 | `test_ac_md_04_treatments`: two plots two developments; adjoining plots one, flagged |
+| AC-MD-05 | `test_ac_md_05_grouping_persisted`: unchanged structure no flag; changed structure flagged |
+| AC-AC-02 | `test_ac_ac_02_question_posted`: an ambiguity posts one question and the run completes on the default |
+
+- **Fixtures:** facts built by code for invented plots ("0000000", "Example Harbour"), a two-plot site, a gated villa compound, a phased master plan.
+
+## Out of scope
+Loading exceptions, the CBD list and the resolver (B04, B19). Overrides and grouping changes (B13b). Posting the chat question (B17a). Classes, quantities and the Al Ain `zone_unclear` per class (B12b). Study levels (B05).
+
+## Done
+- [ ] README §7 checklist
+- [ ] Letterhead and address facts proven never to decide the emirate
+- [ ] Line IDs unchanged after any grouping move (test)
+- [ ] Enum additions reviewed with the B02b owner
