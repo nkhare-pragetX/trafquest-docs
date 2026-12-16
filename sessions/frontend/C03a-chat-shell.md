@@ -66,6 +66,16 @@ Empty or whitespace-only messages are not sent. Limit 4,000 characters, with a c
 - Slash commands (C03b), teach mode (C03c), conflict card (C05).
 - Streaming replies. Attachments.
 
+## Built (decisions made in the PR)
+- Message shape follows backend B17a: `author` is `user` | `trafquest` | `system`; messages are paged `{ items, total, page, pageSize }` and the chat reads the last page (200 at most; no "Show older" yet).
+- `503 AI_UNAVAILABLE`: the server keeps the message as failed, so the chat reloads the list and shows that message as "Not sent" with "Try again" (which sends a new message). A network failure marks the local message the same way.
+- `context` sent is `{ rfpId, screen, flagId }`. `screen` falls back to the URL path when a screen registers none.
+- `useChatContext(context)` registers the context and returns `{ open, minimize }`; `useChat()` gives the same without registering. Files: `src/components/Chat/chatContext.js`, `ChatProvider.jsx`.
+- F03 now reports open overlays: `useOverlay(open, onEscape, kind)` with `kind` `'modal'` or `'drawer'`, read by `useOpenOverlays()`. The chat is hidden (not unmounted, so a half-typed message survives) while a modal is open, and the launcher moves left while a drawer is open. The F03 drawer makes the page inert, so the chat cannot be used beside it.
+- Launcher name is "Open chat, {n} new" when there are unread messages, so the count is read out.
+- Shadow tokens `--shadow-fab` and `--shadow-pop` added from the design.
+- Reply `actions` and `sources` are not drawn yet (C03b).
+
 ## Done
 - [ ] README §5 checklist
-- [ ] Thread model (Q3, one per RFP plus one general) confirmed with the backend
+- [x] Thread model (Q3, one per RFP plus one general) confirmed with the backend (B17a)
