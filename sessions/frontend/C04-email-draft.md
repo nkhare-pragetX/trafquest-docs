@@ -47,5 +47,12 @@ None. An empty subject or body is allowed but "Copy email" is disabled when both
 - Sending email, mail-client handoff, attachments.
 - Drafting the text (backend).
 
+## Built (decisions made in the PR)
+- Redraft is shown only in the out-of-date banner. The C04 board also draws a standalone Redraft button; this session's banner rule wins.
+- "Has edits" means the user typed in this draft since it was last drafted (tracked inside C04, reset after a redraft).
+- A failed redraft shows an `Alert` with the error message and reference.
+- `readOnly` hides Copy email and the banner (S08.2 has no copy button).
+- Props add `redraftedMessage` (default "Redrafted from the current assumptions.") for the toast after a redraft.
+
 ## Done
 - [ ] README §5 checklist
