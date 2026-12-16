@@ -15,7 +15,7 @@ Signed-out users can reach only `/login`. Every screen session gets the same pat
 - A signed-in user on `/login` goes to `/rfps`.
 
 ## Build
-1. **Auth (proposal, confirm with the backend auth session before merging):**
+1. **Auth (confirmed against backend B03, 16 December 2026):**
    - Session cookie set by the backend: `HttpOnly`, `Secure`, `SameSite=Lax`. The frontend never sees or stores a token. `apiClient` uses `withCredentials: true`.
    - If the backend asks for a CSRF header on unsafe methods, add it in `apiClient`.
    - `useCurrentUser()` (query on `GET /auth/me`), `useSignIn()`, `useSignOut()`.
@@ -33,10 +33,11 @@ Signed-out users can reach only `/login`. Every screen session gets the same pat
    - `VALIDATION_ERROR` (422): field errors in `details`; `Field` shows them.
    - `GATE_FAILED`: the server gate refused (S06.9, S08 Approve).
    - Agree the codes with the backend error envelope `{ error: { code, message, details, request_id } }`.
-4. **Mocks in development.** Decide with the user:
-   - **MSW** (recommended): one set of handlers for dev and tests. New dev dependency, needs approval.
-   - A small Axios adapter switched on by `VITE_USE_MOCKS=true`.
-   - Either way: mocks load only when `import.meta.env.DEV` and the flag are both true, and the production build contains no mock code or data (check `dist/`).
+4. **Mocks in development. Decided (16 December 2026): MSW** (`msw` dev dependency, approved by the user):
+   - One handler set in `src/mocks/handlers.js` (each area adds its `mocks.js` handlers) for `npm run dev` and for tests (`src/test/server.js`).
+   - Dev: mocks load only when `import.meta.env.DEV` and `VITE_USE_MOCKS=true`. The `msw/vite` plugin serves the worker script in dev; nothing is copied to `public/`.
+   - `npm run build` runs `scripts/check-dist.js`, which fails if mock code or data is in `dist/`.
+   - Tests: MSW 3 cannot patch jsdom's `XMLHttpRequest`, so `src/test/setup.js` sends Axios through its fetch adapter.
 5. **Route code splitting:** each screen route uses the router's `lazy`, so admin code is not loaded on the workspace.
 6. Route `errorElement` uses the `ErrorBoundary` fallback.
 
@@ -50,8 +51,10 @@ Signed-out users can reach only `/login`. Every screen session gets the same pat
 
 **Backend contract (backend README §6):** Login and `/auth/me` return `{ id, fullName, email }`. No CSRF header: the server checks the request origin (403 `ORIGIN_REJECTED`). Login failure is 401 `INVALID_CREDENTIALS`. Backend: B03.
 
+**As built:** `GET /auth/me` 401 is read as "signed out" (`null`), not an error. Any other `UNAUTHENTICATED` response clears the query cache and the guard redirects with `?next`. Sign out clears the cache and goes to `/login` without `?next`, even if `POST /auth/logout` fails. `/settings/deployment` lives in `src/features/settings/` (S15a extends it).
+
 ## Mock data
-One user: name "Test Engineer", email `engineer@example.test`. Deployment mode `cloud`, with a toggle to `local`.
+One user: name "Test Engineer", email `engineer@example.test` (any password signs in). Deployment mode `cloud`; `VITE_MOCK_DEPLOYMENT_MODE=local` switches it to `local`.
 
 ## States
 - Loading `/auth/me`: full-page spinner with the label "Loading".
@@ -76,7 +79,7 @@ The full-page spinner has a text label. Redirects do not trap focus; after redir
 - User roles: there are none.
 
 ## Done
-- [ ] README §5 checklist
-- [ ] Auth approach confirmed with the backend and written into this file
-- [ ] Mock approach approved by the user and written into this file
-- [ ] `src/features/README.md` written
+- [x] README §5 checklist
+- [x] Auth approach confirmed with the backend and written into this file
+- [x] Mock approach approved by the user and written into this file
+- [x] `src/features/README.md` written

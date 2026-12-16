@@ -32,7 +32,7 @@ Status values: Not started · In progress · Done · **Blocked** (waits on an op
 | 2 | [F02 UI primitives](F02-ui-primitives.md) | `feature/fe-f02-ui-primitives` | F01 | Not started |
 | 3 | [F03 Overlays and feedback](F03-overlays-feedback.md) | `feature/fe-f03-overlays-feedback` | F02 | Not started |
 | 4 | [F04 App layout and navigation](F04-app-layout-navigation.md) | `feature/fe-f04-app-layout` | F02, F03 | Not started |
-| 5 | [F05 Routing, auth shell and data layer](F05-routing-auth-data.md) | `feature/fe-f05-routing-auth-data` | F04 | Not started |
+| 5 | [F05 Routing, auth shell and data layer](F05-routing-auth-data.md) | `feature/fe-f05-routing-auth-data` | F04 | Done |
 | 6 | [C06 Confidence badge](C06-confidence-badge.md) | `feature/fe-c06-confidence-badge` | F02 | Not started |
 | 7 | [C02 Source line](C02-source-line.md) | `feature/fe-c02-source-line` | C06 | Not started |
 | 8 | [C01 Source panel](C01-source-panel.md) | `feature/fe-c01-source-panel` | C02, F03 | Not started |
