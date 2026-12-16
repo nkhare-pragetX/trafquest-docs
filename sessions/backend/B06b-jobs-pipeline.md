@@ -3,12 +3,13 @@
 **Branch:** `feature/be-b06b-jobs-pipeline` · **Depends on:** B06a · **Status:** see [README](README.md) §2
 
 ## Goal
-Run long work in a worker on a PostgreSQL queue (Procrastinate), with `background_job` as the progress record. Build the stage runner (A to G) that every later stage plugs into, with checkpoints, retry from the failed stage, one active run per RFP and late-document runs. Own the RFP status machine, the FQ8 stage mapping, the rates-lock query and the S04 progress API.
+Run long work in a worker on a PostgreSQL queue (Procrastinate), with `background_job` as the progress record. Build the stage runner (A to G) that every later stage plugs into, with checkpoints, retry from the failed stage, one active run per RFP and late-document runs. Own the RFP status machine (the eight FRD 1.1 statuses), the rates-lock query and the S04 progress API.
 
 ## FRD IDs and workflow sections
-- FR-WS-03 (processing begins; started by "Calculate trips", BQ1), FR-WS-06 (the engineer chooses which RFP to open and process), FR-AD-09 (rate lock query only), NFR-01, NFR-02, NFR-06.
-- E2 and E3 status: `rfp_status` plus `uploaded`.
-- W §4 steps 5–6, §14.1, §16.1 (lock), §18.1. README §5: FQ4, FQ8, BQ1, BQ2, BQ8.
+- FR-WS-03 (processing begins; started by "Calculate trips", BQ1), FR-WS-04 (a document added after a calculation re-runs it, FRD 1.1), FR-WS-06 (the engineer chooses which RFP to open and process), FR-AD-09 (rate lock query only), NFR-01, NFR-02, NFR-06.
+- FRD 1.1 FR-IN-05, AC-IN-05 (processing screen with overall progress and each document marked accepted, skipped or corrupted; the flags page opens when processing ends); FRD 1.1 AC-IN-07 (the counts add up to the number of documents).
+- FRD 1.1 E2, E3 and data model: the eight statuses `uploaded`, `processing`, `processing_failed`, `flags_to_review`, `generate_proposal`, `approval_required`, `approved`, `closed`.
+- W §4 steps 5–6, §14.1, §16.1 (lock), §18.1. README §5: FQ4, FQ8, FQ9, BQ1, BQ2, BQ8, BQ27.
 
 ## Depends on
 | Session | Uses |
@@ -16,14 +17,14 @@ Run long work in a worker on a PostgreSQL queue (Procrastinate), with `backgroun
 | B02a | `background_job` (with `request_id`, `stage_checkpoint`), `rfp` (with `processing_run_no`), `source_document`, `audit_entry`, `auth_session`, `sign_in_attempt`, `health_check_result` |
 | B03 | Session dependency, `audit.record(...)` |
 | B06a | `run_intake` (stage A), `Storage.iter_keys` and `delete` (cleanup), `source_document.read_state` |
-| Later | B07/B08 register stage B, B10a stage C, B11 stage D, B12a/B12b stage E, B05 stage F, B13a stage G and `run_outcome`; B15/B22 use the queue for outputs; B18 calls the rates-lock query |
+| Later | B07/B08 register stage B, B10a stage C, B11 stage D, B12a/B12b stage E, B05 stage F, B13a stage G; B15/B22 use the queue for outputs; B18 calls the rates-lock query |
 
 New dependency (approval first): `procrastinate` (psycopg 3 connector).
 
 ## Inputs and outputs
-- **In:** `POST /processing`, `POST /processing/retry`, `schedule_intake(rfp_id)` from B06a, `pipeline.start_recalculation(rfp_id, from_step, reason)` from B13b, B18 and B19.
+- **In:** `POST /processing`, `POST /processing/retry`, `schedule_intake(rfp_id)` and the late-document `start_processing(..., late=True)` from B06a, `pipeline.start_recalculation(rfp_id, from_step, reason)` from B13b, B18 and B19.
 - **Out:** `background_job` rows; Procrastinate jobs; RFP status changes with audit rows; the S04 payload.
-- **Service functions:** `schedule_intake`, `start_processing`, `retry_processing`, `cancel_run`, `pipeline.start_recalculation(rfp_id, from_step, reason)`, `set_status(session, rfp, to, *, user_id, reason)`, `stage_for(rfp)` and `stage_for_status(status, proposal_ready)` (FQ8), `rates_locked(session)` and `RATES_LOCK_KEY`, `register_stage(stage)`, `enqueue(kind, rfp_id, key, payload)` (for B15, B18, B21b, B22).
+- **Service functions:** `schedule_intake`, `start_processing(session, rfp, *, user_id, late=False)`, `retry_processing`, `cancel_run`, `pipeline.start_recalculation(rfp_id, from_step, reason)`, `set_status(session, rfp, to, *, user_id, reason)`, `rates_locked(session)` and `RATES_LOCK_KEY`, `register_stage(stage)`, `enqueue(kind, rfp_id, key, payload)` (for B15, B18, B21b, B22).
 
 ## Rules
 
@@ -46,7 +47,7 @@ New dependency (approval first): `procrastinate` (psycopg 3 connector).
 | G flags | `flags` | whole RFP | 5 | B13a |
 
 5. `register_stage(Stage)` in `app/pipeline/registry.py`. A stage has `key`, `per_document`, and `run(ctx, document_id | None)`. A stage not yet registered is skipped with a log line, so the pipeline works before later sessions land.
-6. Per-document stages run in a thread pool of `PIPELINE_DOC_CONCURRENCY` (4) documents (NFR-01, NFR-02). A document that raises after its own retries gets `status = failed`, `read_state = not_read`, `not_read_reason = corrupt`; the others go on (W §18.1 "one bad file does not stop the others").
+6. Per-document stages run in a thread pool of `PIPELINE_DOC_CONCURRENCY` (4) documents (NFR-01, NFR-02). A document that raises after its own retries gets `status = failed`, `read_state = not_read`, `not_read_reason = corrupt`. It is shown as `corrupted` (there is no separate failed mark on the processing screen) and raises a blocking `corrupted_document` flag in stage G (B13a, FRD 1.1). The others go on (W §18.1 "one bad file does not stop the others").
 7. A stage writes its rows in one transaction, or replaces its earlier rows for the same run, before the checkpoint is saved (README §3).
 8. Checkpoint, in `background_job.stage_checkpoint`: `{ runNo, startStage, documentIds, stages: { intake: { state, at }, read: { state, docs: { <id>: done | failed } }, … } }`. `state` is `pending`, `running`, `done` or `failed`.
 9. Retry starts at the first stage that is not `done`, and inside a per-document stage only at documents not `done` (W §18.1).
@@ -54,35 +55,31 @@ New dependency (approval first): `procrastinate` (psycopg 3 connector).
 
 **Runs**
 11. **Intake run:** after upload, B06a calls `schedule_intake`. It runs stage A only (job kind `intake`, key `intake:{rfp_id}:{n}` where n counts documents not yet checked), so S03 lists ZIP contents and notes before "Calculate trips". The RFP status stays `uploaded`. Stage A runs again at the start of every processing run for any document still `not_checked`.
-12. **Processing run** (`POST /processing`, BQ1): allowed when the status is `uploaded`, or `needs_input`/`awaiting_review` with at least one document in `status = uploaded` (late document, BQ2). In one transaction: lock the RFP row, take the shared rates advisory lock (rule 22), increment `rfp.processing_run_no`, insert `background_job` (kind `extraction`, key `extraction:{rfp_id}:{runNo}`, `max_attempts` 3, `request_id`), set status `extracting`. Enqueue after commit.
-13. **Late-document run** (BQ2, W §7.7): `documentIds` = documents in `status = uploaded`. Stages A–C run for those only; D–G run for the whole RFP. B11 keeps corrections (W §7.7).
-14. **Recalculation run:** `pipeline.start_recalculation(rfp_id, from_step, reason)`, called by B13b, B18 and B19. Kind `recalculation` (created by B02a), key `recalc:{rfp_id}:{lock_version}` (B13b). `from_step` is `merge` (stage D, after merge, split or exclude, W §10.3), `step_1` to `step_5` (stage E, which starts at that rule-book step), `calculation` (F) or `flags` (G). No AI is called again (W §10.3). The same key returns the running job; a different active run gives `PipelineRunning`. `current_step` reports the step (`step_4`, `calculation`, …) so B13b can show it. The status does not change while it runs (W §14.1 has no recalculating status); at the end `run_outcome` (rule 19) moves `needs_input` to `awaiting_review` when the gap is filled. Retry waits follow B13b (1 s, 4 s, 16 s).
+12. **Processing run** (`POST /processing`, BQ1): allowed when the status is `uploaded`. A late-document run (rule 13) uses the same steps from `flags_to_review`. In one transaction: lock the RFP row, take the shared rates advisory lock (rule 22), increment `rfp.processing_run_no`, insert `background_job` (kind `extraction`, key `extraction:{rfp_id}:{runNo}`, `max_attempts` 3, `request_id`), set status `processing`. Enqueue after commit.
+13. **Late-document run** (FR-WS-04, FRD 1.1, BQ2, W §7.7): a document added after a calculation re-runs it automatically. B06a's add request calls `start_processing(session, rfp, user_id=…, late=True)` in its own transaction, while the status is `flags_to_review` and at least one document is in `status = uploaded`; the status goes to `processing` and the job is enqueued after commit. `documentIds` = documents in `status = uploaded`. Stages A–C run for those only; D–G run for the whole RFP, and only the affected fields are re-flagged. B11 keeps corrections (W §7.7). A document added while the RFP is still `uploaded` waits for Calculate trips (rule 12).
+14. **Recalculation run:** `pipeline.start_recalculation(rfp_id, from_step, reason)`, called by B13b, B18 and B19. Kind `recalculation` (created by B02a), key `recalc:{rfp_id}:{lock_version}` (B13b). `from_step` is `merge` (stage D, after merge, split or exclude, W §10.3), `step_1` to `step_5` (stage E, which starts at that rule-book step), `calculation` (F) or `flags` (G). No AI is called again (W §10.3). The same key returns the running job; a different active run gives `PipelineRunning`. `current_step` reports the step (`step_4`, `calculation`, …) so B13b can show it. The status does not change while it runs (W §14.1 has no recalculating status); a filled gap closes its flag and the RFP stays `flags_to_review`. Retry waits follow B13b (1 s, 4 s, 16 s).
 15. **One active run per RFP:** partial unique index `uq_background_job_rfp_id_active_run` on `rfp_id` where kind is `extraction` or `recalculation` and status is `queued`, `running` or `retrying`. A second start gets 409 `PIPELINE_RUNNING` with `details: [{ jobId }]`. The idempotency key stops a double click from making two rows (README §3).
-16. **Failure:** a stage error is retried by Procrastinate up to `max_attempts` (waits 30 s, then 120 s), resuming from the checkpoint. After the last attempt: job `failed` with `error_code` and the user-facing `error_message`, document statuses kept, RFP `extraction_failed` (W §18.1). `COST_CAP_REACHED` (B09) fails at once, without automatic retries.
-17. **Manual retry** (`POST /processing/retry`): only from `extraction_failed`. The same job row goes back to `queued` with `attempt = 1`, keeping its checkpoint and idempotency key; status `extracting`; audited.
-18. **Cancellation:** `cancel_run(rfp_id, user)` sets `cancel_requested_at`. The runner stops at the next check: job `cancelled`, RFP `extraction_failed` with error "Processing was cancelled."; retry resumes. No endpoint: S04 has no cancel (S04 out of scope). Used by tests and later sessions.
-19. **End of run:** after stage G, `run_outcome(rfp_id)` from B12b/B13a returns `needs_input` when an early stop is open (FQ9), else `awaiting_review`. Until B13a registers it, the result is `awaiting_review`.
+16. **Failure:** a stage error is retried by Procrastinate up to `max_attempts` (waits 30 s, then 120 s), resuming from the checkpoint. After the last attempt: job `failed` with `error_code` and the user-facing `error_message`, document statuses kept, RFP `processing_failed` (W §18.1). `COST_CAP_REACHED` (B09) fails at once, without automatic retries.
+17. **Manual retry** (`POST /processing/retry`): only from `processing_failed`. The same job row goes back to `queued` with `attempt = 1`, keeping its checkpoint and idempotency key; status `processing`; audited.
+18. **Cancellation:** `cancel_run(rfp_id, user)` sets `cancel_requested_at`. The runner stops at the next check: job `cancelled`, RFP `processing_failed` with error "Processing was cancelled."; retry resumes. No endpoint: S04 has no cancel (S04 out of scope). Used by tests and later sessions.
+19. **End of run:** after stage G the status always goes to `flags_to_review`, even with no open flag (Proceed is then unlocked). The run never stops early for missing information: a gap is a blocking flag (FRD 1.1 FR-QR-03, FQ9). The frontend opens the flags page when it sees `flags_to_review` (FR-IN-05).
 
-**Status machine (W §14.1 plus `uploaded`, BQ1)**
+**Status machine (FRD 1.1 statuses, FQ8)**
 20. Only `set_status` changes `rfp.status`. It refuses a move not in this table, sets `status_changed_at`, increments `lock_version`, and writes `audit_entry` (`action = status_change`, `old_value`, `new_value`, `reason`, `user_id`, `request_id`) in the same transaction.
 
 | From | To | Called by |
 |---|---|---|
-| `uploaded` | `extracting` | B06b processing run |
-| `uploaded` | `closed` | B21a (S03 "Close as not quotable"; not in W §14.1, Open: reported) |
-| `extracting` | `awaiting_review`, `needs_input`, `extraction_failed` | B06b |
-| `extraction_failed` | `extracting` | B06b retry |
-| `needs_input` | `awaiting_review` | B13b, B14 (gap filled) |
-| `needs_input` | `extracting` | B06b late document |
-| `needs_input` | `closed` | B21a |
-| `awaiting_review` | `extracting` | B06b late document |
-| `awaiting_review` | `ready_for_approval`, `generation_failed` | B15 |
-| `generation_failed` | `ready_for_approval` | B15 retry |
-| `ready_for_approval` | `drafted` | B15 approve |
-| `ready_for_approval`, `drafted` | `awaiting_review` | B15 reopen |
+| `uploaded` | `processing` | B06b processing run (Calculate trips) |
+| `processing` | `flags_to_review`, `processing_failed` | B06b |
+| `processing_failed` | `processing` | B06b retry |
+| `flags_to_review` | `processing` | B06b late-document run (document added after a calculation) |
+| `flags_to_review` | `generate_proposal` | B15 Proceed to output (snapshot, TG sheet, cover email) |
+| `generate_proposal` | `approval_required` | B15 (proposal generated) |
+| `approval_required` | `approved` | B15 approve (required fields complete) |
+| `generate_proposal`, `approval_required`, `approved` | `flags_to_review` | B15 reopen (next revision) |
+| any status except `closed` | `closed` | B21a Close as not quotable, reason required (allowed from `uploaded`, BQ27) |
 
-**FQ8 stage mapping** (one function, `app/services/rfps/stage.py`): `stage_for_status(status, proposal_ready)`, with `stage_for(rfp)` reading whether the RFP has a ready `proposal` (used by B13a, B15, B21a, B22):
-`uploaded`→`uploaded` · `extracting`→`processing` · `extraction_failed`→`processing_failed` · `needs_input`, `awaiting_review`→`flags_to_review` · `ready_for_approval` without a ready proposal, and `generation_failed`→`generate_proposal` · `ready_for_approval` with a ready proposal→`approval_required` · `drafted`→`approved` · `closed`→`closed`. B21a uses its SQL twin for the `stage` filter; a test keeps both the same.
+There is no separate `stage` field and no mapping function (FQ8, FRD 1.1): every API returns `rfp.status` with the values above. A failed generation is not a status: the RFP stays `generate_proposal` (FQ11, B15).
 
 **Rates lock (FR-AD-09, FQ4, W §16.1)**
 21. B06b creates `app/services/rates/lock.py` with `RATES_LOCK_KEY` and `rates_locked(session)`; B18 adds `assert_unlocked` there. `rates_locked` is true while a `background_job` has `status IN ('queued','running','retrying')` and `kind IN ('extraction','generation','recalculation')` (uses `ix_background_job_kind`). This is the B18 definition; `proposal_generation` does not count, because a proposal reads no rate.
@@ -111,11 +108,11 @@ No seed data.
 
 **`GET /rfps/{id}/processing`** → 200:
 ```
-{ status, stage, percent, current: { n, of } | null, flagsRaised: int | null,
-  documents: [{ id, name, result, detail }], error: { code, message } | null, jobId | null }
+{ status, percent, current: { n, of } | null, flagsRaised: int | null,
+  documents: [{ id, name, result, reason, detail }], error: { code, message } | null, jobId | null }
 ```
-- `status` is `rfp.status`; `stage` is FQ8. `percent` sums the weights of done stages, plus the done share of the running per-document stage; 100 when the run ended. `current.n` is the number of run documents done in stages B and C plus one, `of` their count. `flagsRaised` is the open `review_item` count after stage G, else null.
-- `documents`: run documents, ZIP rows hidden, named by `folder_path` + name. `result` and `detail`:
+- `status` is `rfp.status` (FQ8: no `stage` field). `percent` sums the weights of done stages, plus the done share of the running per-document stage; 100 when the run ended. `current.n` is the number of run documents done in stages B and C plus one, `of` their count. `flagsRaised` is the open `review_item` count after stage G, else null.
+- `documents`: run documents, ZIP rows hidden, named by `folder_path` + name (FR-IN-05). Once a document is checked, `result` is `accepted` (`read_state = read`), `corrupted` (`not_read` with reason `corrupt`, which includes a document that still could not be read after its retries, rule 6) or `skipped` (`not_read` with any other reason). `reason` is the `not_read_reason`, null when accepted. Every document ends with one of these three marks, so the counts add up to the number of documents (AC-IN-07). Each skipped or corrupted document, except a duplicate, raises a blocking flag in stage G (`skipped_document` or `corrupted_document`, B13a). `result` and `detail`:
 
 | Document state | `result` | `detail` (S04 texts; ours where marked) |
 |---|---|---|
@@ -127,20 +124,19 @@ No seed data.
 | Read, XLSX | `accepted` | "Read: {n} sheets" |
 | Read with pages below the OCR threshold | `accepted` | the above plus ", {k} pages too unclear to use" (ours) |
 | `password_protected`, `protected_workbook` | `skipped` | "Password protected, so it cannot be read. Attach an unlocked copy." |
-| `dwg` | `skipped` | "Not an accepted file type. Attach a PDF export." |
 | `unsupported_type`, `no_table`, `hidden_sheet` | `skipped` | "Not an accepted file type." / "No sheet with a table could be read." (ours) |
 | `duplicate` | `skipped` | "Same file as {name}: read once." (ours) |
-| `corrupt`, or `status = failed` | `corrupted` | "The file cannot be opened." |
+| `corrupt` (also after failed retries, rule 6) | `corrupted` | "The file cannot be opened." |
 
-- Before any run: `percent` 0, documents `waiting`, `current` null. Codes 200, 401, 404. S04: matches, with `stage`, `jobId` and `documents[].id` added.
+- Before any run: `percent` 0, documents `waiting`, `current` null. When the run ends, `status` is `flags_to_review` and the frontend opens the flags page (FR-IN-05). Codes 200, 401, 404. S04: matches, with `jobId`, `documents[].id` and `documents[].reason` added.
 
-**`POST /rfps/{id}/processing/retry`** (no body) → **202** `{ jobId, statusUrl }`. Codes 202, 401, 404, 409 (`WRONG_STATUS` unless `extraction_failed`; `PIPELINE_RUNNING`). S02a, S04: match.
+**`POST /rfps/{id}/processing/retry`** (no body) → **202** `{ jobId, statusUrl }`. Codes 202, 401, 404, 409 (`WRONG_STATUS` unless `processing_failed`; `PIPELINE_RUNNING`). S02a, S04: match.
 
 ## Background jobs
 | Job | Trigger | Idempotency key | Retries | Progress | Failure |
 |---|---|---|---|---|---|
 | `intake` | B06a after upload | `intake:{rfp_id}:{n}` | 3, 30 s then 120 s | `current_step = intake` | Documents stay `not_checked`; stage A reruns in the next processing run |
-| `extraction` | `POST /processing` | `extraction:{rfp_id}:{runNo}` | 3, from the checkpoint | `current_step`, `progress = { pct, steps: [{ key, state }], docs: { done, of } }` | `failed`, RFP `extraction_failed`; `POST /retry` |
+| `extraction` | `POST /processing`, or a document added after a calculation (B06a) | `extraction:{rfp_id}:{runNo}` | 3, from the checkpoint | `current_step`, `progress = { pct, steps: [{ key, state }], docs: { done, of } }` | `failed`, RFP `processing_failed`; `POST /retry` |
 | `recalculation` | `start_recalculation` (B13b, B18, B19) | `recalc:{rfp_id}:{lock_version}` | 3, 1 s, 4 s, 16 s (B13b) | `current_step` = rule-book step | `failed`; the RFP keeps its last good calculation; B13b shows it |
 | cleanup | daily cron | Procrastinate periodic lock | next day | log line only | next day |
 
@@ -173,14 +169,15 @@ Job error messages stored in `background_job.error_message`: "Processing failed.
 - Metrics: `job_duration_seconds{kind}`, `stage_duration_seconds{stage}`, `job_failures_total{kind,code}`, `queue_depth{queue}`, `run_documents_total{result}`.
 
 ## Tests
-- **Unit:** `set_status` table (every allowed and refused move); `stage_for_status` for all statuses, and equality with B21a's SQL twin; percent maths; document result and detail mapping; checkpoint resume picks the right stage and documents.
-- **Integration** (PostgreSQL, Procrastinate in-memory connector for unit, real for integration): two concurrent `POST /processing` give one job and one 409; retry resumes at the failed stage with fake stages that fail once; one failing document does not stop the others; late-document run passes only new documents to A–C and all to D–G; cancellation; rates lock true while a run is queued and false after; advisory lock blocks a start during a publish; cleanup deletes only rows past their period, deletes attempts before sessions and keeps a session a kept attempt references, and never touches RFP rows; `start_recalculation` returns the running job for the same key; migration upgrade and downgrade.
+- **Unit:** `set_status` table (every allowed and refused move over the eight statuses); percent maths; document result, reason and detail mapping (every `read_state` and reason gives `accepted`, `skipped` or `corrupted`); checkpoint resume picks the right stage and documents.
+- **Integration** (PostgreSQL, Procrastinate in-memory connector for unit, real for integration): two concurrent `POST /processing` give one job and one 409; retry resumes at the failed stage with fake stages that fail once; one failing document does not stop the others; a document added to a `flags_to_review` RFP starts a run (status `processing`) that passes only new documents to A–C and all to D–G, and ends at `flags_to_review`; a run with no flag raised still ends at `flags_to_review`; cancellation; rates lock true while a run is queued and false after; advisory lock blocks a start during a publish; cleanup deletes only rows past their period, deletes attempts before sessions and keeps a session a kept attempt references, and never touches RFP rows; `start_recalculation` returns the running job for the same key; migration upgrade and downgrade.
 - **Acceptance:** FRD ACs for these behaviours sit in other modules; this session adds:
 
 | AC / NFR | Test |
 |---|---|
-| AC-WS-03 | `test_ac_ws_03_processing_begins`: "Calculate trips" moves `uploaded` to `extracting` with an audited status change |
-| NFR-06 | `test_nfr_06_layer_error_retried_then_surfaced`: a stage fails three times; job `failed`, RFP `extraction_failed`, S04 `error` set |
+| AC-WS-03 | `test_ac_ws_03_processing_begins`: "Calculate trips" moves `uploaded` to `processing` with an audited status change |
+| AC-IN-05 | `test_ac_in_05_processing_screen_marks`: an RFP with readable, password-protected, unsupported, duplicate and corrupt documents; `GET /processing` lists every document with `accepted`, `skipped` or `corrupted`; the counts add up to the number of documents; the final status is `flags_to_review` |
+| NFR-06 | `test_nfr_06_layer_error_retried_then_surfaced`: a stage fails three times; job `failed`, RFP `processing_failed`, S04 `error` set |
 | NFR-01 | `test_nfr_01_timing_budget` (marked `slow`): 50 invented pages with fake AI and OCR finish under 10 minutes |
 
 - **Fixtures:** fake stages that sleep, fail once or fail always; invented RFPs with three to eight documents in each read state.

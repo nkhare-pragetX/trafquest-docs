@@ -1,12 +1,12 @@
 # TrafQuest workflow: sign-in to approved TG sheet and proposal
 
-**For:** engineers who will write and build the backend and AI sessions · **Version:** 0.2 draft · **Date:** 15 December 2026
+**For:** engineers who will write and build the backend and AI sessions · **Version:** 0.3 draft · **Date:** 16 December 2026
 
-This document covers the whole platform: sign-in, the RFP workspace, what happens to an RFP from upload to approval, chat, rules and Admin. It says which tool does each step, and how the same land use found in several files becomes **one** line on the TG sheet. Use it to split the work into session files. The FRD stays the source for exact requirements and acceptance criteria.
+This document covers the whole platform: sign-in, the RFP workspace, what happens to an RFP from upload to approval, chat, rules and Admin. It says which tool does each step, and how the same land use found in several files becomes **one** line on the TG sheet. Use it to split the work into session files. FRD 1.1 (`Business_documents/TrafQuest Trip-Gen FRD V2.pdf`, version 1.1, 15 December 2026) stays the source for exact requirements and acceptance criteria. In this document, "the FRD" means FRD 1.1.
 
 Labels used here:
 
-- **[Decided]**: from the FRD, or confirmed by the product owner on 15 December 2026.
+- **[Decided]**: from FRD 1.1, or confirmed by the product owner on 15 December 2026.
 - **[Proposed]**: an engineering choice made in this document. Change it in review if you have a better one.
 - **[Open]**: needs an answer. All open points are in section 20, each with the default to build until it is answered.
 
@@ -44,9 +44,8 @@ flowchart LR
     S[Sign in] --> W[RFP workspace]
     W --> U[Upload files]
     U --> X[Read, merge,<br/>calculate]
-    X --> V[Review flags]
-    X -->|data missing| I[Needs input]
-    I --> X
+    X -->|flags, including<br/>missing information| V[Review flags]
+    V -->|Fix, client reply,<br/>document added| X
     V --> O[TG sheet, proposal,<br/>cover email]
     O --> A[Approve and<br/>download]
     W --> AD[Admin]
@@ -67,9 +66,9 @@ flowchart LR
 | E8 Class matching | 8.3 | S06 |
 | E9 Quantities and Plan B | 8.4 | S06 |
 | E10, E11 Calculation and study level | 9 | S06 |
-| E12 Missing data and assumptions | 8.4, 14.4, 14.5 | S04, S06 |
+| E12 Missing data and assumptions | 8.4, 14.4, 14.5 | S06 |
 | E13 Chat and learning | 11, 12 | C03 |
-| E14 Output and approval | 15 | S07, S08 |
+| E14 Output and approval | 15 | S08 |
 | E15 Clarifying questions | 11.4 | C03 |
 | A1 Rates, emirates, locations, dictionary, templates | 16.1 to 16.5 | S09 to S14 |
 | A2 Rules and history | 16.6 | S16, S17 |
@@ -84,12 +83,10 @@ flowchart TD
     B --> C[C. Extract facts<br/>Gemini, one document at a time]
     C --> D[D. Merge<br/>one line per land use]
     D --> E[E. Apply the rule book<br/>manual, TIS or master plan, class, quantity]
-    E -->|early stop| N[Needs input<br/>draft email, paste reply]
-    N --> E
     E --> F[F. Calculate<br/>Python only, no AI]
-    F --> G[G. Flags and review]
-    G -->|correct| E
-    G -->|every flag reviewed| H[Snapshot, TG sheet, cover email]
+    F --> G[G. Flags and review<br/>missing information is a flag]
+    G -->|Fix or client reply| E
+    G -->|every flag resolved| H[Snapshot, TG sheet, cover email]
     H --> P[Pick template, generate proposal]
     P --> K[Engineer approves]
     G -.->|/teach| R[(Rules store)]
@@ -104,7 +101,7 @@ flowchart TD
 | D. Merge | Code first, Gemini only for unclear pairs | Land-use lines with no duplicates, conflicts marked |
 | E. Apply the rule book | Code, plus Gemini for unclear wording | Manual, rate variant, class and quantity per line |
 | F. Calculate | Code | Trips per line, governing figure, study level |
-| G. Review | **Engineer** | Reviewed flags, then an approved TG sheet |
+| G. Review | **Engineer** | Resolved flags, then an approved TG sheet |
 
 **The main principle:** the AI reads, code decides and calculates, the engineer approves. The AI never produces a trip number, a rate or a study level.
 
@@ -118,21 +115,19 @@ flowchart TD
 | 2 | **Gemini through an API** is the AI model. | [Decided] |
 | 3 | **Governing trips = the highest of the weekday AM, LT and PM totals.** Not PM only, as the SOW formula says. The Peak Hour Generator (PHG) column is shown but never governs. | [Decided] |
 | 4 | **No step-by-step confirmation.** The platform runs to the end, calculates and raises flags. The engineer reviews only the flags and can change anything. | [Decided] |
-| 5 | **CBD follows the rule book (Step 1) and the Abu Dhabi TG sheet.** This replaces FRD FR-JD-03 and AC-JD-03, which point to a sector table that is not in our rule book. | [Decided] |
-| 6 | Where the rule book and the FRD differ on anything else, the **FRD wins** until section 20 is answered. | [Proposed] |
+| 5 | **CBD follows the rule book (Step 1) and the Abu Dhabi TG sheet.** FRD 1.1 agrees: the plot's sector is checked against the final CBD list (rule book Step 1 table, ITC Circular 2024-TIS-0078), which is held and edited in Admin (section 16.4). | [Decided] |
+| 6 | Where the rule book and FRD 1.1 differ on anything else, **FRD 1.1 wins** until section 20 is answered. | [Proposed] |
 | 7 | Rates come only from the published rate table (loaded from the two TG sheets). The AI never supplies a rate. | [Decided] |
 | 8 | A missing value stays empty. It is never invented. | [Decided] |
 | 9 | **Gemini reads every file. OCR also runs on scanned pages,** because the FRD requires it (FR-IN-02). Gemini could read scans alone, but OCR stays as the second check (section 5.2). | [Decided] |
-| 10 | **No roles and no emails.** Every user can do everything, and every change records who made it. | [Decided] FRD |
+| 10 | **No roles and no emails.** Every user can do everything, and every change records who made it. | [Decided] FRD 1.1 |
+| 11 | **The run never stops early.** Missing information is a blocking flag, not a status or a screen. The affected use is left out of the totals, which are marked provisional (section 8.4). | [Decided] FRD 1.1 FR-QR-03 |
 
-**Ignore old "confirmation" wording.** FRD v1.1 removed section confirmations, but some text was not updated:
+**Ignore old "confirmation" wording.** FRD 1.1 has no confirmation steps and no review sections, but some text was not updated:
 
-| Place in the FRD | What it still says | Read it as |
+| Place in FRD 1.1 | What it still says | Read it as |
 |---|---|---|
-| E10 failure case | "the proceed gate holds until the engineer confirms or the clause is inserted" | The gate holds until every flag is reviewed and no early stop is open |
 | E10 goal and primary flow | "confirmed quantities", "three confirmed lines" | Resolved quantities and lines |
-| E13 `/correct` action, AC-CL-04, happy path | "confirmations reset" | The RFP recalculates from the step that owns the value |
-| E14 primary flow | "all fields are confirmed" | The readiness gate passed (FR-OP-01) |
 
 ---
 
@@ -150,8 +145,9 @@ flowchart TD
 | DOCX | A PDF copy of it | Makes the PDF copy, because Word has no fixed page numbers and the screen must show the page | Page of the PDF copy |
 | XLSX | The cells as text, with their addresses | Reads the cells, because the FRD needs sheet and cell, and hidden sheets must be listed | Sheet and cell, for example `Areas!C7` |
 | ZIP | Each file inside, as above | Unpacks it | Folder path plus the above |
-| DWG, XLS, password protected, corrupt | Nothing | Lists the file with the reason, never skips it silently | Not read |
-| PNG, JPG uploaded on their own | **[Open]** Q5. Wrapped in a one-page PDF | Runs OCR, as for a scan | Page |
+| Any other type uploaded on its own | Nothing | Refused with 415: "This file type is not accepted. Upload PDF, DOCX, XLSX or ZIP files." | Not stored |
+| Inside a ZIP: any other type, or password protected | Nothing | Marked `skipped` with the reason and raised as a blocking flag, never skipped silently | Not read |
+| Inside a ZIP or uploaded: cannot be opened | Nothing | Marked `corrupted` and raised as a blocking flag | Not read |
 
 Tools: `pdfplumber` for PDF text positions, LibreOffice for the DOCX to PDF copy, `openpyxl` for XLSX, Document AI for OCR.
 
@@ -204,19 +200,23 @@ Gemini cannot run offline. Local mode (NFR-10) needs another model later, so kee
 ## 4. Stage A: intake
 
 **Input:** one or many files, or a ZIP, plus the development they belong to.
-**Output:** an RFP with status `extracting` and one `source_document` per file.
-**FRD:** E2, CR-01, CR-02.
+**Output:** an RFP with status `uploaded` and one `source_document` per file.
+**FRD:** FRD 1.1 E2, CR-01, CR-02.
 
-1. Check type and size in the browser and again on the server by reading the file's first bytes, not only its extension.
+1. Check type and size in the browser and again on the server by reading the file's first bytes, not only its extension. Accepted: PDF, scanned PDF, DOCX, XLSX and ZIP. Any other type uploaded on its own is refused with 415 and one message naming the accepted formats.
 2. Upload a ZIP straight to storage with a signed URL. The limit is 100 MB.
 3. Unpack the ZIP in a worker. Read all subfolders and one level of nested ZIP. Keep each file's folder path. Block unsafe paths (`../`), and set limits for file count and total unpacked size.
-4. Compute the SHA-256 of every file. **The same file twice is read once**: link both names to it and show "duplicate of …".
-5. Record every file as `read` or `not read` with a reason. Files read plus files not read must equal files received.
-6. Queue the extraction job with an idempotency key, so a double click cannot start it twice.
+4. Compute the SHA-256 of every file. **The same file twice is read once**: link both names to it and show "duplicate of …". A duplicate raises no flag.
+5. Record every file as `read` or `not read` with a reason. The processing screen shows each document as `accepted`, `skipped` (type not accepted, or password protected) or `corrupted` (could not be opened). The counts add up to the number of documents (AC-IN-07).
+6. Each skipped or corrupted document raises a blocking flag (`skipped_document`, `corrupted_document`). The engineer adds a readable copy on the development page, which closes the flag and re-runs, or chooses Keep to continue without it.
+7. Processing starts only when the engineer selects **Calculate trips**. Queue the job with an idempotency key, so a double click cannot start it twice. Status becomes `processing`. The engineer may leave the processing screen; the flags page opens by itself when processing ends.
 
 **While any RFP is processing,** rate editing and publishing are locked (FR-AD-09).
 
-**Late document:** runs stages A to C for the new file only, then stage D again for the whole RFP (section 7.7).
+**Late document (added on the development page, same RFP):**
+
+- Added before any calculation: it waits as uploaded until Calculate trips.
+- Added after a calculation: the add request reads it and re-runs the calculation automatically. Status goes to `processing`. Stages A to C run for the new file only, then stage D again for the whole RFP (section 7.7). Only the affected fields are flagged again.
 
 ---
 
@@ -232,7 +232,7 @@ Gemini cannot run offline. Local mode (NFR-10) needs another model later, so kee
 3. If a page has no usable text, or a scanned table covers part of it, run OCR on that page. This is automatic. Nobody chooses.
 4. Keep a page image for the source panel. For big drawings (A1, A0), also cut enlarged parts, because small labels disappear when a large sheet is scaled down.
 5. Store the method (`native` or `ocr`) and the page confidence.
-6. A page below the OCR threshold is flagged. Its values are **not** used; the engineer enters them (FR-IN-03).
+6. A page below the page confidence threshold raises a flag naming the document and page. Its values are **not** used until the engineer resolves the flag (FR-IN-03).
 
 The PDF then goes to Gemini in stage C. Page numbers match, because Gemini and the screen use the same PDF.
 
@@ -254,7 +254,7 @@ It costs about $0.05 for 36 pages. If Gemini and OCR disagree on a number, keep 
 2. Copy merged header text to every column it covers.
 3. Turn each visible sheet into a text grid that **keeps cell addresses**, for example `C7: 600`. Gemini must return the address with each value.
 4. After extraction, read the cell again in code. If the value is different, reject the fact.
-5. List hidden sheets, sheets without a table and protected workbooks as not read. Charts and images inside workbooks are not read.
+5. List hidden sheets and sheets without a table as not read. A password protected workbook is a skipped document and raises a flag (section 4). Charts and images inside workbooks are not read.
 
 ---
 
@@ -285,7 +285,7 @@ It costs about $0.05 for 36 pages. If Gemini and OCR disagree on a number, keep 
 
 **Never measure an area from a drawing** by scale or dimension, and never add up room areas to get GFA. Only printed figures count.
 
-The FRD says quantities found only in drawings are entered by the engineer (FR-WS-02). The product owner has since asked for diagrams to be read, and the rule book allows floor-plan counts. So we read PDF drawings, flag every count, and let the engineer correct it. DWG files are still not read.
+FRD 1.1 says drawing-only figures are given by the engineer with Fix (FR-QR-04). The product owner has since asked for diagrams to be read, and the rule book allows floor-plan counts. So we read PDF drawings, flag every count, and let the engineer correct it. Drawings in other file types are not accepted (section 3.1).
 
 ### 6.3 What a fact looks like
 
@@ -439,6 +439,7 @@ The engineer can also **merge two lines**, **split a line** and **exclude a line
 
 ### 7.7 Late document or re-run
 
+- A document added after a calculation is read and the calculation re-runs automatically (section 4).
 - Match new facts to the existing lines with the same key. Do not create lines from zero.
 - A new fact that agrees becomes an extra source. One that disagrees becomes a conflict.
 - **A late document never overwrites an engineer's correction.** It raises a flag: "New document says 700. Your value is 650."
@@ -457,7 +458,9 @@ Code runs these in order. Taught rules are applied inside each step.
 | Dubai, Sharjah | Dubai (RTA) | No variants |
 | Abu Dhabi | Abu Dhabi (ITC) | By zone, see below |
 | Ras Al Khaimah, including Al Marjan Island and Al Hamra | Abu Dhabi (ITC) | Always Al Ain non-CBD, with Ras Al Khaimah levels |
-| Ajman, Umm Al Quwain, Fujairah | None | **Early stop** |
+| Ajman, Umm Al Quwain, Fujairah | None | **Blocking flag** `no_default_manual`. No trips or level for that development (section 8.4) |
+
+If no emirate is found at all, a blocking flag "Emirate of the plot not found" is raised, and there are no trips for that development until it is resolved (BQ16).
 
 **Abu Dhabi zone [Decided: rule book and TG sheet]**
 
@@ -504,15 +507,24 @@ Residents-only gyms, pools and lobbies are excluded but stay visible on the shee
 
 Plan B ratios (for example 50/40/10 apartment mix, 10 sqm per student) come from Settings, not code.
 
-**Early stops, the only ones allowed:**
+**Missing information never stops the run** (FRD 1.1 FR-QR-03, AC-QR-03). Each gap raises one blocking `missing_input` flag with its reason, and the run completes:
 
-- No GFA or units at all
-- BUA given with no parking area shown
-- Marina with no berth count
-- Dubai hotel given only as rooms or keys
-- Emirate with no default manual
+| Gap | Reason |
+|---|---|
+| No GFA or units at all | `no_gfa_or_units` |
+| BUA given with no parking area shown | `bua_without_parking` |
+| Marina with no berth count | `marina_without_berths` |
+| Dubai hotel given only as rooms or keys | `dubai_hotel_rooms_only` |
+| Any other value that cannot be found or derived | `missing_value` |
 
-On a stop, status becomes `needs_input`. No trips are shown, and an email is drafted for the engineer to copy. The platform never sends email. The client's reply is pasted in, read as a new source document, and the run continues from the step that was waiting.
+- The affected use is left out of the totals. The totals and the level are calculated from the remaining lines and marked **provisional**, with the left-out lines listed. When no `missing_input` flag is open, the result is no longer provisional.
+- The engineer gives the value with **Fix** (an engineer entry, or a professional figure with a reason), or pastes the client's reply (section 14.4). The RFP recalculates from the owning step and the flag closes as Fixed.
+- **Keep** is not offered on a missing information flag, because there is no assumed value to keep.
+- Each missing value is named in the clarification email draft. The platform never sends email.
+
+**Emirate with no default manual** (Ajman, Umm Al Quwain, Fujairah; FR-JD-05) is the one exception. It is a blocking flag, and there are **no trips or level for that development** until the engineer corrects the emirate with Fix, onboards the emirate in Admin (section 16.3), or closes the RFP as not quotable. "Emirate of the plot not found" works the same way.
+
+Plan B assumptions still fill the value and raise `plan_b_assumption`, resolved with Keep or Fix.
 
 ### 8.5 If the client sends their own TG table
 
@@ -537,6 +549,7 @@ governing = highest of AM, LT, PM         weekday only
 - Round to 6 decimals before rounding up, so a tiny computer error does not add a trip.
 - If the RFP has several options, calculate each and use the highest, unless the client has chosen one.
 - Save the rate-table version with every calculation.
+- Lines left out for missing information are not in the totals, and the result is marked provisional (section 8.4).
 
 **Study level.** A figure exactly on a limit goes to the **upper** level (FR-LV-01).
 
@@ -571,35 +584,38 @@ The Abu Dhabi TG sheet prints different level names (Level 1, 2, 3). Use the tab
 | `borderline` | Governing figure is near a limit |
 | `location_exception`, `zone_unclear` | Exception used, or zone not certain |
 | `structure_unclear`, `adjoining_plots` | TIS or master plan not certain |
-| `unread_file`, `low_confidence_page` | Something could not be read |
+| `missing_input` | Information cannot be found or derived. The use is left out of the provisional totals (section 8.4) |
+| `no_default_manual` | The emirate has no default manual, or no emirate was found. No trips for that development (section 8.4) |
+| `skipped_document`, `corrupted_document` | A document was skipped (type not accepted, password protected) or could not be opened (section 4) |
+| `low_confidence_page` | A page is below the page confidence threshold |
 
 One problem gives one flag. If a value has a conflict **and** a low score, add the second reason to the first flag. Each flag shows its effect in trips where possible, so the engineer can deal with the big ones first.
 
 ### 10.2 What the engineer sees and does
 
-The review has nine sections (S06):
+The flags page (S06) opens by itself when processing ends. It shows the result and the flags. There are no review sections and nothing to confirm except the flags. What the engineer can change:
 
-| # | Section | Can change |
-|---|---|---|
-| 1 | Emirate, manual, rate variant | Yes, with a reason |
-| 2 | TIS or master plan, grouping | Yes, with a reason |
-| 3 | Existing development and phases | No |
-| 4 | Client's TG table compared with ours | No |
-| 5 | Class per land use | Yes |
-| 6 | Quantities and sources | Yes, with a note |
-| 7 | Options in the RFP | No |
-| 8 | Trips and study level | Level only, with a reason |
-| 9 | Flags | Review each one |
+| Part of the result | Can change |
+|---|---|
+| Emirate, manual, rate variant | Yes, with a reason |
+| TIS or master plan, grouping | Yes, with a reason |
+| Existing development and phases | No |
+| Client's TG table compared with ours | No |
+| Class per land use | Yes |
+| Quantities and sources | Yes, with a note |
+| Options in the RFP | No |
+| Trips and study level | Level only, with a reason |
 
-Files that could not be read are also listed, with the reason. If two people edit the same RFP, the second save is refused and the newer version is loaded.
+Skipped and corrupted files are flags too (section 10.1). If two people edit the same RFP, the second save is refused and the newer version is loaded.
 
-For each line: land use, class, quantity, trips, source, and what set it. Selecting a source opens the page, sheet or drawing at the right place. The engineer can then:
+For each line: land use, class, quantity, trips, source, and what set it. For each flag the engineer can:
 
-- **Acknowledge** the flag, or pick one of the conflicting values
-- **Correct once**: this RFP only
+- **Source**: open the page, sheet or drawing at the right place
+- **Fix**: opens the chat with the flag context (RFP, development, value, source) and `/correct` prefilled. Confirming closes the flag as Fixed, and the totals and level recalculate (FR-CL-02, FR-CL-03, S06.4, S06.5). Picking one of two conflicting values is also a Fix
+- **Keep**: accept the value as it is, recorded with the user. Not offered on a `missing_input` flag
 - **Teach a rule**: this RFP and future ones (section 12)
 
-"Proceed" works only when no early stop is open and every flag is reviewed. The server checks again.
+Proceed to output stays locked until **every** flag is resolved with Fix or Keep. The server checks again, and a refusal names the failing item. There is no separate confirmation of the governing figure (FRD 1.1 E10).
 
 ### 10.3 What runs again after a change
 
@@ -610,8 +626,9 @@ For each line: land use, class, quantity, trips, source, and what set it. Select
 | Merge, split or exclude a line | Stage D checks, then Step 3 |
 | Class | Step 4, because the unit may change |
 | Quantity | Step 6 |
+| Emirate onboarded in Admin | Step 1, for the RFPs flagged `no_default_manual` for it |
 
-Nothing is read by the AI again unless a document was added.
+After a change, the affected flags reopen and the RFP recalculates from the owning step (FR-CL-04). Nothing is read by the AI again unless a document was added.
 
 ### 10.4 After the review
 
@@ -696,7 +713,7 @@ The FRD is not consistent here: FR-AC-03 says an answer updates the result, FR-A
 
 ### 11.5 Where the chat appears
 
-- On every screen except Login. It names the RFP and section, or the Admin page, in view.
+- On every screen except Login. It names the RFP and screen, or the Admin page, in view.
 - One thread per RFP, plus one general thread per user, with an unread count.
 - Replies are plain text. Buttons and links come from the server as separate data, not from the AI's text.
 
@@ -809,105 +826,122 @@ Every write stores the signed-in user (FR-AL-05). Take the user from the session
 
 ## 14. Workspace, status and emails
 
-**FRD:** E2, E12 · **Screens:** S02, S03, S04, S05, C04 · **Tables:** `rfp`, `development`, `source_document`, `review_item`, `email_draft`, `audit_entry`
+**FRD:** FRD 1.1 E2, E12 · **Screens:** S02, S03, S04, S05, S06, C04 · **Tables:** `rfp`, `development`, `source_document`, `review_item`, `email_draft`, `audit_entry`
 
 ### 14.1 RFP status
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Extracting: files uploaded
-    Extracting --> ExtractionFailed
-    ExtractionFailed --> Extracting: retry
-    Extracting --> NeedsInput: early stop
-    Extracting --> AwaitingReview: calculated
-    NeedsInput --> AwaitingReview: gap filled
-    NeedsInput --> Extracting: late document
-    NeedsInput --> Closed: not quotable
-    AwaitingReview --> Extracting: late document
-    AwaitingReview --> ReadyForApproval: proceed, outputs made
-    AwaitingReview --> GenerationFailed: 3 tries failed
-    GenerationFailed --> ReadyForApproval: retry
-    ReadyForApproval --> Drafted: approve
-    ReadyForApproval --> AwaitingReview: reopen
-    Drafted --> AwaitingReview: reopen
+    [*] --> Uploaded: files uploaded
+    Uploaded --> Processing: Calculate trips
+    Processing --> ProcessingFailed
+    ProcessingFailed --> Processing: retry
+    Processing --> FlagsToReview: calculated
+    FlagsToReview --> Processing: document added
+    FlagsToReview --> GenerateProposal: Proceed to output
+    GenerateProposal --> ApprovalRequired: proposal generated
+    ApprovalRequired --> Approved: approve
+    GenerateProposal --> FlagsToReview: reopen
+    ApprovalRequired --> FlagsToReview: reopen
+    Approved --> FlagsToReview: reopen
+    FlagsToReview --> Closed: not quotable
     Closed --> [*]
 ```
 
+`rfp.status` has exactly eight values, the FRD 1.1 statuses (FR-WS-01):
+
+| Value | Shown as |
+|---|---|
+| `uploaded` | Uploaded |
+| `processing` | Processing |
+| `processing_failed` | Processing failed |
+| `flags_to_review` | Flags to review |
+| `generate_proposal` | Flags cleared: generate proposal |
+| `approval_required` | Proposal generated: approval required |
+| `approved` | Proposal approved |
+| `closed` | Closed |
+
 - Only the server changes the status. Each change is written to the audit log.
-- There is no "Generating" status in the FRD. While outputs are being made, keep `awaiting_review` and show progress from `background_job` **[Proposed]**.
+- `processing` always ends at `flags_to_review`, even with no open flag. Proceed is then unlocked.
+- Missing information has no status of its own. An RFP with an open missing information flag is `flags_to_review`.
+- Close as not quotable is allowed from any status except `closed`, including `uploaded`, with a reason. The diagram shows one arrow only.
+- There is no Generating status and no Generation failed status. While the TG sheet, cover email and proposal are made, the RFP stays `generate_proposal`. Progress, or a failure with Retry, shows on the Output screen (section 15.1).
+- The API returns `status` only. There is no separate stage field. `GET /rfps` filters with `?status=`.
 
 ### 14.2 The list
 
 - One row per RFP, **grouped by development**: emirate, status, governing trips, level and open flags.
 - Filter by status. Search by reference or development name.
-- Each row has one main action that fits its status, for example Review or Retry extraction.
-- A "remind me on" date shows on the row. No email is sent.
+- Each row has one main action that fits its status, for example Review flags or Retry processing.
 
 ### 14.3 Ways to add work
 
 | Action | What happens |
 |---|---|
-| **New RFP** | Choose files and a development, existing or new. Status becomes `extracting` (section 4) |
-| **Late document** | Added to an open RFP. Only the new file is read, then facts are merged again (section 7.7) |
+| **New RFP** | Choose files and a development, existing or new. Status becomes `uploaded`. Processing starts when the engineer selects Calculate trips (section 4) |
+| **Late document** | Added on the development page. Same RFP. Before any calculation it waits for Calculate trips. After a calculation it is read and the calculation re-runs automatically (sections 4 and 7.7) |
+| **Revised or resubmitted client pack** | A **new RFP under the same development**, opened as a revision. It carries forward the prior TIS and is marked against the original (AC-WS-05) |
 | **Revision, earlier TIS on the platform** | Pick the earlier study. Its approved figures are carried forward, with that study as their source |
 | **Revision, earlier TIS not on the platform** | Upload the earlier TIS as a document. Its figures are read like any other |
 | **Re-quote a closed RFP** | Starts a new linked RFP from the closed record |
 
 For existing plus new on one plot, the existing part comes from the last **approved** TIS. If it is missing, ask for it.
 
-**Same RFP or a new one?** Reopening our own review keeps the same RFP and adds a revision (R1, R2). For a revised pack from the client, see Q12.
+**Same RFP or a new one?** A development is a label that can hold several RFPs over time (phases, resubmissions). Reopening our own review keeps the same RFP and adds a revision (R1, R2). A revised or resubmitted pack from the client is a new RFP under the same development (FRD 1.1 E2).
 
-### 14.4 Needs input
+### 14.4 Missing information and no reply
 
-Used only for the early stops in section 8.4. The screen lists what is missing, why, and which step continues.
+Missing information is a flag on the flags page, not a status or a screen (section 8.4). A flag left open keeps the RFP at `flags_to_review`. For a missing value or an assumption, the engineer can:
 
 | The engineer can | Result |
 |---|---|
-| Copy the drafted email and send it from their own mail program | Status stays `needs_input` |
-| Paste the client's reply, with or without a file | Saved as a source document. Gemini matches values to the gaps, the engineer accepts them, and the run continues from the step that was waiting |
-| Enter a professional figure | Reason required. Flagged, and the fee-basis clause goes into the proposal |
-| Keep waiting | Reminder date on the row |
-| Close as not quotable | Reason required. Status `closed`, read-only record |
+| Copy the clarification email and send it from their own mail program | Status stays `flags_to_review` |
+| Paste the client's reply, with or without a file | Saved as a source document. Values are matched to the open flags, the flags close with the reply as the source, and the RFP recalculates from the owning step |
+| **Fix** with an engineer entry or a professional figure | A professional figure needs a reason and is recorded as one. No fee-basis clause |
+| **Keep** the assumption (Plan B only, not a missing value) | Reason required. The fee-basis clause goes into the proposal automatically |
+| Close as not quotable, from the development page | Reason required. Status `closed`, read-only record |
 
-When the **emirate has no manual**, the choices are: correct the emirate, add the emirate in Admin (section 16.3), use another manual with a reason, or close.
+These are the no-reply actions (FR-AM-06, FR-AM-07). There is no "keep waiting" and no reminder.
+
+When the **emirate has no manual**, the choices are: correct the emirate with Fix, onboard the emirate in Admin (section 16.3; the flagged RFPs then recalculate automatically), or close as not quotable.
 
 ### 14.5 Email drafts
 
 | Email | Made when | Shown on |
 |---|---|---|
-| Needs input | An early stop | Needs input |
-| Clarification | The run used an assumption the client should confirm | Review, flags section |
+| Clarification | The run left a value missing or used an assumption the client should confirm. One draft per RFP revision | Flags page |
 | Cover email | The engineer proceeds to output | Output |
 
-- Drafts come from the templates in Admin. Each missing or assumed value is named, with the value used and why.
+- Drafts come from the templates in Admin. Each missing or assumed value is named, with the assumed value and why. There is no separate needs-input email.
 - The engineer can edit, then **Copy email**. There is no Send button.
 - If the assumptions change after an edit, keep the edit, show "out of date" and offer **Redraft**. Never overwrite the engineer's text.
-- If the client does not answer a clarification, the assumption stays and the fee-basis clause is added.
+- If the client does not answer, the engineer chooses Keep, Fix or Close as not quotable (section 14.4).
 
 ---
 
 ## 15. Output: TG sheet, proposal, approval and export
 
-**FRD:** E14 · **Screens:** S07, S08 · **Tables:** `rfp_snapshot`, `generated_output`, `proposal`, `proposal_edit`, `output_approval`, `export_job`
+**FRD:** FRD 1.1 E14 · **Screens:** S08 · **Tables:** `rfp_snapshot`, `generated_output`, `proposal`, `proposal_edit`, `output_approval`, `export_job`
 
 ```mermaid
 flowchart LR
     P[Proceed] --> G{Server gate}
-    G -->|fails| R[Back to review,<br/>at the failing section]
+    G -->|fails| R[Back to flags,<br/>failing item named]
     G -->|passes| S[Freeze snapshot]
     S --> T[TG sheet and<br/>cover email]
     T --> Q[Pick template,<br/>generate proposal]
     Q --> E[Edit wording<br/>with AI]
     E --> F[Enter fee<br/>and study fields]
     F --> A[Approve]
-    A --> D[Drafted,<br/>downloads open]
+    A --> D[Proposal approved,<br/>downloads open]
 ```
 
 ### 15.1 Proceed and snapshot
 
-1. The server checks again: no early stop open, every flag reviewed.
-2. It freezes a snapshot: lines, sources, rates version, rules used, totals and level. A snapshot never changes.
-3. It makes the TG sheet and cover email. Up to 3 tries, then `generation_failed`. The snapshot is kept and no partial file can be downloaded.
+1. The server checks again: every flag resolved with Fix or Keep. A refusal names the failing item and nothing is generated.
+2. It freezes a snapshot: lines, sources, rates version, rules used, totals and level. A snapshot never changes. Status becomes `generate_proposal`.
+3. Proceed returns 202 and the engineer lands on Output (S08). There is no separate Generating screen. The TG sheet and cover email are made in the background, with their progress on the Output screen.
+4. A failed generation (TG sheet, cover email or proposal) retries up to 3 times, then shows the error with Retry on the Output screen. The snapshot is kept and no partial file can be downloaded. The RFP stays `generate_proposal`: the failure is part of the output's generation progress, not a status.
 
 ### 15.2 TG sheet
 
@@ -918,7 +952,7 @@ flowchart LR
 ### 15.3 Proposal
 
 1. The engineer picks a template. Until then, Generate is locked.
-2. The proposal is built from the template and the snapshot: scope by level, master-plan parts where needed, and one section per plot. A progress bar shows the steps. Cancel saves nothing.
+2. The proposal is built from the template and the snapshot: scope by level, master-plan parts where needed, and one section per plot. A progress bar shows the steps. Cancel stops generation and saves nothing (AC-OP-04). A generated proposal sets the status to `approval_required`.
 3. Every placeholder must match a known field. An unknown one is flagged and left empty, never guessed.
 4. The fee-basis clause is added automatically when an assumption is not confirmed.
 5. **Edit with AI:** the engineer asks for a change in plain words. Gemini rewrites that section, the change is highlighted, and Undo is offered.
@@ -928,14 +962,14 @@ flowchart LR
 ### 15.4 Approve
 
 - The engineer fills in the study fields and the **fee**. The platform never calculates a fee.
-- Approval is refused if a required field or the proposal is missing, if the outputs are out of date, or if someone else changed the RFP. In the last case the newer version is shown.
-- After approval the status is `drafted` and the three files can be downloaded. The engineer sends them to the client.
+- Approve is locked until the proposal is generated (AC-OP-07). Approval is refused while a required field is missing, if the outputs are out of date, or if someone else changed the RFP. In the last case the newer version is shown.
+- After approval the status is `approved` and the three files can be downloaded. The engineer sends them to the client.
 
 ### 15.5 Changes after output
 
 | What happens | Result |
 |---|---|
-| Engineer reopens the review | Next revision (R1). Old snapshot and files stay, marked out of date |
+| Engineer reopens the review | Status back to `flags_to_review`. Next revision (R1). Old snapshot and files stay, marked out of date |
 | Rates are published and the RFP is **not** approved | Outputs marked out of date, recalculation offered |
 | Rates are published and the RFP **is** approved | Nothing changes. It keeps its rates version |
 
@@ -944,7 +978,7 @@ flowchart LR
 - From the workspace (one RFP, or several as one ZIP) and from the Output screen. Both use the same code and give identical files.
 - Each file says **frozen snapshot** (after approval) or **working copy** (before).
 - Contents: every value with its source, what set it (document, rule, dictionary, assumption or engineer), who changed it, when and why.
-- Not available while extracting or after extraction failed. Each export records who made it.
+- Not available while `processing` or `processing_failed` (FR-WS-06). Each export records who made it.
 
 ---
 
@@ -956,7 +990,7 @@ flowchart LR
 |---|---|---|
 | Rates | Trip and parking rates per class | Sections 8.4 and 9 |
 | Onboard an emirate | Adds a manual for a new emirate | Section 8.1 |
-| Location exceptions | Places that follow a different emirate or zone | Section 8.1 |
+| Location exceptions and CBD list | Places that follow a different emirate or zone, and the CBD sectors | Section 8.1 |
 | Dictionary | Client wording to class | Section 8.3 |
 | Templates | TG sheet, proposal and emails | Sections 14.5 and 15 |
 | Rules and history | Rules taught in chat | Section 12 |
@@ -982,7 +1016,7 @@ flowchart LR
     P --> M[Open RFPs marked<br/>for recalculation]
 ```
 
-1. Pick the manual, then the class in the tree: group, category, class.
+1. Pick the manual, then the class in the tree: group, category, class. For the Abu Dhabi manual, a rate-variant selector lists the five variants: Abu Dhabi CBD, Abu Dhabi non-CBD, Al Ain CBD, Al Ain non-CBD (also used for Ras Al Khaimah) and Al Dhafra. It is not shown for the Dubai manual.
 2. Edit the name, unit, parking rates, and weekday and weekend rates for AM, LT, PM and PHG. Enter the In share. **Out is calculated** as 1 minus In.
 3. A different conversion factor needs a reason.
 4. A new class needs a unique code. A code outside its category range gives a warning.
@@ -999,18 +1033,18 @@ The server reads the XLSX, compares it with the published rates and lists each d
 1. Pick an emirate that is not live and say whether its method matches an existing manual.
 2. **Different method:** stop. It becomes a change request, because it needs code.
 3. **Same method:** upload the workbook. Errors are listed by sheet, row and column, and nothing goes live.
-4. If valid, go live. RFPs waiting for this emirate continue.
+4. If valid, go live with no code change. The RFPs flagged `no_default_manual` for this emirate recalculate automatically.
 
 ### 16.4 Location exceptions and dictionary
 
 - **Location exceptions:** for example Al Marjan Island follows Ras Al Khaimah. A test box shows what a place resolves to. Adding one that overlaps another gives a warning. Every exception used on an RFP is flagged.
-- **CBD list:** the FRD keeps it in Admin but names no screen. Load it as data, and see Q13 for editing.
+- **CBD list:** the final CBD sector list (Abu Dhabi manual, rule book Step 1 table, ITC Circular 2024-TIS-0078) is edited beside the location exceptions (S12, a required screen). A plot-number test shows the sector read and the CBD result: RT6-C32 reads sector RT6 and shows CBD; E34 02 reads sector E34 and shows non-CBD. An unreadable sector is reported as unreadable, never guessed. API: `GET` and `PUT /cbd-sectors`, `POST /cbd-sectors/test`.
 - **Dictionary:** wording, class and manual. The same wording can map to different classes in different manuals.
 - Both screens also list the taught rules that affect them, as read-only.
 
 ### 16.5 Templates
 
-- Kinds: TG sheet, proposal, cover email, clarification email, needs-input email.
+- Kinds: TG sheet, proposal, cover email, clarification email.
 - Uploading makes a new version. The platform lists each placeholder as mapped or unknown.
 - Old files stay available, because approved RFPs used them.
 
@@ -1100,7 +1134,7 @@ Invented RFP, real rates from the Dubai TG sheet. One plot in Dubai with three u
 - Save the result of each stage. A retry starts at the failed stage, not at the beginning.
 - Retry AI and OCR calls up to 3 times with growing waits. Limit how many run at once.
 - One bad file does not stop the others.
-- If extraction fails completely, status is `extraction_failed`, with a retry button.
+- If processing fails completely, status is `processing_failed`, with a retry button.
 - Process documents in parallel. Target: up to 50 pages in 10 minutes (NFR-01).
 
 ### 18.2 Security
@@ -1167,10 +1201,11 @@ The design was made from FRD v1.0. Update it before the first migration.
 | Add a `fact` table: section 6.3 fields, outcome, line it went to | Today there is no place to prove that nothing was lost or doubled |
 | `field_value_source`: add `sheet_name`, `cell_ref`; make `page_no` optional | An Excel value has no page |
 | `source_document`: add `folder_path`, `format`, and "not read" with its reason | CR-01, CR-02 |
-| Remove the confirm fields from `review_section_state`, or the whole table | Confirmations no longer exist |
+| Remove `review_section_state` | There are no review sections and no confirmations (FRD 1.1) |
+| `rfp_status`: the eight FRD 1.1 values (section 14.1). `not_read_reason`: no `dwg` value; any type not accepted is `unsupported_type` | FRD 1.1 FR-WS-01, section 4 |
 | Study-level bands: lower limit included, upper limit not | FR-LV-01 |
 | Add `search_chunk` with a vector column | Chat search |
-| Add the new flag reasons: `possible_duplicate`, `ocr_mismatch`, `zone_unclear`, `structure_unclear`, `unread_file` | Section 10.1 |
+| Add the new flag reasons: `possible_duplicate`, `ocr_mismatch`, `zone_unclear`, `structure_unclear`, `skipped_document`, `corrupted_document` | Section 10.1 |
 | Sign-in, workspace, output and Admin: check columns against sections 13 to 16 | The tables already exist in v2, but not every column was checked for this document |
 
 ### 19.2 Suggested sessions
@@ -1190,7 +1225,7 @@ The design was made from FRD v1.0. Update it before the first migration.
 | B11 | **Merge facts into lines** | 7 | B10 |
 | B12 | Manual, structure, class and quantity | 8 | B04, B11 |
 | B13 | Flags, review, corrections, recalculation | 10 | B05, B12 |
-| B14 | Needs input, email drafts, client reply | 8.4, 14.4, 14.5 | B12 |
+| B14 | Missing information, email drafts, client reply | 8.4, 14.4, 14.5 | B12 |
 | B15 | Snapshot, TG sheet, cover email, approval, reopen | 15.1, 15.2, 15.4, 15.5 | B13 |
 | B16 | Rules store, conflicts and history | 12, 16.6 | B02 |
 | B17 | Chat, search and commands | 11 | B13, B16 |
@@ -1212,30 +1247,32 @@ Each session file should contain: goal, FRD IDs, input, output, rules, API, tabl
 
 ## 20. Open questions
 
+**FRD 1.1 (15 December 2026) answered Q5, Q13 and part of Q12.** Their rows show the decision. The other questions stay open.
+
 | # | Question | Build this until answered |
 |---|---|---|
 | Q1 | Which areas, communities or sectors of Al Ain are CBD? The TG sheet gives the rates for Al Ain CBD and non-CBD, but neither it nor the rule book lists the areas. | Use Al Ain non-CBD. Flag `zone_unclear` only when a line uses one of the nine classes in section 8.1, and show the trips with both rates |
 | Q2 | Is "Others" in the Abu Dhabi TG sheet the Al Dhafra rate set? | Yes |
 | Q3 | **Podium retail:** the rule book says 116 (Dubai) or 115 (Abu Dhabi); the FRD says 112. In Dubai the PM rate is 6.855 against 3.209. | FRD: 112, flagged, with trips shown both ways. Shops with their own street access are still 116 or 115 |
 | Q4 | **Fast food and cafés in Abu Dhabi:** the rule book and TG sheet have class 123 (by GFA); the FRD puts every restaurant except fine dining in 122 (by seats). | FRD: 122. Flag clear fast food and drive-through |
-| Q5 | Can engineers upload PNG and JPG files directly? The FRD lists PDF, DOCX, XLSX and ZIP. | No. Images inside those files are read |
+| Q5 | Can engineers upload PNG and JPG files directly? | **Answered by FRD 1.1: no.** Only PDF, scanned PDF, DOCX, XLSX and ZIP are accepted. Any other type uploaded on its own is refused with 415; inside a ZIP it is skipped and flagged (section 4). Images inside accepted files are read |
 | Q6 | Is local (offline) mode still needed? Gemini is cloud only. | Keep the interface, build cloud only |
 | Q7 | Merge and split line actions are not in the screens. | Build the API, ask design for the dialog |
 | Q8 | **Decided:** TrafQuest provides its own Google Cloud project and billing, and gives PragetX admin access to that project. **Still open:** do its terms meet NFR-05 for logging and location? | Develop with made-up test files. Do not send real client RFPs to Gemini until the terms are confirmed. Use named accounts, and remove all PragetX access at handover |
 | Q9 | Has TrafQuest agreed in writing to leave out fine-tuning? It is in the SOW. | Do not build it |
 | Q10 | Must a user change a password that a colleague set for them? | No. The DB already has `must_change_password` if the answer is yes |
 | Q11 | What are the sign-in limits? The FRD gives no numbers. | Sign out after 60 minutes idle. "Keep me signed in" lasts 14 days. 5 failed tries in 15 minutes, then wait. All are settings |
-| Q12 | When a client sends a revised pack, is it the same RFP or a new one? | Same RFP with a new revision while it is open. A new linked RFP once it is closed |
-| Q13 | Where is the CBD list edited? The FRD says Admin, but there is no screen. | Load it as data. No editing screen yet |
+| Q12 | When a client sends a revised pack, is it the same RFP or a new one? | **Partly answered by FRD 1.1:** a revised or resubmitted pack is a new RFP under the same development, opened as a revision that carries forward the prior TIS and is marked against the original (section 14.3). A document added on the development page stays the same RFP |
+| Q13 | Where is the CBD list edited? | **Answered by FRD 1.1:** in Admin, beside the location exceptions, with a plot-number test (S12, section 16.4) |
 | Q14 | Should the TG sheet show parking? The rates exist, but the FRD does not ask for it. | Calculate and store it, but do not print it |
 
-**FRD text to update:** FR-JD-03 and AC-JD-03 (CBD list, and the example that puts Yas in non-CBD), FR-WS-02 (quantities from drawings), FR-AC-03 against FR-AC-04 (does an answer change a value), and the confirmation wording in section 2.
+**FRD 1.1 text to update:** AC-JD-03 (the example that puts Yas in non-CBD), FR-QR-04 (drawing-only figures, against reading floor-plan counts), FR-AC-03 against FR-AC-04 (does an answer change a value), and the confirmation wording in section 2.
 
 ---
 
 ## Sources
 
-- `Business_documents/`: FRD v1.1 (14 December 2026), TG Rule Book (8 November 2026), Proposal v1.1 (August 2026)
+- `Business_documents/`: FRD 1.1 (`TrafQuest Trip-Gen FRD V2.pdf`, version 1.1, 15 December 2026), TG Rule Book (8 November 2026), Proposal v1.1 (August 2026)
 - `Rate_sheet/`: Dubai TG sheet, AD TG sheet
 - `database/TrafQuest_DB_Design_v2.xlsx`, `sessions/frontend/`
 - Google documentation, read 15 December 2026:

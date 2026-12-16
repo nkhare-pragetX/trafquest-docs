@@ -6,7 +6,7 @@
 Stage B for PDF and DOCX: make every page readable with its text, positions, image, reading method and confidence, and write one `document_page` per page. OCR runs only on pages without usable text. Low-confidence pages are routed to the engineer, and their values are not used. Serve page images with highlight boxes to the source panel (C01).
 
 ## FRD IDs and workflow sections
-- FR-IN-01..04, AC-IN-01..04 (E3); FR-ZP-04 and FQ10 (password-protected and corrupt files listed with a reason); NFR-01; NFR-05 (OCR in the `eu` location, immediate-response requests).
+- FR-IN-01..04, AC-IN-01..04 (E3); FR-ZP-04 and FQ10 (password-protected and corrupt files listed with a reason); FRD 1.1 AC-IN-07 and C4 (a password-protected document is shown as `skipped`, one that cannot be opened as `corrupted`, and each raises a blocking flag in B13a); FRD 1.1 FR-IN-03 (a low-confidence page is a flag naming the document and page); NFR-01; NFR-05 (OCR in the `eu` location, immediate-response requests).
 - W §3.1, §3.2 (Document AI row), §5.1, §5.2, §16.7 (page threshold), §18.1, §18.2. README §5: FQ10, FQ13 (threshold is a setting).
 
 ## Depends on
@@ -33,7 +33,7 @@ New dependencies (approval first): `pdfplumber`, `pypdfium2`, `google-cloud-docu
 4. A timeout or a failed conversion makes the document `not_read` / `corrupt`.
 
 **Open the PDF (FQ10, FR-ZP-04)**
-5. `pypdfium2` opens it first. A password error gives `not_read` / `password_protected`; a format or file error gives `not_read` / `corrupt`. Both set `status = rejected` and a fixed `rejection_reason`. Nothing else stops the run (W §18.1).
+5. `pypdfium2` opens it first. A password error gives `not_read` / `password_protected`; a format or file error gives `not_read` / `corrupt`. Both set `status = rejected` and a fixed `rejection_reason`. Nothing else stops the run (W §18.1). The processing screen shows `password_protected` as `skipped` and `corrupt` as `corrupted` (B06b mapping); B13a raises one blocking flag per document (`skipped_document` or `corrupted_document`), resolved by adding a readable copy or by Keep (FRD 1.1).
 6. Pages over `READ_MAX_PAGES` (300) in one document are not read: the document gets `not_read` / `corrupt` with the reason "too many pages" in `rejection_reason`. Open: reported.
 
 **Text and positions (FR-IN-01, FR-IN-04, W §5.1 step 2)**
@@ -44,13 +44,13 @@ New dependencies (approval first): `pdfplumber`, `pypdfium2`, `google-cloud-docu
 
 **When OCR runs (FR-IN-02, W §5.1 step 3, §5.2)**
 11. OCR runs on a page only when it has no usable text: fewer than `READ_MIN_TEXT_CHARS` (30) non-space characters, or images covering at least `READ_IMAGE_COVER_RATIO` (0.5) of the page with fewer than `READ_MIN_TEXT_CHARS` characters inside them (a scanned table on a text page). Nobody chooses (W §5.1). A normal text page never goes to OCR (W §5.2).
-12. Pages that need OCR are copied into small PDFs of at most `OCR_PAGES_PER_REQUEST` (15, the Document AI online limit, W §3.2) and sent as immediate-response requests to Document AI Enterprise OCR in the `eu` location (NFR-05). A chunk over the online request size limit is split in half until it fits. At most `OCR_MAX_CONCURRENT` (4) requests at once; up to 3 retries with waits of 2, 4 and 8 seconds plus jitter on throttling or server errors (README §3).
+12. Pages that need OCR are copied into small PDFs of at most `OCR_PAGES_PER_REQUEST` (15, the Document AI online limit, W §3.2) and sent as immediate-response requests to Document AI Enterprise OCR in the `eu` location (NFR-05). A chunk over the online request size limit is split in half until it fits. At most `OCR_MAX_CONCURRENT` (4) requests at once; up to 3 retries with waits of 2, 4 and 8 seconds plus jitter on throttling or server errors (README §3). A document whose OCR still fails after the 3 retries is `corrupted` (`not_read_reason` stays the error) and raises the blocking `corrupted_document` flag in B13a; the other documents are still read (FRD 1.1 C4).
 13. OCR text becomes blocks with OCR positions scaled to points. On a mixed page, native blocks are kept and OCR blocks are added only for image areas without native text. `extraction_method = ocr` when any OCR block is used, else `native` (FR-IN-02 "tagged with its method").
 
 **Page confidence and the threshold (FR-IN-03, W §5.1 steps 5–6, §16.7)**
 14. `ocr_confidence` = the mean token confidence of the page's OCR tokens × 100, rounded to 2 places. It is null for a native page; B10b uses 100 as the `ocr` part for native pages.
 15. The threshold is the current `ocr_page_threshold` setting, read once at the start of the document through `settings.current(db, 'ocr_page_threshold')` (B20; a direct read of the current row until B20 lands). B04 seeds a first value with no source; the FRD leaves it to the pilot (E3 open question). B07 does not hard-code it. Open: reported.
-16. A page below the threshold gets `needs_review = true` and `review_reason` "Page confidence {c} is below the threshold {t} (setting v{n})." B10a does not send such pages for extraction; B13a raises `low_confidence_page`; the engineer enters the values (FR-IN-03, W §5.1 step 6).
+16. A page below the threshold gets `needs_review = true` and `review_reason` "Page confidence {c} is below the threshold {t} (setting v{n})." B10a does not send such pages for extraction; B13a raises a `low_confidence_page` flag naming the document and page; its values are not used until the engineer resolves it (FRD 1.1 FR-IN-03, W §5.1 step 6).
 
 **Page images and tiles (W §5.1 step 4)**
 17. `pypdfium2` renders each page at `PAGE_IMAGE_DPI` (150), long side at most 2,500 px, PNG, stored at `rfps/{rfp_id}/documents/{document_id}/pages/{page_no}.png` in `image_storage_key`.
@@ -87,7 +87,7 @@ No seed data. `ocr_page_threshold` is seeded by B04.
 - C01: matches ("page image plus highlight boxes"). C01 must add the API origin to `img-src` if it differs (C01 already notes this).
 
 ## Background jobs
-None of its own. Stage B inside B06b's `extraction` run: per document, checkpoint per document in `stage_checkpoint.read.docs`. Progress: B06b shows "OCR on scanned pages" while OCR runs for that document. OCR and LibreOffice errors are retried as above; a document that still fails is `failed` and the run goes on.
+None of its own. Stage B inside B06b's `extraction` run: per document, checkpoint per document in `stage_checkpoint.read.docs`. Progress: B06b shows "OCR on scanned pages" while OCR runs for that document. OCR and LibreOffice errors are retried as above; a document that still fails is shown as `corrupted` and raises a blocking `corrupted_document` flag (B13a), and the run goes on.
 
 ## Errors
 | `AppError` subclass | HTTP | Code | Message |
@@ -131,7 +131,7 @@ Document reasons written for the engineer (`rejection_reason`): "The file is pas
 **OCR client interface** (`app/integrations/ocr/`): `OcrClient.process(pdf_bytes: bytes, page_numbers: list[int]) -> list[OcrPage]`, where `OcrPage` has `page_no`, `text`, `tokens: [{ text, bbox, confidence }]`, `width`, `height`. `DocumentAiOcrClient` uses `DOCUMENTAI_PROJECT`, `DOCUMENTAI_LOCATION` (`eu`), `DOCUMENTAI_PROCESSOR_ID`. `FakeOcrClient` is used in all tests.
 
 ## Out of scope
-XLSX (B08). ZIP unpacking and type checks (B06a). Page sorting and extraction (B10a). Quote matching and `ocr_mismatch` (B10b). Flags for unread files and low pages (B13a). Editing the threshold (B20).
+XLSX (B08). ZIP unpacking and type checks (B06a). Page sorting and extraction (B10a). Quote matching and `ocr_mismatch` (B10b). Flags for skipped and corrupted documents (`skipped_document`, `corrupted_document`) and low-confidence pages (B13a). Editing the threshold (B20).
 
 ## Done
 - [ ] README §7 checklist

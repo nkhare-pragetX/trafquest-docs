@@ -21,9 +21,9 @@ Engineers can proceed to output only when every flag is reviewed, and the server
 
 ## Build
 1. **Proceed gate** in the `PageHeader` actions slot:
-   - "Proceed to output", enabled only when every flag is reviewed and the gate has not failed. The server sends `canProceed` and the reasons; the browser does not decide alone. (FRD readiness gate: no early stop open and every flag reviewed.)
+   - "Proceed to output", enabled only when every flag is reviewed and the gate has not failed. The server sends `canProceed` and the reasons; the browser does not decide alone. (FRD 1.1 E10/E14: every flag, blocking ones included, resolved with Fix or Keep; there is no separate confirmation of the governing figure.)
    - Hint under it: ready "Ready: the server re-checks before output is generated."; not ready "{open} of {total} flags left to review."; gate failed "Blocked by the server gate."
-   - Click posts the proceed request. Gate refusal → S06.9. Success → S08 Output: the design links Proceed to `Output.dc.html`, and the workspace status becomes "Flags cleared: generate proposal" (S08.1). There is no Generating screen in between (README §4, Q11).
+   - Click posts the proceed request. Gate refusal → S06.9. Success → S08 Output: the design links Proceed to `Output.dc.html`, and the workspace status becomes "Flags cleared: generate proposal" (S08.1). There is no Generating screen in between (FRD 1.1; S07 is withdrawn): TG sheet and cover email progress show on S08a.
 2. **S06.8 refused save** (any 409 `VERSION_CONFLICT` on this screen, including Keep, Fix and the email): reload and show the banner (`role="alert"`) "Refused: someone else changed this section. It has been reloaded with their version; make your change again."
 3. **S06.9 gate failed**: banner (`role="alert"`) with the server's reason, for example "The server gate did not pass: class 116 has no rate row. Add the rate in Admin, Rates, then proceed." Proceed stays disabled with "Blocked by the server gate."
 4. **S06.10 reopened**: when the page is a reopened revision, banner (`role="status"`) "Reopened from the output screen. Revision R{n}: the R{n-1} drafts are marked out of date and stay available on the output screen." The meta line shows "Revision R{n}".
@@ -62,7 +62,7 @@ Server-driven (see the gate).
 - S06.11–S06.13: slash menu commands; teach mode two panes; conflict card links to Admin, Rules, Open conflicts and has no decide buttons.
 
 ## Out of scope
-The Output screen (S08a). S07 Generating (blocked, Q11).
+The Output screen and its generation progress (S08a, S08b).
 
 ## Done
 - [ ] README §5 checklist

@@ -13,7 +13,7 @@ The home screen after sign-in: every RFP in one table with its status and one cl
 | S02.5 | `project/Workspace-Export.dc.html` | Case of S02: Export audit logs (row menu open, two rows selected) |
 
 ## Route
-`/rfps`. Filter and search live in the URL query (`?status=review&q=example`) so they survive reload and back.
+`/rfps`. Filter and search live in the URL query (`?status=flags_to_review&q=example`) so they survive reload and back.
 
 ## Build
 `src/pages/workspace/WorkspacePage.jsx` (S02b adds the upload area above the table):
@@ -25,18 +25,18 @@ The home screen after sign-in: every RFP in one table with its status and one cl
   - Governing trips, Level and Open flags show "-" until calculated.
   - Status (badge text) and the Open action:
 
-    | Status (design text) | Filter pill | Open action | Goes to |
-    |---|---|---|---|
-    | Uploaded | Uploaded | Open | `/rfps/:id` (S03 Development) |
-    | Processing | Processing | Progress | `/rfps/:id/progress` (S04) |
-    | Processing failed | Processing | Retry processing (button) | posts a retry, then S04 |
-    | Flags to review | Flags to review | Review flags | `/rfps/:id/review` (S06) |
-    | Flags cleared: generate proposal | Generate proposal | Output | `/rfps/:id/output?tab=proposal` (S08.1) |
-    | Proposal generated: approval required | Approval required | Review proposal | `/rfps/:id/output?tab=proposal` (S08.8) |
-    | Proposal approved | Approved | Open | `/rfps/:id/output` (S08.3) |
-    | Closed | Closed | Record | `/rfps/:id/closed` (S05) |
+    | Status (design text) | API `status` | Filter pill | Open action | Goes to |
+    |---|---|---|---|---|
+    | Uploaded | `uploaded` | Uploaded | Open | `/rfps/:id` (S03 Development) |
+    | Processing | `processing` | Processing | Progress | `/rfps/:id/progress` (S04) |
+    | Processing failed | `processing_failed` | Processing | Retry processing (button) | posts a retry, then S04 |
+    | Flags to review | `flags_to_review` | Flags to review | Review flags | `/rfps/:id/review` (S06) |
+    | Flags cleared: generate proposal | `generate_proposal` | Generate proposal | Output | `/rfps/:id/output?tab=proposal` (S08.1) |
+    | Proposal generated: approval required | `approval_required` | Approval required | Review proposal | `/rfps/:id/output?tab=proposal` (S08.8) |
+    | Proposal approved | `approved` | Approved | Open | `/rfps/:id/output` (S08.3) |
+    | Closed | `closed` | Closed | Record | `/rfps/:id/closed` (S05) |
 
-    These are the design's status texts. The FRD status list differs (README §4, Q8): map the API status to these labels in one place (`src/features/rfps/status.js`).
+    These are the design's status texts, and since FRD 1.1 they are also the FRD statuses (README §4, Q8 resolved). Map each API `status` value to its label in one place (`src/features/rfps/status.js`).
 - Retry processing: toast "{action} started for {reference}" (design: "Retry processing started for RFP-…").
 - S02.5 **Export**:
   - Row "More" menu (F03 `Menu`) with one item "Export audit log" and a note under it. The export type follows the status, the user does not choose it: "Proposal approved" and "Closed" → note "Frozen snapshot"; other calculated statuses → "Working copy, not frozen"; "Uploaded", "Processing", "Processing failed" → item disabled, note "Available after processing".
@@ -48,12 +48,12 @@ The home screen after sign-in: every RFP in one table with its status and one cl
 ## API (proposed)
 | Method | Path | Use |
 |---|---|---|
-| GET | `/rfps?stage=&q=&page=&pageSize=` | Rows `{ id, reference, name, development, status, stage, governing: { trips, period } \| null, level \| null, openFlags \| null }` and counts per stage. Backend change (backend README §5–§6): filter by `stage` (one of `uploaded`, `processing`, `processing_failed`, `flags_to_review`, `generate_proposal`, `approval_required`, `approved`, `closed`), which maps 1:1 to the design labels; `status` is the backend enum (FQ8, B21a) |
+| GET | `/rfps?status=&q=&page=&pageSize=` | Rows `{ id, reference, name, development, status, governing: { trips, period } \| null, level \| null, openFlags \| null }` and counts per status. Filter by `status`, one of the eight FRD 1.1 values (`uploaded`, `processing`, `processing_failed`, `flags_to_review`, `generate_proposal`, `approval_required`, `approved`, `closed`), which map 1:1 to the design labels. There is no `stage` field (FQ8, B21a) |
 | POST | `/rfps/{id}/processing/retry` | Retry processing |
 | POST | `/rfps/{id}/audit-log/export` | One file; the server picks snapshot or working copy from the status. Backend change (backend README §5–§6): returns 202 `{ exportId }`; poll `GET /exports/{exportId}` until `ready`, then download `GET /exports/{exportId}/file` (BQ5, B21b). Show "Preparing…" on the menu item meanwhile |
 | POST | `/rfps/audit-logs/export` | `{ rfpIds }` → one zip. Same job flow as above (BQ5) |
 
-**Backend contract (backend README §6):** Rows also carry `development { id, name }`, `emirate`, `revision`, `remindOn` and `exportLabel` (`frozen_snapshot` or `working_copy`). Use `exportLabel` for the export note: a closed RFP that was never approved exports as a working copy (BQ28). Backend: B21a, B21b.
+**Backend contract (backend README §6):** Rows also carry `development { id, name }`, `emirate`, `revision` and `exportLabel` (`frozen_snapshot` or `working_copy`). Use `exportLabel` for the export note: a closed RFP that was never approved exports as a working copy (BQ28). Backend: B21a, B21b.
 
 ## Mock data
 Nine invented RFPs, one per status in the table above (two "Proposal approved"), references `RFP-0000-1xx`, invented development names. Rows before calculation show "-" for trips, level and flags.
@@ -89,4 +89,4 @@ Upload and revision (S02b). Deleting RFPs (not in the design).
 
 ## Done
 - [ ] README §5 checklist
-- [ ] Status mapping agreed with the backend (Q8) and written here
+- [ ] Status labels match the eight FRD 1.1 `status` values (Q8 resolved) and are written here

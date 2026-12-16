@@ -3,20 +3,21 @@
 **Branch:** `feature/be-b19-onboarding-dictionary` · **Depends on:** B16, B18 · **Status:** see [README](README.md) §2
 
 ## Goal
-Let any signed-in user onboard a same-method emirate from a workbook, maintain location exceptions and the Abu Dhabi CBD list, and maintain the land-use dictionary per manual. Every save makes a new version row, warns on overlaps, is blocked by a clash with an active taught rule (`RULE_CONFLICT`), and marks the open RFPs it affects for recalculation.
+Let any signed-in user onboard a same-method emirate from a workbook, maintain location exceptions and the Abu Dhabi CBD sector list (with a plot-number test), and maintain the land-use dictionary per manual. Every save makes a new version row, warns on overlaps, is blocked by a clash with an active taught rule (`RULE_CONFLICT`), and marks the open RFPs it affects for recalculation.
 
 ## FRD IDs and workflow sections
 - FR-AD-05, FR-AD-06, FR-AD-07, FR-AD-08; FR-JD-02, FR-JD-04, FR-JD-06 (the "change reference data" resolution); FR-EX-04 (wording mapped through the dictionary).
-- AC-AD-05, AC-AD-06, AC-AD-08. NFR-09.
-- W §8.1, §16 (three rules), §16.3, §16.4. README §5: W1, W2, W13, FQ13.
+- FRD 1.1 FR-AD-06 and A1 (final CBD sector list edited in Admin beside the location exceptions, with a plot-number test; W13 answered); FRD 1.1 FR-JD-03 (sector = plot-number prefix); FRD 1.1 FR-JD-05 (onboarding recalculates the RFPs flagged `no_default_manual`).
+- AC-AD-05, AC-AD-06, AC-AD-08, AC-AD-10 (plot-number test half; the variant-selector half is B18). NFR-09.
+- W §8.1, §16 (three rules), §16.3, §16.4. README §5: W1, W2, W13 (answered), FQ13.
 
 ## Depends on
 | Session | Uses |
 |---|---|
-| B04 | `read_workbook` (onboarding check), `write_rate_version`, `resolve_location` (test box), the seeded exceptions and CBD list |
+| B04 | `read_workbook` (onboarding check), `write_rate_version`, `resolve_location` (test box), the sector reading of `resolve_zone` (plot-number test), the seeded exceptions and CBD list |
 | B18 | Draft/publish model and the import parse job pattern (`rate_import`, `rate_import_parse`) |
 | B16 | `GET /rules?affects=` for the read-only lists; conflict service `rules.conflicts_for_location(keyword_normalized, emirate_code)` and `rules.conflicts_for_wording(manual_id, wording_normalized, class_code \| None)` returning active rules `{ ruleId, ruleVersion, ruleText }` |
-| B06b | Job runner; `pipeline.start_recalculation(rfp_id, from_step='step_1', reason)` for RFPs released at go-live |
+| B06b | Job runner; `pipeline.start_recalculation(rfp_id, from_step='step_1', reason)` for the flagged RFPs recalculated at go-live |
 | B06a | `Storage`, XLSX checks |
 | B03 | Session user, `audit.record(...)` |
 
@@ -39,7 +40,7 @@ Let any signed-in user onboard a same-method emirate from a workbook, maintain l
    - `rate_table_version` 1, `source onboarding`, `published`, `source_file_id`, through `write_rate_version`;
    - `study_level_scheme` (`code` = emirate code) with version 1 `published` and its bands;
    - `emirate.default_manual_id`, `study_level_scheme_id`, `authority_name`, `is_live`, `went_live_at`; onboarding `live`, `resulting_manual_id`, `went_live_by`, `released_rfp_count`.
-7. After commit, each RFP with `status needs_input`, `emirate_id` = this emirate and an open `review_item` `missing_input` / `no_default_manual` is restarted from Step 1 by B06b (AC-AD-05 "resumes its waiting RFPs"). The count is returned.
+7. After commit, each RFP with `emirate_id` = this emirate and an open blocking `review_item` `missing_input` / `no_default_manual` (status `flags_to_review`) is recalculated from Step 1 by B06b, with no code change (FRD 1.1 FR-JD-05, AC-AD-05). The count is returned as `releasedRfpCount`.
 
 ### Location exceptions (FR-AD-06, FR-JD-04, W §16.4)
 1. Rows are versioned: an edit closes the current row (`valid_to = now()`) and inserts the next `version_no` with the same `entry_key` and `lock_version + 1`. Turning one off is a new version with `status retired`.
@@ -47,13 +48,14 @@ Let any signed-in user onboard a same-method emirate from a workbook, maintain l
 3. **Overlap warning** (W §16.4): another active entry whose keyword equals, contains or is contained (whole words) in the new one. The save goes through; the response lists the overlaps.
 4. **Taught-rule conflict** (FR-AD-06, FQ13): B16 returns an active location rule for the same keyword with a different emirate → 409 `RULE_CONFLICT`, nothing saved, `details` name the rule. Also checked when an entry is turned back on.
 5. **Test box**: B04 `resolve_location` on the text alone. Result `exception` (emirate override), `cbd` (any rate-zone list match, with its zone) or `none`. Taught rules are not included; the screen lists them separately.
-6. **Marks** (W §16.4, S12): open RFPs (status not `drafted`, `closed`) whose `rfp.location_text`, normalised, contains the old or new keyword get `review_item` `kind recalc`, `reason location_exception_change`.
+6. **Marks** (W §16.4, S12): open RFPs (status not `approved`, `closed`) whose `rfp.location_text`, normalised, contains the old or new keyword get `review_item` `kind recalc`, `reason location_exception_change`.
 
-### CBD list (W13, FQ7, W §2 decision 5)
-1. The list is the `kind rate_zone` rows of the Abu Dhabi manual (seeded by B04 from W §8.1: areas, not plot-number sectors; FR-JD-03 is replaced).
+### CBD list (W13 answered by FRD 1.1 A1, FQ7, W §2 decision 5)
+1. The list is the `kind rate_zone` rows of the Abu Dhabi manual: the final CBD sector list (rule book Step 1 table, ITC Circular 2024-TIS-0078, FRD 1.1 FR-JD-03). A sector is a row with `match_type sector_code` and the sector as keyword. B04 seeds the W §8.1 area rows, which stay valid entries. The S12 editor is a required screen, beside the location exceptions.
 2. `version` of the list = the count of all its rows, current and history. Every change inserts at least one row, so the number only goes up.
 3. PUT replaces the whole list under `pg_advisory_xact_lock(CBD_LOCK_KEY)`: new keywords are inserted, changed zone or note make a new version, missing ones get a retired version. Same checks as exceptions (duplicates 422, taught-rule conflict 409), same marks.
 4. `is_provisional` stays on Al Ain (W1) unless the user clears it.
+5. **Plot-number test** (FRD 1.1 FR-AD-06, A1, AC-AD-10): `POST /cbd-sectors/test { plotNumber }` reads the sector as the prefix of the plot number with B04's sector reading (the same code `resolve_zone` uses), then looks for an active `sector_code` row of the list. Found with a CBD zone → `isCbd: true`; not on the list → `isCbd: false` (non-CBD). A sector that cannot be read returns `{ sector: null, isCbd: null, readable: false }`: no guess. Nothing is saved or audited.
 
 ### Dictionary (FR-AD-06, FR-EX-04, W §16.4)
 1. Entries belong to one manual. The same wording may map to different classes in different manuals. One active entry per manual and normalised wording (`ix_land_use_alias_manual_id_wording_normalized`).
@@ -98,6 +100,7 @@ All under `/api/v1`, signed-in session required. Lists use `page`, `pageSize` an
 | POST `/location-exceptions/test` | `{ location }` | `{ kind: 'exception'\|'cbd'\|'none', keyword?, emirate?, zone?, provisional? }` | 200 |
 | GET `/cbd-sectors` | none | `{ manualId, version, items: [{ id, keyword, matchType, zone, provisional, note }] }` | 200 |
 | PUT `/cbd-sectors` | `{ items: [{ id?, keyword, zone, matchType?, provisional?, note? }], baseVersion }` | same as GET | 200, 409, 422 |
+| POST `/cbd-sectors/test` | `{ plotNumber }` (1 to 100 characters) | `{ sector, isCbd, readable }` | 200, 422 |
 | GET `/dictionary?manualId=&kind=&status=&q=` | none | items `{ id, entryKey, businessCode, manualId, wording, kind, classCode, className, note, active, versionNo, lockVersion, updatedAt }` | 200 |
 | POST `/dictionary` | `{ manualId, wording, kind, classCode?, note? }` | item | 201, 409 `RULE_CONFLICT`, 422 |
 | PATCH `/dictionary/{id}` | `{ wording?, kind?, classCode?, note?, active?, baseVersion }` | item | 200, 404, 409, 422 |
@@ -106,13 +109,13 @@ All under `/api/v1`, signed-in session required. Lists use `page`, `pageSize` an
 
 **Frontend:**
 - S11: shapes differ. POST `/manuals/onboarding` needs `methodMatches` (also for "No", which saves a change request); check returns 202 and the screen polls the new GET; files and go-live match.
-- S12: list, PATCH, test and create match, with additions (`overlaps` is a list; test adds `zone`, drops `sector`; PATCH sends `baseVersion`). CBD: items are areas with a zone, not sector codes, and there is no `examples` block (W §2 decision 5); PUT sends `{ items, baseVersion }`, not `{ sectors }`.
+- S12: list, PATCH, test and create match, with additions (`overlaps` is a list; test adds `zone`, drops `sector`; PATCH sends `baseVersion`). CBD: the editor is required (W13 answered). Items are sectors (`matchType sector_code`) or areas, each with a zone, and there is no `examples` block; PUT sends `{ items, baseVersion }`, not `{ sectors }`. The plot-number test sends `{ plotNumber }` and shows `sector` and `isCbd`, or "sector not readable" when `readable` is false.
 - S13: add a manual select and send `manualId` (DB: wording maps per manual, W §16.4); `kind` values `wording` / `exclusion` match; 409 `details` carry `ruleId`, `ruleVersion` and `ruleText`. Edit and retire (`PATCH`) have no screen (§6 gap).
 
 ## Background jobs
 **Onboarding check.** Trigger: POST check. Kind `rate_import_parse`, idempotency key `onboarding_check:{onboardingId}:{workbookFileId}:{levelsFileId}`. Retries 3 with growing waits. Steps: `read_workbook`, `read_levels`, `check`. Schema errors are a successful job with status `workbook_rejected`. A crash after 3 attempts fails the job and keeps the status `draft`; the user presses Check again.
 
-**Go-live restarts** are B06b pipeline jobs, one per released RFP, with B06b's idempotency key.
+**Go-live recalculations** are B06b pipeline jobs, one per RFP flagged `no_default_manual` for the emirate, with B06b's idempotency key.
 
 ## Errors
 | Class | HTTP | Code | Message |
@@ -125,11 +128,12 @@ All under `/api/v1`, signed-in session required. Lists use `page`, `pageSize` an
 | `DuplicateKeyword` | 422 | `VALIDATION_ERROR` | "{keyword}" is already in the list. |
 | `UnknownClass` | 422 | `VALIDATION_ERROR` | Class {code} is not in the {manual} rates. |
 | `ClassRequired` | 422 | `VALIDATION_ERROR` | Enter the wording and class. |
+| `PlotNumberRequired` | 422 | `VALIDATION_ERROR` | Enter a plot number to test. |
 | `NotFound` | 404 | `NOT_FOUND` | Not found. |
 
 ## Security and audit
 - Signed-in session on every route; no roles.
-- `audit.record` for every create, version, retire, CBD save (one entry per changed row), onboarding step, upload, check result and go-live, with user and time (AC-AD-08). Released RFPs get an audit entry `status_change` with reason "Emirate {code} went live".
+- `audit.record` for every create, version, retire, CBD save (one entry per changed row), onboarding step, upload, check result and go-live, with user and time (AC-AD-08). Each RFP recalculated at go-live gets an audit entry `status_change` with reason "Emirate {code} went live".
 - Uploaded workbooks only through `Storage`; opened read-only without macros.
 - Logs carry IDs and counts, never location text or RFP wording.
 
@@ -142,21 +146,23 @@ Tens of exceptions, a few hundred dictionary entries per manual, one onboarding 
 - Jobs log the `background_job` ID and the request ID that started them.
 
 ## Tests
-- **Unit:** overlap detection (equal, contains, contained, whole words only); levels-file checks (gap, overlap, open band not last); class code validation for dictionary (reserved, superseded refused); CBD list diff (insert, version, retire).
+- **Unit:** overlap detection (equal, contains, contained, whole words only); levels-file checks (gap, overlap, open band not last); class code validation for dictionary (reserved, superseded refused); CBD list diff (insert, version, retire); sector read from a plot number (readable and unreadable).
 - **Integration:**
-  - Onboarding "No" → `change_request`; rejected workbook → nothing created; valid → go-live creates manual, version 1, scheme and bands, and restarts an invented waiting RFP once.
+  - Onboarding "No" → `change_request`; rejected workbook → nothing created; valid → go-live creates manual, version 1, scheme and bands, and recalculates an invented RFP flagged `no_default_manual` once (the flag closes when Step 1 now finds the manual).
   - Exception edit → new version row, old row closed; turn off → retired version; stale `baseVersion` → 409.
   - A B16 fake returning a rule → 409, nothing saved.
   - CBD PUT twice with the same `baseVersion` → second 409.
+  - Plot-number test with an unreadable plot number → `readable: false`, no sector guessed.
   - Dictionary PATCH retire frees the wording for a new entry.
 - **Acceptance:**
 | AC | Test |
 |---|---|
-| AC-AD-05 | `test_ac_ad_05_valid_workbook_goes_live_and_resumes_rfps_errors_name_columns` |
+| AC-AD-05 | `test_ac_ad_05_valid_workbook_goes_live_and_recalculates_flagged_rfps_errors_name_columns` |
 | AC-AD-06 | `test_ac_ad_06_conflicting_save_blocked_and_names_rule` |
 | AC-AD-08 | `test_ac_ad_08_reference_saves_audited_with_user` |
+| AC-AD-10 | `test_ac_ad_10_plot_number_test_reads_sector_and_cbd`: with RT6 on the list (`sector_code`, CBD), testing RT6-C32 gives `{ sector: 'RT6', isCbd: true, readable: true }`; testing E34_02 gives `{ sector: 'E34', isCbd: false, readable: true }` (plot-number test half; B18 tests the variant selector) |
 | AC-JD-04 | `test_ac_jd_04_test_box_al_marjan_resolves_to_rak` (Admin part) |
-- **Fixtures:** invented onboarding workbook and levels file built by code (one valid, one with a missing Out column and a repeated class code); invented emirate "ajman" RFP waiting on `no_default_manual`; B16 conflict fake.
+- **Fixtures:** invented onboarding workbook and levels file built by code (one valid, one with a missing Out column and a repeated class code); invented emirate "ajman" RFP flagged `no_default_manual`; B16 conflict fake.
 
 ## Out of scope
 Taught-rule editing and conflict decisions (B16); applying exceptions and dictionary entries during a run (B12a, B12b); rate edits on a live manual (B18); raising a change request outside the platform.

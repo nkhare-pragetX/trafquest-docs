@@ -12,7 +12,7 @@ An audit trail of every rule event, each rule's versions, a comparison between t
 | S17.1 | `project/RuleHistory-Compare.dc.html` | Compare v1 with v3 |
 
 ## Route
-`/admin/rules/history?rule=<id>&v=<n>&from=&to=&stage=&action=&q=`. Linked from C01 "Set by rule", C03c "Open in Rule history", S06 section 5, S12, S13, S16.
+`/admin/rules/history?rule=<id>&v=<n>&from=&to=&stage=&action=&q=`. Linked from C01 "Set by rule", C03c "Open in Rule history", S06, S12, S13, S16.
 
 ## Build
 `src/pages/admin/rule-history/RuleHistoryPage.jsx`. `<h1>` "Rule history" and the intro "Every change to every rule. Versions are only added, never overwritten; restoring an old version creates a new one and runs the same checks as a new rule."

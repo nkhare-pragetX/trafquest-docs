@@ -8,7 +8,8 @@ Create the SQLAlchemy models and the first Alembic migration for the 30 tables R
 ## FRD IDs and workflow sections
 - FRD data model (Module 1 to 3 "Data, provenance and audit" paragraphs); FR-LV-01 (a figure on a threshold goes to the upper band); FR-ZP-02 (folder path as provenance); FR-ZP-04, FR-XL-04 (files not read, with the reason); FR-AL-05, NFR-04 (audit on every write); NFR-05 (only hashes for passwords and tokens).
 - W §19.1, W §3.3, W §4 (SHA-256 duplicates, read or not read), W §13 (session columns).
-- README §4 changes 3, 5 and 8; README §5 BQ1, FQ15, FQ8.
+- README §4 changes 3, 5 and 8; README §5 BQ1, BQ6, FQ15, FQ8, FQ10.
+- FRD 1.1 data model (the eight RFP statuses), FRD 1.1 FR-WS-02 (no DWG-specific reason), FRD 1.1 E12 (no reminder).
 
 ## Depends on
 - B01: the PostgreSQL 18 image with `pg_trgm`, the CI `alembic check` step, and the `empty_database` and `db` fixtures.
@@ -47,11 +48,13 @@ Create the SQLAlchemy models and the first Alembic migration for the 30 tables R
 | `source_document` | `format document_format NOT NULL`; enum `document_format`: `pdf`, `scanned_pdf`, `docx`, `xlsx`, `zip`, `other`. Set from the first bytes at upload; B07 changes `pdf` to `scanned_pdf` | README §4.3 |
 | `source_document` | `sha256_duplicate_of_id uuid NULL` FK to `source_document.id` `RESTRICT`; check `ck_source_document_not_self_duplicate`: `sha256_duplicate_of_id IS DISTINCT FROM id` | W §4 step 4 |
 | `source_document` | `read_state document_read_state NOT NULL DEFAULT 'not_checked'`; enum `document_read_state`: `not_checked`, `read`, `not_read` | W §4 step 5 |
-| `source_document` | `not_read_reason not_read_reason NULL`; enum values `unsupported_type`, `dwg`, `password_protected`, `corrupt`, `hidden_sheet`, `no_table`, `protected_workbook`, `low_confidence_page`, `duplicate` | FR-ZP-04, FR-XL-04 |
+| `source_document` | `not_read_reason not_read_reason NULL`; enum values `unsupported_type`, `password_protected`, `corrupt`, `hidden_sheet`, `no_table`, `protected_workbook`, `low_confidence_page`, `duplicate` | FR-ZP-04, FR-XL-04; FRD 1.1 FR-WS-02 (a DWG is `unsupported_type`, no `dwg` value) |
 | `source_document` | checks `ck_source_document_reason_iff_not_read`: `(read_state = 'not_read') = (not_read_reason IS NOT NULL)`; `ck_source_document_duplicate_has_original`: `not_read_reason IS DISTINCT FROM 'duplicate' OR sha256_duplicate_of_id IS NOT NULL` | README §4.3 |
 | `document_status` | `uploaded` is already the first value and the default in v2: no change | README §4.3 |
 | `study_level_band` | `upper_inclusive` becomes `upper_exclusive boolean NOT NULL DEFAULT true`; `lower_inclusive` stays (`DEFAULT true`); check `ck_study_level_band_half_open`: `lower_inclusive AND upper_exclusive`. `ck_study_level_band_bounds_order` stays | FR-LV-01, README §4.5 |
-| `rfp_status` | adds `uploaded` as the first value; `rfp.status` default becomes `'uploaded'` (was `'extracting'`) | BQ1 |
+| `rfp_status` | replaced by the eight FRD 1.1 values, in this order: `uploaded`, `processing`, `processing_failed`, `flags_to_review`, `generate_proposal`, `approval_required`, `approved`, `closed`. None of the design's values (`extracting`, `extraction_failed`, `needs_input`, `awaiting_review`, `ready_for_approval`, `generation_failed`, `drafted`) is created. `rfp.status` default becomes `'uploaded'` | FRD 1.1 data model, BQ1, FQ8 |
+| `rfp` | `remind_on` is not created, and neither is its index `ix_rfp_remind_on` | FRD 1.1 E12, BQ6 |
+| `rfp` | `ix_rfp_rate_table_version_id` keeps its columns; its partial condition becomes `status NOT IN ('approved','closed')` (was `'drafted'`) | FQ8 |
 | `auth_session` | `keep_signed_in boolean NOT NULL DEFAULT false` is already in v2: no change | FQ15 |
 | `background_job` | `request_id varchar(64) NULL`; `stage_checkpoint jsonb NULL` (last saved stage and its result keys). `uq_background_job_idempotency_key` stays global: keys start with the kind, so they are unique per kind. B06b adds `job_kind` value `intake` and the one-active-run index `uq_background_job_rfp_id_active_run` in its own migration | README §4.8, B06b |
 | `job_kind` | adds `recalculation` (B06b recalculation run, B13b) | B06b |
@@ -123,7 +126,8 @@ None at run time. The migration logs nothing beyond Alembic's own lines.
 ## Tests
 - **Unit**
   - The tables in `Base.metadata` equal the 30 README §4 names for B02a.
-  - Every enum in `app/models/enums.py` matches `Enums.tsv` order, plus the rule 9 values.
+  - Every enum in `app/models/enums.py` matches `Enums.tsv` order, plus the rule 9 values. `rfp_status` has exactly the eight FRD 1.1 values and `not_read_reason` has no `dwg`.
+  - `rfp` has no `remind_on` column.
   - The naming convention gives `ck_audit_entry_score_range` and `fk_auth_session_user_id_app_user`.
   - No model repr contains `password_hash` or `token_hash`.
 - **Integration** (`empty_database`, B01)
@@ -135,6 +139,7 @@ None at run time. The migration logs nothing beyond Alembic's own lines.
   - A band with `upper_exclusive = false` is refused.
   - A `published` rate version with `published_by` null is refused unless `source = 'seed'`.
   - A `land_use_alias` of kind `wording` without `rate_class_id` is refused; kind `exclusion` without it is accepted.
+  - A new `rfp` row gets status `uploaded`.
   - `source_document` with `read_state = 'not_read'` and no reason is refused; `duplicate` without `sha256_duplicate_of_id` is refused.
   - A second `background_job` with the same `idempotency_key` fails.
   - A stale `lock_version` update on `app_user` raises `StaleDataError`.

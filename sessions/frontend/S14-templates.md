@@ -18,7 +18,7 @@ Users manage the masters used for every output: upload a new version, download t
 
 ## Build
 `src/pages/admin/templates/TemplatesPage.jsx`. `<h1>` "Templates" and the intro "Masters for every output. A new version is read for placeholders; any placeholder without a data field is shown to the engineer on the output screen."
-- Template pills (radio group): "Proposal", "TG sheet", "Cover email", "Clarification email", "Needs-input email".
+- Template pills (radio group): "Proposal", "TG sheet", "Cover email", "Clarification email".
 - Current version "{template} v{n}", "Upload new version" (`DropZone`, the file type the template uses) and "Download current".
 - S14.1: after upload the version goes up by one and the file is read for placeholders; toast "New version read: {n} new placeholder found. Affected RFPs marked." The new placeholder appears in the table as "Not mapped".
 - Placeholder table "Placeholder | Data field | Status": Data field is a select (label "Data field for {placeholder}") with "Not mapped" and the platform fields (design: Project name, Client name, Study level fee, Plot location, Analyst); Status "Mapped to {field}" or "Not mapped". Changing the select saves the mapping. Unmapped placeholders do not block anything.

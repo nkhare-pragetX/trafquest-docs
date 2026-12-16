@@ -32,14 +32,14 @@ Engineers select a proposal template, generate the proposal with progress, and r
 
 Proposal format to agree with the backend: a list of blocks (heading, paragraph, table) rendered by our components is the safe default.
 
-**Backend contract (backend README §6):** `POST …/proposal` returns 202 `{ jobId, proposalId, statusUrl }`. Task `state` is lowercase (`done`, `working`, `waiting`); status is `none` before the first generation. Backend: B22.
+**Backend contract (backend README §6):** `POST …/proposal` returns 202 `{ jobId, proposalId, statusUrl }`. Task `state` is lowercase (`done`, `working`, `waiting`); status is `none` before the first generation, then `generating`, `ready`, `failed` or `cancelled` (FRD 1.1). This screen replaces the withdrawn S07 for proposal progress (S08.7). Backend: B22.
 
 ## Mock data
 Three invented templates in the shape of the design ("Level 2 TIS proposal, v5", "Master plan TMP proposal, v3", "Revision proposal (R1 and later), v2"); a generation job that completes in five polls; four invented proposal sections; an invented cover email.
 
 ## States
 - Templates loading, empty ("No published proposal templates. Publish one in Admin, Templates."), error.
-- Generation failed: `Alert` with "Try again".
+- Generation failed (proposal status `failed`, after up to three tries): `Alert` with the server's reason and "Try again"; the snapshot is kept and nothing is saved from the failed run (FRD 1.1 E14). The RFP stays "Flags cleared: generate proposal". Cancel (status `cancelled`) returns to S08.1 and saves nothing (AC-OP-04).
 
 ## Validation
 Template required before Generate.

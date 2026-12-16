@@ -8,7 +8,8 @@ Create the models and the second Alembic migration for the 38 tables README §4 
 ## FRD IDs and workflow sections
 - FR-EX-06 (score parts, caps), FR-EX-08 (value source, rule version link), FR-XL-03 (file, sheet and cell or row reference), FR-CL-01 (one thread per RFP plus a general thread), FR-OP-01 (gate: every flag reviewed), NFR-04 (every value traces to a source, an action or a rule version).
 - W §19.1, W §6.3 to §6.5 (fact, checks, score), W §7.5 (fact outcomes), W §10.1 (flags), W §11.2 (RAG pieces).
-- README §4 changes 1, 2, 4, 6, 7 and 8; README §5 FQ9, FQ14.
+- README §4 changes 1, 2, 4, 6, 7 and 8; README §5 FQ9, FQ14, BQ22.
+- FRD 1.1 FR-QR-03, AC-QR-03 (provisional totals), FRD 1.1 AC-IN-07 (skipped and corrupted documents are flags), FRD 1.1 FR-AM-01 (no separate needs-input email).
 
 ## Depends on
 - B02a:
@@ -42,8 +43,11 @@ Create the models and the second Alembic migration for the 38 tables README §4 
 | `review_item.section_no` | Stays `smallint NULL` with its 1–9 check, for the audit export only | FQ14 |
 | `field_value` | `review_section_no` stays nullable. Its index `ix_field_value_rfp_id_review_section_no` is not created: no query uses sections (reported) | FQ14 |
 | `search_chunk` | New table, rule 5 | W §11.2 |
-| `review_reason` | Created with the design values plus `possible_duplicate`, `ocr_mismatch`, `zone_unclear`, `structure_unclear`, `unread_file`, `superseded_class`, `missing_value`, and also `location_exception` (W §10.1 lists it; beyond README §4, reported) | W §10.1 |
+| `review_reason` | Created with the design values plus `possible_duplicate`, `ocr_mismatch`, `zone_unclear`, `structure_unclear`, `skipped_document`, `corrupted_document`, `superseded_class`, `missing_value`, and also `location_exception` (W §10.1 lists it; beyond README §4, reported). There is no `unread_file` | W §10.1, FRD 1.1 AC-IN-07 |
 | `output_template` | `lock_version integer NOT NULL DEFAULT 0` | README §4.8 |
+| `template_kind` | Created without `needs_input_email`: `tg_sheet`, `proposal`, `cover_email`, `clarification_email` | FRD 1.1 FR-AM-01, BQ22 |
+| `email_kind` | Created without `needs_input`: `clarification`, `cover` | FRD 1.1 FR-AM-01, BQ22 |
+| `calculation` | `is_provisional boolean NOT NULL DEFAULT false`: true when a line was left out of the totals because of an open `missing_input` item (B05). Not in DB design v2 (reported) | FRD 1.1 FR-QR-03, AC-QR-03 |
 | `calculation_period_total` | `ck_calculation_period_total_in_roundup`, `_out_roundup`, `_total_roundup` become `x_rounded = ceiling(round(x_raw, 6))` (was `ceiling(x_raw)`) | W §9, B05 |
 | `calculation_parking_total` | `ck_calculation_parking_total_roundup` becomes `requirement_rounded = ceiling(round(requirement_raw, 6))` | W §9, B05 |
 
@@ -172,7 +176,8 @@ None at run time.
 ## Tests
 - **Unit**
   - The tables in `Base.metadata` equal the 68 README §4 names. `review_section_state` is absent.
-  - `review_reason` has the 8 added values.
+  - `review_reason` has the 9 added values and no `unread_file`.
+  - `template_kind` has no `needs_input_email`; `email_kind` has no `needs_input`.
   - No model repr contains `quote`, `content` or `password_hash`.
 - **Integration** (`empty_database`)
   - `upgrade head`, then `downgrade base`, then `upgrade head` passes.

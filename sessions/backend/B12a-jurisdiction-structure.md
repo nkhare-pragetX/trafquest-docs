@@ -3,12 +3,12 @@
 **Branch:** `feature/be-b12a-jurisdiction` · **Depends on:** B04, B11 · **Status:** see [README](README.md) §2
 
 ## Goal
-Pipeline stage E, steps 1 and 2. Decide the emirate of the plot, the manual, the authority and the Abu Dhabi rate zone, with location exceptions and taught location rules applied in code. Then decide regular TIS or master plan, how many developments and sheets the RFP has, the studied phase and the options, and move the merged lines into those developments. Unclear cases are decided on the rule-book default, flagged, and asked once in the RFP chat. The only stop is an emirate with no default manual.
+Pipeline stage E, steps 1 and 2. Decide the emirate of the plot, the manual, the authority and the Abu Dhabi rate zone, with location exceptions and taught location rules applied in code. Then decide regular TIS or master plan, how many developments and sheets the RFP has, the studied phase and the options, and move the merged lines into those developments. Unclear cases are decided on the rule-book default, flagged, and asked once in the RFP chat. Nothing stops the run. An emirate with no default manual, or no emirate found, raises a blocking flag and gives no trips or level for that development until it is resolved.
 
 ## FRD IDs and workflow sections
-- E5: FR-JD-01, FR-JD-02, FR-JD-03 (as replaced by W §2 decision 5), FR-JD-04, FR-JD-05, FR-JD-06 (the stop and the run without confirmation; overrides are B13b).
+- E5: FR-JD-01, FR-JD-02, FR-JD-03 (as replaced by W §2 decision 5), FR-JD-04, FR-JD-05 (FRD 1.1: the no default manual flag), FR-JD-06 (the run without confirmation; overrides and the Fix resolution are B13b, onboarding is B19, close is B21a).
 - E6: FR-DV-01 to FR-DV-04 (FR-DV-05 change is B13b). E7: FR-MD-01 to FR-MD-05 (FR-MD-06 change is B13b). E15: FR-AC-02 (question on ambiguity), FR-AC-05 (grouping changes only through the screen action: this stage never commits one).
-- W §2 decision 5, §8.1, §8.2, §10.1, §11.4. Rule Book Steps 1 and 2. W1, W2, FQ9.
+- W §2 decision 5, §8.1, §8.2, §10.1, §11.4. Rule Book Steps 1 and 2. W1, W2. FRD 1.1 E5 (no default manual flag), BQ16 (no emirate found).
 
 ## Depends on
 | Session | What this session uses |
@@ -21,7 +21,7 @@ Pipeline stage E, steps 1 and 2. Decide the emirate of the plot, the manual, the
 
 ## Inputs and outputs
 - **In:** location facts (`place.emirate`, `place.community`, `place.plot`, `place.road`, `page_type`), structure facts (`plot_ids`, `internal_roads`, `driveways_only`, `studied_phase`, `client_chosen_option`), lines from B11.
-- **Out:** `rfp` jurisdiction fields, `field_value` rows for them, `rfp_plot`, `development_signal`, final `rfp_development` and `calc_option` rows, lines moved to them, phase exclusions, flags, at most one chat question per unclear item, and the `no_default_manual` stop.
+- **Out:** `rfp` jurisdiction fields, `field_value` rows for them, `rfp_plot`, `development_signal`, final `rfp_development` and `calc_option` rows, lines moved to them, phase exclusions, flags, at most one chat question per unclear item, and the blocking `no_default_manual` flag.
 
 ## Rules
 **Step 1: emirate (FR-JD-01, Rule Book Step 1)**
@@ -33,12 +33,12 @@ Pipeline stage E, steps 1 and 2. Decide the emirate of the plot, the manual, the
 2. Detection evidence, strongest first: `affection_plan`, `site_plan`, plot data (plot table, plot number), `location_map` (printed names only), then the project location in `brief_text`. Facts tagged `is_address`, and any fact from a letterhead or a `letter_or_email` page, never decide the emirate (W §6.2).
 3. Al Ain and Al Dhafra are regions of Abu Dhabi, not emirates (FR-JD-01). Al Marjan Island and Al Hamra are Ras Al Khaimah even when the client or an old sheet says Dubai (seeded exceptions, Rule Book Step 1).
 4. Evidence that disagrees (affection plan says one emirate, site plan another): use the stronger source and flag `zone_unclear` on `rfp.emirate` with both sources. Open: reported (no `emirate_unclear` reason).
-5. No emirate found at all: stop as rule 8, with title "Emirate of the plot not found". Open: reported (the FRD lists no such stop; no manual can be chosen without it).
+5. No emirate found at all: a blocking flag as rule 8, with title "Emirate of the plot not found" (FRD 1.1, BQ16). No trips for that development.
 6. Each exception or taught rule applied raises one `location_exception` flag naming it, for example "Location exception LE-0002 v1: Al Marjan Island → Ras Al Khaimah" (FR-JD-04, AC-JD-04).
 
 **Step 1: manual and authority (FR-JD-01, FR-JD-05)**
 7. `rfp.manual_id = emirate.default_manual_id`, `authority_name = emirate.authority_name`. Dubai and Sharjah → Dubai (RTA); Abu Dhabi and Ras Al Khaimah → Abu Dhabi (ITC).
-8. **Stop** when the emirate has no default manual, or its manual is not live (Ajman, Umm Al Quwain, Fujairah). FQ9 default: a `review_item` with `kind = 'missing_input'`, `reason = 'no_default_manual'`, `field_key = 'rfp.emirate'`, `resumes_at_step = 1`, `section_no = 1`, title "No default manual for {emirate}", detail "Correct the emirate, force a manual with a reason, or close as not quotable." No later step runs for the RFP; B06b sets status `needs_input`; `result.totals` stays null (AC-JD-05). The engineer resolves it with `POST /rfps/{id}/corrections` (B13b), which reruns from step 1.
+8. **No default manual flag** when the emirate has no default manual, or its manual is not live (Ajman, Umm Al Quwain, Fujairah) (FRD 1.1 FR-JD-05). A blocking `review_item` with `kind = 'missing_input'`, `reason = 'no_default_manual'`, `field_key = 'rfp.emirate'`, `resumes_at_step = 1`, `section_no = 1`, title and detail from B14 ("No default manual: {emirate}"). Rule-book steps 2 to 7 are skipped, so that development gets no trips and no level: `result.totals` and the level stay null (FRD 1.1 AC-JD-05). The run does not stop: it goes on to stage G, which builds the flags, and the RFP goes to `flags_to_review` (B06b). Three resolutions (FRD 1.1 FR-JD-06): correct the emirate with `POST /rfps/{id}/corrections` (B13b), which reruns from step 1 and closes the flag as Fixed; onboard the emirate in Admin (B19), which recalculates every RFP flagged `no_default_manual` for that emirate from step 1; or Close as not quotable (B21a).
 
 **Step 1: rate zone (FR-JD-02, W §8.1)**
 9. Dubai manual: `rate_zone = null` (no variants).
@@ -114,7 +114,7 @@ None. Service functions:
 - No AI calls in this session.
 
 ## Errors
-None of its own. The stop is a `missing_input` item, not an error. A database error fails the stage with B06b's generic code.
+None of its own. The no default manual flag is a `missing_input` item, not an error. A database error fails the stage with B06b's generic code.
 
 | Class | HTTP | Code | Message |
 |---|---|---|---|
@@ -122,19 +122,19 @@ None of its own. The stop is a `missing_input` item, not an error. A database er
 
 ## Security and audit
 - Worker only; queries filter by `rfp_id`; exceptions and rules are global reference data read as of `rfp.dictionary_as_of`.
-- `audit_entry` per decision: emirate, manual, zone (`driven_by` and what decided it, AC-JD-01, AC-JD-02), grouping choice and signal count (AC-MD-02), phase exclusions, the stop.
+- `audit_entry` per decision: emirate, manual, zone (`driven_by` and what decided it, AC-JD-01, AC-JD-02), grouping choice and signal count (AC-MD-02), phase exclusions, the no default manual flag.
 - Never logged: location text, plot numbers, quotes.
 
 ## Scale and performance
 - 1 to 20 plots, 3 to 30 lines. Both steps under 2 seconds. Reference rows are read once per run.
 
 ## Observability
-- Logs: `rulebook.step1.done` (`rfp_id`, `job_id`, `request_id`, emirate code, manual code, zone, `decided_by`), `rulebook.step1.stop` (reason), `rulebook.step2.done` (choice, developments, signals, flags).
-- Metrics: `jurisdiction_decided_total{decided_by}`, `rulebook_stops_total{reason}`, `grouping_choice_total{choice}`, `structure_unclear_total`.
+- Logs: `rulebook.step1.done` (`rfp_id`, `job_id`, `request_id`, emirate code, manual code, zone, `decided_by`), `rulebook.step1.no_manual` (reason: `no_default_manual` or no emirate found), `rulebook.step2.done` (choice, developments, signals, flags).
+- Metrics: `jurisdiction_decided_total{decided_by}`, `missing_input_raised_total{reason}`, `grouping_choice_total{choice}`, `structure_unclear_total`.
 
 ## Tests
 - **Unit:** evidence order (affection plan beats brief; a Dubai letterhead does not move an Abu Dhabi plot); signal decision table, every row; mixed signals; phase filter with an existing phase on the same plot; signal-set comparison.
-- **Integration:** stop for Ajman writes one `missing_input` and nothing after step 1; RAK gets `al_ain_city_non_cbd` and the RAK scheme; separate plots give two developments with lines moved and IDs unchanged; a committed grouping survives a re-run; a changed plot structure re-flags; `clarifications.ask` called once per question key.
+- **Integration:** Ajman writes one blocking `missing_input` item, nothing from steps 2 to 7, and the run completes to `flags_to_review`; onboarding the emirate recalculates the flagged RFP from step 1; RAK gets `al_ain_city_non_cbd` and the RAK scheme; separate plots give two developments with lines moved and IDs unchanged; a committed grouping survives a re-run; a changed plot structure re-flags; `clarifications.ask` called once per question key.
 
 | AC ID | Test |
 |---|---|
@@ -142,8 +142,8 @@ None of its own. The stop is a `missing_input` item, not an error. A database er
 | AC-JD-02 | `test_ac_jd_02_five_variants`: each zone resolves; RAK uses Al Ain non-CBD and RAK levels; `decided_by` recorded |
 | AC-JD-03 | `test_ac_jd_03_cbd_rule_book`: replaced by W §2 decision 5; Yas and Saadiyat are CBD, Khalifa City non-CBD, an unplaceable location is flagged `zone_unclear` |
 | AC-JD-04 | `test_ac_jd_04_al_marjan`: Al Marjan Island resolves to RAK with a `location_exception` flag naming the exception |
-| AC-JD-05 | `test_ac_jd_05_ajman_stops`: no trips, no level, reason shown |
-| AC-JD-06 | `test_ac_jd_06_no_confirmation`: the run completes with no confirmation item |
+| AC-JD-05 | `test_ac_jd_05_ajman_no_manual_flag`: one blocking flag with the reason shown; no trips, no level; the run completes |
+| AC-JD-06 | `test_ac_jd_06_no_confirmation`: the run completes with no confirmation item; each of the three resolutions of a `no_default_manual` flag is available (correct with Fix, onboard, close) |
 | AC-DV-01 | `test_ac_dv_01_tis_or_master_plan`: single plot regular TIS; internal roads master plan; mixed signals one flag listing them |
 | AC-DV-02 | `test_ac_dv_02_master_plan_summed`: one development with all subplots |
 | AC-DV-03 | `test_ac_dv_03_existing_and_phase`: existing plus proposed in one development; other phase excluded |
@@ -157,7 +157,7 @@ None of its own. The stop is a `missing_input` item, not an error. A database er
 - **Fixtures:** facts built by code for invented plots ("0000000", "Example Harbour"), a two-plot site, a gated villa compound, a phased master plan.
 
 ## Out of scope
-Loading exceptions, the CBD list and the resolver (B04, B19). Overrides and grouping changes (B13b). Posting the chat question (B17a). Classes, quantities and the Al Ain `zone_unclear` per class (B12b). Study levels (B05).
+Loading exceptions, the CBD list and the resolver (B04, B19). Overrides, grouping changes and the Fix of a `no_default_manual` flag (B13b). Onboarding an emirate and recalculating its flagged RFPs (B19). Close as not quotable (B21a). Posting the chat question (B17a). Classes, quantities and the Al Ain `zone_unclear` per class (B12b). Study levels (B05).
 
 ## Done
 - [ ] README §7 checklist

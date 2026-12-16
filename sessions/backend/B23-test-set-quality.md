@@ -33,14 +33,14 @@ A harness that runs the whole pipeline on a test set of RFPs with known answers 
       "source": { "file": "Area_Statement.pdf", "page": 4, "sheet": null, "cell": null } } ] } ],
   "expectedConflicts": [ { "line": "Retail", "field": "line.gfa", "values": [600, 650] } ],
   "duplicateTraps": [ { "line": "Retail", "facts": 3 } ],
-  "expectedStops": [],
+  "expectedBlockingFlags": [],
   "expectedTrips": { "am": 486, "lt": 455, "pm": 452, "governing": "am", "level": "Level 1" }
 }
 ```
 
 ## Rules
 **Running (W §18.4)**
-1. For each RFP: create it in an empty test database, upload its files, start processing, run every stage in-process, wait for the end state, then read the results. One RFP's failure is recorded and the next one runs.
+1. For each RFP: create it in an empty test database, upload its files, start processing, run every stage in-process, wait for the end state (`flags_to_review` or `processing_failed`), then read the results. One RFP's failure is recorded and the next one runs.
 2. Each run records: git commit SHA, `prompt_version` per purpose, `model_name` and `model_version` (from `llm_call`), `scorer_version`, rate-table version IDs, setting versions, mode (`recorded` or `live`), tokens and cost. These go on every per-RFP result, not only the run header (W §18.4 "save the prompt and model version with every result").
 3. A set marked `"real": true` is refused unless `QUALITY_REAL_DATA_ALLOWED=true` and the inference mode is Vertex AI `eu` with logging and caching off (README §3, W §3.2). The default is `false` in every environment.
 
@@ -55,13 +55,13 @@ A harness that runs the whole pipeline on a test set of RFPs with known answers 
 | Calculation against the workbooks | B05 on the truth lines (truth class and quantity) equals `expectedTrips`, period by period, and the level matches | Exact |
 | Classes outside the manual | Lines whose class is not in the RFP's manual and rate-table version, or is reserved or superseded, plus shortlist answers outside the list that were accepted | 0 accepted |
 
-Also reported, without a target: class accuracy against truth, stops against `expectedStops`, end-to-end governing trips and level against truth, flags per RFP, run time per RFP against NFR-01 (10 minutes for 50 pages), cost per RFP against the $2 plan (W §18.3).
+Also reported, without a target: class accuracy against truth, blocking flags (`missing_input` reasons, `no_default_manual`) against `expectedBlockingFlags` (the run never stops early, FRD 1.1 FR-QR-03), end-to-end governing trips and level against truth, flags per RFP, run time per RFP against NFR-01 (10 minutes for 50 pages), cost per RFP against the $2 plan (W §18.3).
 
 4. **Calibration (NFR-12):** accuracy of values per confidence band (`band_for` with the current settings). The report shows whether High meets the agreed accuracy. Until it does, scores stay `is_provisional = true` and the weights setting `confidence_weights` (B10b) is tuned from this table, never in code.
 5. **Release rule (W §12):** a prompt, model or parser change ships only when the set passes. The PR that changes a prompt version attaches the report summary (numbers only).
 
 **Invented test set (not blocked)**
-6. At least 12 invented RFPs, built by code in `tests/fixtures/quality/` with the B07/B10a fixture builders: the W §17 example; separate plots; a master plan with internal roads; existing plus proposed with phases; Al Ain (W1); Al Marjan Island exception; Ajman stop; a Plan B GFA rung 4 and an Abu Dhabi units rung 5; an XLSX with merged headers; a scan with an OCR mismatch; two drawing revisions; a late document against an engineer value; a residents-only gym; a podium retail judgement call. Names and plots are invented ("Example Harbour", "0000000").
+6. At least 12 invented RFPs, built by code in `tests/fixtures/quality/` with the B07/B10a fixture builders: the W §17 example; separate plots; a master plan with internal roads; existing plus proposed with phases; Al Ain (W1); Al Marjan Island exception; Ajman (`no_default_manual` flag, no trips for that development); a Plan B GFA rung 4 and an Abu Dhabi units rung 5; an XLSX with merged headers; a scan with an OCR mismatch; two drawing revisions; a late document against an engineer value; a residents-only gym; a podium retail judgement call. Names and plots are invented ("Example Harbour", "0000000").
 7. Each has `truth.json` and recorded model answers, so the CI run makes no network call and costs nothing.
 
 **Real test set (Blocked: BQ9, W8)**

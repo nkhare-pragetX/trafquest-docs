@@ -9,7 +9,7 @@ Generate the proposal from a published proposal template and the frozen snapshot
 - FRD E14: FR-OP-03, FR-OP-04, FR-OP-05, FR-OP-06 (filling side: unknown placeholders left empty; fee-basis clause), FR-OP-08 (proposal out of date, reopen), FR-OP-10 (fee never computed).
 - AC-OP-03, AC-OP-04, AC-OP-05, AC-OP-06 (filling side), AC-OP-08 (proposal side), AC-OP-10.
 - W §15.3, §15.5, §14.4 and §14.5 (when the fee-basis clause applies), §18.2 (text is data), §18.3 (cost).
-- README §5: FQ8 (stages `generate_proposal` and `approval_required` read this session's state), FQ11.
+- FRD 1.1 status flow: this session moves the RFP from `generate_proposal` to `approval_required` when the proposal is ready (FQ8 resolved). FRD 1.1 S08.7, AC-OP-04: no Generating screen; progress and Cancel are on Output (FQ11 resolved). FRD 1.1 FR-AM-06/07: the fee-basis clause only for a kept assumption.
 
 ## Depends on
 | Session | What this session uses |
@@ -26,15 +26,15 @@ Generate the proposal from a published proposal template and the frozen snapshot
 - **In:** a template choice; plain-language edit instructions; undo requests.
 - **Out:** `proposal` (status, masked `sections`, base DOCX), `proposal_edit` rows, `llm_call` rows, audit entries; the final DOCX for B15 at approval.
 - **Services other sessions call** (`app/services/proposal/`):
-  - `proposal.current_state(db, rfp_id) -> { status, proposal_id, fee_basis_clause_inserted }` for the B15 output payload and the FQ8 stage (`ready` → `approval_required`; anything else → `generate_proposal`). It reads `out_of_date` (Rule 9).
+  - `proposal.current_state(db, rfp_id) -> { status, proposal_id, fee_basis_clause_inserted }` for the B15 output payload. It reads `out_of_date` (Rule 12). There is no stage mapping: this session writes `rfp.status` itself (Rules 4, 3).
   - `proposal.mark_out_of_date(db, *, rfp_id, reason)`: B15 reopen, B18 rate publish on an unapproved RFP.
   - `proposal.final_document(db, rfp_id) -> stored_file_id`: B15 calls it on approval and records the `generated_output` of kind `proposal_document`.
 
 ## Rules
 **Generate** (W §15.3 steps 1 to 4, FR-OP-03, FR-OP-04)
 1. `POST /rfps/{id}/output/proposal` needs `templateId` (Generate stays locked until a template is picked). The template must be an active `proposal` template with a published version (AC-OP-03); the version used is that published version, stored in `proposal.template_version_id`.
-2. The RFP must have status `ready_for_approval` and a ready TG sheet for its latest snapshot; else 409 `WRONG_STATUS`. `baseVersion` = `rfp.lock_version`.
-3. A running generation for the same RFP and revision is returned as is (README §3: a second start returns the running job). A new generation over a `ready` proposal ("Change template") sets the old one `out_of_date` with reason "Replaced by a new generation". One live proposal per RFP and revision (`uq_proposal_rfp_id_revision_no_live`).
+2. The RFP must have status `generate_proposal` or `approval_required` and a ready TG sheet for its latest snapshot; else 409 `WRONG_STATUS`. `baseVersion` = `rfp.lock_version`.
+3. A running generation for the same RFP and revision is returned as is (README §3: a second start returns the running job). A new generation over a `ready` proposal ("Change template") sets the old one `out_of_date` with reason "Replaced by a new generation" and the RFP back to `generate_proposal` (no ready proposal). One live proposal per RFP and revision (`uq_proposal_rfp_id_revision_no_live`).
 4. The job runs five steps; key, S08.7 label and work:
 
 | Step | Label (S08.7) | Work |
@@ -43,18 +43,18 @@ Generate the proposal from a published proposal template and the frozen snapshot
 | `fill_placeholders` | Filling the template placeholders | Render the DOCX with docxtpl. **Every** placeholder value is written as a marker `⟦key⟧` (list items `⟦plots[0].governing_trips⟧`), never as the value. A placeholder whose mapping is null (B20) gets the marker `⟦field:name⟧` |
 | `write_scope_fee` | Writing scope and basis of fee | The template's own `{% if %}` blocks choose scope by `study_level`, `study_type` (master plan parts) and one section per plot (`plots` loop). Code sets `fee_basis_clause` (Rule 5). No AI: the text comes from the template |
 | `check_figures` | Checking fee and figures against the TG sheet | Every marker resolves to a snapshot value or a known field; trip, level and plot markers resolve from the same `snapshot_id` as the TG sheet. The fee is an engineer field and is never calculated (AC-OP-10) |
-| `build_document` | Building the document | Store the masked DOCX as `proposal.base_stored_file_id`; split it into `sections` (Rule 6); set `status = ready`, `generated_at` |
+| `build_document` | Building the document | Store the masked DOCX as `proposal.base_stored_file_id`; split it into `sections` (Rule 6); set `status = ready`, `generated_at`, and in the same transaction the RFP status `approval_required` (audited `status_change`) |
 
    Progress: `background_job.current_step` = step key; `progress = { percent, tasks: [{ key, label, state }] }` with `state` `done`, `working` or `waiting`; percent 0, 20, 40, 60, 80, 100.
-5. **Fee-basis clause** (FR-OP-06, AC-OP-06, W §14.4, §14.5). Inserted when the snapshot holds any `assumption` item whose status is not `confirmed_by_client` or `replaced`, or any `missing_input` resolved as `professional_figure`. The clause goes into the `fee_basis_clause` placeholder; `proposal.fee_basis_clause_inserted = true`, which B15 copies to `output_approval`. A template without that placeholder fails `check_figures` when the clause is needed ("This template has no place for the fee-basis clause. Pick another template."). Clause text, until TrafQuest gives one (Open: reported): "This fee is based on the assumed values listed in the basis of the study, which the client has not confirmed. If they change, the scope and fee may be revised."
+5. **Fee-basis clause** (FR-OP-06, AC-OP-06, W §14.4, §14.5). Inserted when the snapshot's `feeClauseRequired` is true, that is when an `assumption` item was kept with Keep (status `kept_with_fee_clause`, FRD 1.1 FR-AM-06/07). A value fixed with a professional figure, a client reply or an engineer entry gets no clause. The clause goes into the `fee_basis_clause` placeholder; `proposal.fee_basis_clause_inserted = true`, which B15 copies to `output_approval`. A template without that placeholder fails `check_figures` when the clause is needed ("This template has no place for the fee-basis clause. Pick another template."). Clause text, until TrafQuest gives one (Open: reported): "This fee is based on the assumed values listed in the basis of the study, which the client has not confirmed. If they change, the scope and fee may be revised."
 6. **Sections.** The rendered DOCX is split at each Heading 1 paragraph. `sections` jsonb: `[{ key, title, blocks: [{ type: 'heading' | 'paragraph' | 'table', text?, rows? }], lastEditId }]`. `key` is the heading slug (with a number suffix if repeated). Stored masked; markers are filled only when read (Rule 8).
-7. **Cancel** (AC-OP-04): sets `cancel_requested_at`. The worker checks before each step, deletes any file it wrote, sets the proposal `cancelled` with `sections = null` and the job `cancelled`. Nothing is kept that the screens show. Cancel after `ready` gives 409.
+7. **Cancel** (AC-OP-04): sets `cancel_requested_at`. The worker checks before each step, deletes any file it wrote, sets the proposal `cancelled` with `sections = null` and the job `cancelled`. The RFP stays `generate_proposal`. Nothing is kept that the screens show. Cancel after `ready` gives 409.
 
 **Edit with AI** (W §15.3 step 5, FR-OP-05, AC-OP-05)
 
 8. **What the reader sees.** On read, markers are replaced by snapshot values; `⟦field:name⟧` by the S08a output field, or "[{label}]" while it is empty (S08b "[Client contact name]"). Unknown placeholders stay empty in the final document if never filled (AC-OP-06); approval requires the required ones (B15).
 9. **One edit**, `POST …/edits` with `{ instruction, baseVersion }` (`proposal.lock_version`); instruction 1 to 1,000 characters (`proposal_edit.instruction`):
-   1. The proposal must be `ready` and the RFP not `drafted` or `closed`.
+   1. The proposal must be `ready` and the RFP not `approved` or `closed`.
    2. One `proposal_edit` call: the instruction in a data block, the section keys and titles, and the paragraph blocks of every section **in masked form** (tables are never sent). No tools; JSON schema output `{ sectionKey, paragraphs: string[] }` or `{ refuse: true }`. Gemini never sees a value, so it cannot copy or change one, and no client name leaves the platform.
    3. Code checks the answer: `sectionKey` exists; the set of markers in the new paragraphs equals the set in the old ones (none lost, none invented); every number in the new text (digits, with `.` or `,` inside) also appears in the old text of that section. shortcut: spelled-out numbers are not detected; add a word list if the test set shows the model writing them.
    4. Pass: write `proposal_edit` (`applied`, `edit_no` next, `section_key`, `previous_text` and `new_text` as JSON of the paragraph lists, `llm_call_id`), replace the section's paragraph blocks, set `lastEditId`, increment `lock_version`. Reply "Done. I changed {section}. It is highlighted on the left; use Undo to revert it." (S08c).
@@ -107,7 +107,7 @@ All under `/api/v1`, signed-in session. A `sections` item in responses is `{ key
 - **`proposal_generation`** (B06b runner). Trigger: `POST /rfps/{id}/output/proposal`. Idempotency key `proposal_generation:{proposalId}`.
 - Steps and progress as in Rule 4. Each step saves its result before the next; a retry starts at the failed step (`stage_checkpoint` holds the base file key and the masked sections).
 - Retries: `max_attempts = 3`, waits 10 s, 30 s, 90 s, for storage and database errors. A template that docxtpl cannot render, or a failed `check_figures`, fails at once with no retry.
-- Failure: job `failed` with `error_code` (`TEMPLATE_RENDER_FAILED`, `FEE_CLAUSE_PLACE_MISSING`, `STORAGE_ERROR`), proposal `failed`, no file kept. The engineer retries by generating again (S08b "Try again").
+- Failure: job `failed` with `error_code` (`TEMPLATE_RENDER_FAILED`, `FEE_CLAUSE_PLACE_MISSING`, `STORAGE_ERROR`), proposal `failed`, no file kept, and the RFP stays `generate_proposal`. There is no `generation_failed` status (FRD 1.1): Output shows the error with Retry, which generates again (S08b "Try again").
 - Cancel: Rule 7.
 
 ## Errors
@@ -143,11 +143,11 @@ Job failure texts in `error.message`: "The proposal could not be built from this
 - The request ID that started the job is stored in `background_job.request_id` and logged by the worker with the job ID.
 
 ## Tests
-- **Unit:** marker rendering for flat and list fields; section split at Heading 1; marker set compare; number check (a new "500" refused, an unchanged "486" kept, a marker moved inside the section kept); fee-clause condition for each assumption and missing-input status; marker fill with "[Client contact name]"; suggestion filter.
+- **Unit:** marker rendering for flat and list fields; section split at Heading 1; marker set compare; number check (a new "500" refused, an unchanged "486" kept, a marker moved inside the section kept); fee-clause condition (a kept assumption gives the clause; a professional figure, a client reply or an engineer entry does not); marker fill with "[Client contact name]"; suggestion filter.
 - **Integration (PostgreSQL, fake `InferenceClient`, fake `Storage`):**
-  - Generation walks the five steps with the percent and task states, stores the base file and masked sections, and the `ready` GET shows filled values.
-  - Cancel before `build_document` → proposal `cancelled`, no file, no sections.
-  - A template with a broken tag → `failed`, `TEMPLATE_RENDER_FAILED`, no retry.
+  - Generation walks the five steps with the percent and task states, stores the base file and masked sections, sets the RFP `approval_required`, and the `ready` GET shows filled values.
+  - Cancel before `build_document` → proposal `cancelled`, no file, no sections, RFP still `generate_proposal`.
+  - A template with a broken tag → `failed`, `TEMPLATE_RENDER_FAILED`, no retry, RFP still `generate_proposal`.
   - An edit that drops a marker, adds a marker or adds a number → 422, a `refused` row committed, sections unchanged.
   - Undo restores the text; undo of an older edit of the same section → 422.
   - B15 reopen → `out_of_date`; a stale snapshot is reported out of date without the call.

@@ -20,7 +20,7 @@ Engineers check the TG sheet row by row against its sources, fill the fields the
 ## Build
 `src/pages/output/OutputPage.jsx`:
 1. Back link "Back to records".
-2. `PageHeader`: `<h1>` "Output: {RFP name}"; meta "{reference} · [{status}] · Review is read-only · Built from snapshot v{n}". Status texts: "Flags cleared: generate proposal", "Proposal generated: approval required", "Proposal approved" (S02a mapping, Q8).
+2. `PageHeader`: `<h1>` "Output: {RFP name}"; meta "{reference} · [{status}] · Review is read-only · Built from snapshot v{n}". Status texts: "Flags cleared: generate proposal", "Proposal generated: approval required", "Proposal approved" (the `status` values `generate_proposal`, `approval_required`, `approved`; FRD 1.1, Q8 resolved).
 3. Banners:
    - S08.4 (`role="status"`): the server's out-of-date reason, for example "Out of date: the Dubai rate table changed after this snapshot. Reopen review to recalculate before approving."
    - S08.5 (`role="alert"`): "Refused: someone else changed this RFP. The output screen has been reloaded."
@@ -35,6 +35,7 @@ Engineers check the TG sheet row by row against its sources, fill the fields the
 7. **Approve proposal** checks on click (the design does not disable it) and shows the design toasts: out of date or refused → "Version not current. Reopen review or reload first."; proposal not generated → "Generate the proposal first."; fields missing → "Fill Analyst and Client contact name first." Then the server checks again.
 8. **Reopen review** goes to S06 as the next revision (S06.10 banner). The design has no confirm dialog; the help text above says what happens.
 9. S08.3 **Approved**: header fields read-only; downloads shown; "Reopen review" and "Export audit log" stay.
+10. **TG sheet and cover email generation** (moved here from the withdrawn S07; FRD 1.1 E14, FR-OP-02; no design, texts ours). Proceed lands here while the server builds the TG sheet and the cover email. While `generation.status` is running, show a `role="status"` progress line with the server's steps in place of the table, and poll every 3 seconds. On a retry: "Retrying: attempt {n} of {max}". After the third failure: `Alert` "Generation failed after {max} attempts." with the server's reason and "Try again" (posts the retry). The snapshot is kept, the status stays "Flags cleared: generate proposal", and nothing can be downloaded.
 
 ## API (proposed)
 | Method | Path | Use |
@@ -43,13 +44,14 @@ Engineers check the TG sheet row by row against its sources, fill the fields the
 | PATCH | `/rfps/{id}/output/fields` | `{ analyst, rtaTisNo, liaisonEngineer, placeholders: { clientContactName }, baseVersion }` |
 | POST | `/rfps/{id}/output/approve` | `{ baseVersion }` → 200, 409, 422 with missing items |
 | POST | `/rfps/{id}/output/reopen` | `{ baseVersion }` → new revision |
+| POST | `/rfps/{id}/output/retry` | `{ baseVersion }` → 202; retry a failed TG sheet or cover email generation (B15) |
 | GET | `/rfps/{id}/output/files/{kind}` | Download `tg-sheet`, `proposal`, `cover-email` (after approval) |
 | POST | `/rfps/{id}/audit-log/export` | Export audit log (shared with S02a). Backend change (backend README §5–§6): 202 `{ exportId }`, then `GET /exports/{exportId}` and `/file` (BQ5, B21b) |
 
-**Backend contract (backend README §6):** `tgSheet.sheets[]` holds one table per development (BQ21). The fee is a required placeholder `feeAmount` (BQ24), so approve texts name it. The `rtaTisNo` label follows `header.authority` (RTA or ITC). PATCH fields returns `version`. Generation progress and failure are in `generation` on this payload (FQ11). Backend: B15.
+**Backend contract (backend README §6):** `tgSheet.sheets[]` holds one table per development (BQ21). The fee is a required placeholder `feeAmount` (BQ24), so approve texts name it. The `rtaTisNo` label follows `header.authority` (RTA or ITC). PATCH fields returns `version`. Generation progress and failure are in `generation: { status, steps, attempt, maxAttempts, error }` on this payload (FQ11); a failed generation is not a status, the RFP stays `generate_proposal`. There is no `/generation` endpoint. Backend: B15.
 
 ## Mock data
-Invented TG sheet with three rows shaped like the design (residential 701 derived, retail 116 assumed, medical centre 531 with two documents disagreeing), totals AM 312, LT 401, PM 527, PHG 540; one earlier study for the development.
+Invented TG sheet with three rows shaped like the design (residential 701 derived, retail 116 assumed, medical centre 531 with two documents disagreeing), totals AM 312, LT 401, PM 527, PHG 540; one earlier study for the development. Three generation sequences: success; retry at attempt 2 then success; fail after 3 attempts.
 
 ## States
 - Loading: table skeleton.
@@ -74,6 +76,7 @@ Invented TG sheet with three rows shaped like the design (residential 701 derive
 - S08.5: 409 banner and reload.
 - S08.6: row source opens the drawer on the right value.
 - Reopen review → S06 with the reopened banner.
+- Generation: progress while running; "Retrying: attempt 2 of 3"; failure after 3 attempts shows the alert, no downloads, and "Try again" posts the retry.
 
 ## Out of scope
 Proposal and cover email tabs (S08b), AI editing (S08c).

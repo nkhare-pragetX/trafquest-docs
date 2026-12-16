@@ -38,12 +38,12 @@ Add a new emirate's manual from a workbook so RFPs for plots in that emirate can
 | POST | `/manuals/onboarding` | `{ emirate }` → onboarding ID (only for the same method) |
 | POST | `/manuals/onboarding/{id}/files` | multipart, `kind=workbook\|levels` |
 | POST | `/manuals/onboarding/{id}/check` | → `{ valid, errors[] (sheet, row, column, message), summary: { classes } }` |
-| POST | `/manuals/onboarding/{id}/go-live` | → published manual, count of waiting RFPs recalculated |
+| POST | `/manuals/onboarding/{id}/go-live` | → published manual, count of RFPs flagged no default manual that were recalculated |
 
 **Backend contract (backend README §6):** `POST /manuals/onboarding` sends `{ emirateId, methodMatches, sameMethodAsManualId?, authorityName? }`; "No" also posts and saves a change request. `check` returns 202; poll `GET /manuals/onboarding/{id}`. The levels file is a sheet with `Level`, `From`, `To` (BQ13). Backend: B19.
 
 ## Mock data
-Invented emirate from the not-live list; invented file names; a rejected check with two column errors; a valid check with an invented class count; 2 waiting RFPs recalculated.
+Invented emirate from the not-live list; invented file names; a rejected check with two column errors; a valid check with an invented class count; 2 RFPs flagged no default manual recalculated.
 
 ## States
 - Emirate list loading and error.

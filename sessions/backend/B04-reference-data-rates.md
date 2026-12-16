@@ -7,7 +7,7 @@ Read both TG workbooks into the rate tables as published version 1 of each manua
 
 ## FRD IDs and workflow sections
 - FR-AD-01, FR-AD-02 (reader side only: classes, variables, factors, rates, In share, Out = 1 − In), FR-AD-07 (versions are immutable once published).
-- FR-JD-01, FR-JD-02, FR-JD-04, FR-JD-05 (resolver side; flags and stops are raised by B12a). FR-JD-03/AC-JD-03 are replaced by W §2 decision 5 (CBD by area from the rule book).
+- FR-JD-01, FR-JD-02, FR-JD-04, FR-JD-05 (resolver side; flags, including the blocking `no_default_manual` flag of FRD 1.1 FR-JD-05, are raised by B12a). FR-JD-03/AC-JD-03 are replaced by W §2 decision 5 (CBD by area from the rule book).
 - W §2, §8.1, §9 (bands), §16.1–16.2 (reader only), §16.7 (setting defaults), §18.5 step 2. README §5: W1, W2, W11, W13.
 
 ## Depends on
@@ -86,7 +86,7 @@ Every issue is `{ sheet, row, column, severity: error|warning, message }`. Error
 Text normalisation: lower-case, punctuation to spaces, single spaces. A keyword matches when it appears as whole words in a location text; the **longest** matching keyword wins (`bani yas` beats `yas`).
 1. Active, current `emirate_override` exceptions → emirate, with the exception ID (B12a flags `location_exception`).
 2. Otherwise the emirate B12a read from the documents.
-3. `emirate.default_manual_id` NULL → `no_manual` (B12a stops early, FR-JD-05).
+3. `emirate.default_manual_id` NULL → `no_manual` (B12a raises the blocking `no_default_manual` flag and calculates no trips or level for that development, FRD 1.1 FR-JD-05; the run goes on).
 4. `emirate.forced_rate_zone` set (Ras Al Khaimah) → that zone (FR-JD-02).
 5. `manual.uses_rate_zones` → match active `rate_zone` rows of that manual → zone, entry ID and `is_provisional`. No match → `zone = None` (B12a flags `zone_unclear`).
 6. Result: `LocationResolution(emirate_code, emirate_exception_id, manual_id, zone, zone_entry_id, zone_provisional, decided_by)`. Taught location rules are applied by B12a, not here.
@@ -159,13 +159,13 @@ Two workbooks, under 2,500 rate rows: the seed finishes in seconds. `rate_for` i
 | AC-JD-01 | `test_ac_jd_01_al_ain_routes_to_abu_dhabi_manual` (resolver part) |
 | AC-JD-02 | `test_ac_jd_02_five_variants_and_rak_forced_zone` |
 | AC-JD-04 | `test_ac_jd_04_al_marjan_resolves_to_rak` (resolver part; flag in B12a) |
-| AC-JD-05 | `test_ac_jd_05_ajman_has_no_manual` (resolver part; stop in B12a) |
+| AC-JD-05 | `test_ac_jd_05_ajman_has_no_manual` (resolver part; blocking flag in B12a) |
 | AC-AD-01 | `test_ac_ad_01_out_is_one_minus_in_on_load` (reader part; editor in B18) |
 - **Fixtures:** invented workbooks built with `openpyxl` in `tests/fixtures/workbooks.py` (two groups, a zone-variant class, a bedroom split, one reserved row, one bad header); the sanitised real workbooks for the load counts.
 
 ## Out of scope
 - Rate editing, import and publish (B18); onboarding, exception, CBD and dictionary editing (B19); settings screens (B20).
-- Applying flags and early stops (B12a), taught location rules (B16, B12a).
+- Applying flags, including the blocking `no_default_manual` flag (B12a), taught location rules (B16, B12a).
 - Storing the workbooks through `Storage` and a `rate_import` row of purpose `seed` (DB design seed step 6): B06a comes later, so `source_file_id` stays NULL and the file hash goes in the change note.
 
 ## Done

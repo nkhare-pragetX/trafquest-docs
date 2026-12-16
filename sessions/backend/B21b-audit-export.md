@@ -32,10 +32,10 @@ Export an RFP's audit log, every value with its full provenance chain and its hi
 
 | RFP | Label | Data source |
 |---|---|---|
-| `drafted` (approved) | `frozen_snapshot` | the approved revision's `rfp_snapshot` |
+| `approved` | `frozen_snapshot` | the approved revision's `rfp_snapshot` |
 | `closed` with an approved revision | `frozen_snapshot` | that revision's snapshot |
-| `needs_input`, `awaiting_review`, `ready_for_approval`, `generation_failed`, and `closed` with no approval | `working_copy` | current values of the current revision |
-| `uploaded`, `extracting`, `extraction_failed` | not available | 422 |
+| `flags_to_review`, `generate_proposal`, `approval_required`, and `closed` with no approval | `working_copy` | current values of the current revision |
+| `uploaded`, `processing`, `processing_failed` | not available | 422 |
 
 `export_job_rfp.snapshot_id` is set for every frozen file (DB check `ck_export_job_rfp_frozen_has_snapshot`). A closed RFP that was never approved has no snapshot, so it is a working copy (the S02a note says "Frozen snapshot" for every closed row; the server's `exportLabel` decides). **Open: reported.**
 
@@ -58,7 +58,7 @@ This is the W §10.5 chain: trips → calculation line → land-use line → eve
 
 **5. Cell safety.** Text that starts with `=`, `+`, `-` or `@` is written as text (`data_type='s'` with quote prefix), never as a formula, so RFP text cannot run in Excel. Long text is written whole (XLSX cell limit 32,767 characters; longer text is cut with "…" and the cut is noted in the cell).
 
-**6. Bulk.** 1 to 200 RFP IDs, no duplicates. Every RFP must be exportable; otherwise 422 lists the references that are not (AC-WS-05: rows still extracting cannot be selected). One `export_job` (`kind='bulk_zip'`) with one `export_job_rfp` row per RFP and its label.
+**6. Bulk.** 1 to 200 RFP IDs, no duplicates. Every RFP must be exportable; otherwise 422 lists the references that are not (AC-WS-05: rows that are uploaded, processing or failed processing cannot be selected). One `export_job` (`kind='bulk_zip'`) with one `export_job_rfp` row per RFP and its label.
 
 **7. Who made it** (E2 data note): `export_job.created_by`, `origin` (`workspace` or `output`), and one `audit_entry` `export` per RFP with the label. Each download also writes `audit_entry` `export`.
 
@@ -113,16 +113,16 @@ No new columns. Indexes used: `ix_export_job_created_by_created_at` (who exporte
 
 ## Tests
 **Unit:** label table for every status, including closed with and without approval; cell safety for `=SUM(A1)`, `+1`, `-1`, `@x`; workbook properties fixed; sheet columns present.
-**Integration:** single export → 202, job → `ready`, file has the six sheets and the label; frozen export reads only the snapshot (change a live value after approval, export again, file unchanged); working copy shows a superseded value and the engineer's reason; bulk with an `extracting` RFP → 422 naming it; bulk of three → ZIP with three files and three `export_job_rfp` rows; download before ready → 409; double click returns the same export.
+**Integration:** single export → 202, job → `ready`, file has the six sheets and the label; frozen export reads only the snapshot (change a live value after approval, export again, file unchanged); working copy shows a superseded value and the engineer's reason; bulk with a `processing` RFP → 422 naming it; bulk of three → ZIP with three files and three `export_job_rfp` rows; download before ready → 409; double click returns the same export.
 
 **Acceptance:**
 | AC | Test |
 |---|---|
-| AC-WS-05 | `test_ac_ws_05_row_and_bulk_export_labelled_extracting_refused` |
+| AC-WS-05 | `test_ac_ws_05_row_and_bulk_export_labelled_processing_refused` |
 | AC-OP-09 | `test_ac_op_09_output_and_workspace_exports_identical` |
 | NFR-04 | `test_nfr_04_value_traces_to_page_user_or_rule_version` |
 
-**Fixtures:** the B15 approved "Example Tower" RFP; an invented working-copy RFP with a correction, a rule-set value (invented rule) and an XLSX source; an `extracting` RFP.
+**Fixtures:** the B15 approved "Example Tower" RFP; an invented working-copy RFP with a correction, a rule-set value (invented rule) and an XLSX source; a `processing` RFP.
 
 ## Out of scope
 The workspace list and labels shown on rows (B21a). Snapshot content (B15). Audit entries themselves (B03). Deleting old export files (BQ8 cleanup in B06b).

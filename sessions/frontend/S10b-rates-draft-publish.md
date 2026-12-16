@@ -28,8 +28,8 @@ Users add new classes, import a revised workbook, review every change in the dra
 3. **Review and publish** (S10.3), `Modal` "Review draft before publishing v{n+1}":
    - Table "Class | Field | Published | Draft" with one row per changed value (fields such as "Name", "Variable", "Conversion factor", "Weekday AM peak hour rate", "Weekend PM peak hour In", parking fields, "New class").
    - Incomplete draft: alert "New class {codes} still has empty rates. Fill every period on Weekday and Weekend, then publish." and "Publish v{n+1}" disabled. The FRD also blocks publish while any In share is outside 0 to 1 (FR-AD-03); the design only blocks on empty rates, so add that reason to the alert.
-   - Impact line: "Affects {n} open RFPs that use these classes: those in review are recalculated; drafted outputs are marked out of date." The FRD asks to list the affected open RFPs (FR-AD-03); the design shows only the count. Show the count line and the RFP list under it (README §4, proposed question).
-   - Buttons "Keep editing" and "Publish v{n+1}". Success toast: "Published v{n+1}. RFPs in review were recalculated; drafted outputs are marked out of date."
+   - Impact line: "Affects {n} open RFPs that use these classes: each is marked for recalculation. Approved and closed RFPs are not changed." The FRD asks to list the affected open RFPs (FR-AD-03); the design shows only the count. Show the count line and the RFP list under it (README §4, Q13). "In review" means status Flags to review; "drafted outputs" are the generated outputs of RFPs at Flags cleared: generate proposal, Proposal generated: approval required or Proposal approved (FRD 1.1 has no Drafted status; the text is the design's).
+   - Buttons "Keep editing" and "Publish v{n+1}". Success toast: "Published v{n+1}. Open RFPs that use these classes are marked for recalculation."
 4. **Import** (S10.4), `Modal` "Import a revised workbook for {manual}":
    - Text "Uses the same reader as onboarding. Accept or reject each difference; accepted rows go into the draft."
    - "Choose workbook" (XLSX). After reading: "{file name} · {n} differences".

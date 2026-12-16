@@ -6,7 +6,7 @@
 Stage B for workbooks: read each visible sheet with calculated values, carry merged header text across its columns, and store the sheet as a text grid that keeps cell addresses (`C7: 600`), so Gemini returns the address with each value. List hidden sheets, sheets without a table and password-protected workbooks as not read. Give B10b functions that read a cell again and give its row text, so it can check an extracted value.
 
 ## FRD IDs and workflow sections
-- FR-XL-01..05, AC-XL-01..05 (CR-02); FR-IN-04 (provenance: sheet and cell); FR-ZP-04 (never skip silently).
+- FR-XL-01..05, AC-XL-01..05 (CR-02); FR-IN-04 (provenance: sheet and cell); FR-ZP-04 (never skip silently); FRD 1.1 AC-IN-07 and C4 (a document not read is shown as `skipped` or `corrupted` and raises a blocking flag in B13a).
 - W §3.1 (XLSX row), §5.3, §18.2. README §5: FQ10.
 
 ## Depends on
@@ -51,7 +51,7 @@ New dependency (approval first): `openpyxl` (also used by B04 and B15).
 12. `blocks` per cell: `type = table_cell`, `table_ref` = sheet name, `row_ref`, `col_ref`, `char_start` and `char_end` into `text_content`, `text`, `merged_from` when copied. `bbox` is null.
 
 **Document result**
-13. The workbook is `read` (`status = ingested`) when at least one sheet is read. Otherwise `not_read` with `hidden_sheet` if every sheet is hidden, else `no_table`, and `status = rejected`. `page_count` = number of sheets. B06b shows "Read: {n} sheets" with n = sheets read.
+13. The workbook is `read` (`status = ingested`) when at least one sheet is read. Otherwise `not_read` with `hidden_sheet` if every sheet is hidden, else `no_table`, and `status = rejected`. `page_count` = number of sheets. The processing screen shows a `not_read` workbook as `corrupted` when the reason is `corrupt` and as `skipped` otherwise (`protected_workbook`, `hidden_sheet`, `no_table`; B06b mapping). B13a raises one blocking flag for it (`skipped_document` or `corrupted_document`), resolved by adding a readable copy or by Keep (FRD 1.1). Sheets not read inside a read workbook raise no document flag; they are listed (FR-XL-04). B06b shows "Read: {n} sheets" with n = sheets read.
 14. Stage B writes all sheet rows of a document in one transaction, replacing earlier rows of that document (README §3).
 
 **Re-read cell check for B10b (W §5.3 step 4)**
@@ -77,7 +77,7 @@ No seed data.
 None. The source panel shows workbook values from the C02 shape (file, sheet, cell, B13a) and downloads the workbook through B06a's `/file`. `GET .../pages/{page}` returns 404 "This document has no page images." for a workbook (B07). Service functions for others: `read_cell`, `row_text` (B10b); the sheet rows are read by B10a.
 
 ## Background jobs
-None of its own. Stage B inside B06b's run, per document, with the per-document checkpoint. LibreOffice recalculation has the B07 time limit; a crash of the stage is retried by the job, and a workbook that still fails is `failed`.
+None of its own. Stage B inside B06b's run, per document, with the per-document checkpoint. LibreOffice recalculation has the B07 time limit; a crash of the stage is retried by the job, and a workbook that still fails is shown as `corrupted` and raises a blocking `corrupted_document` flag (B13a).
 
 ## Errors
 None raised to the API. Reasons written to `rejection_reason`: "The workbook cannot be opened." · "No sheet with a table could be read." · "Every sheet is hidden." S04 and S06 texts come from `not_read_reason` (B06b, B13a).
@@ -113,7 +113,7 @@ None raised to the API. Reasons written to `rejection_reason`: "The workbook can
 - **Fixtures** (code-built with openpyxl, invented data such as "Example Harbour" area statements): merged headers, formula totals with and without cached values, a hidden and a very hidden sheet, a chart sheet, a sheet with only a title, a large sheet over the cell limit.
 
 ## Out of scope
-Type checks and encrypted-file detection (B06a). PDF and DOCX (B07). Extraction from the grid (B10a). The fact check and `not_traceable` (B10b). Flags and the source panel payload (B13a). Older `.xls` files (refused alone, not read in a ZIP, B06a).
+Type checks and encrypted-file detection (B06a). PDF and DOCX (B07). Extraction from the grid (B10a). The fact check and `not_traceable` (B10b). Flags, including `skipped_document` and `corrupted_document`, and the source panel payload (B13a). Older `.xls` files (refused alone, not read in a ZIP, B06a).
 
 ## Done
 - [ ] README §7 checklist

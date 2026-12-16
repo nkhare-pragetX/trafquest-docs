@@ -24,7 +24,7 @@ None.
 Saving edits is the host screen's job (it knows the endpoint); C04 only reports changes.
 
 ## API and mock data
-None in C04. Mock subject "Example Tower (RFP-0000-001): please confirm one assumed value" and an invented body in the design's shape: "Dear client,", one paragraph saying one value was not stated so it was assumed, a numbered list of assumed values with the reason ("1. {value}: {figure}. Assumed at … ({step} ratio), because …"), a request to confirm or send the correct figure, the note that without a reply the study uses the assumption and the proposal states it in the fee basis, and "Kind regards," with the user's email.
+None in C04. Mock subject "Example Tower (RFP-0000-001): please confirm one assumed value" and an invented body in the design's shape: "Dear client,", one paragraph saying one value was not stated so it was assumed, a numbered list of assumed values with the reason ("1. {value}: {figure}. Assumed at … ({step} ratio), because …") and any missing values (one email per RFP revision names every missing value and assumption; FRD 1.1, BQ22), a request to confirm or send the correct figure, the note that without a reply the study uses the assumption and the proposal states it in the fee basis, and "Kind regards," with the user's email.
 
 ## States
 - Clipboard unavailable or refused: `Alert` "Copy failed. Select the text and copy it with your keyboard." and select the body text.

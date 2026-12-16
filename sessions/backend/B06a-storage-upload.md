@@ -6,7 +6,7 @@
 Store every uploaded file through one `Storage` interface (cloud or local), create the RFP and its documents with status `uploaded`, and serve the document list and files through the server only. This session also owns the stage A code: type checks by content and safe ZIP unpacking. B06b decides when stage A runs.
 
 ## FRD IDs and workflow sections
-- FR-WS-02, AC-WS-02 (accepted types, lone DWG refused); FR-WS-03, AC-WS-03 (RFP created on upload, tagged to a development); FR-WS-04, AC-WS-04 (late document; the revision part is B21a).
+- FR-WS-02, AC-WS-02 (accepted types; any other type uploaded on its own is refused with one message, FRD 1.1); FR-WS-03, AC-WS-03 (RFP created on upload, tagged to a development); FR-WS-04, AC-WS-04 (late document: waits before any calculation, re-runs the calculation after one, FRD 1.1; the revision part is B21a).
 - FR-ZP-01..06, AC-ZP-01..06 (CR-01); FR-XL-01, AC-XL-01 (CR-02 intake).
 - FR-IN-01 (access-restricted storage); NFR-05 (documents team restricted); NFR-10 (one storage interface).
 - W §3.1, §4, §18.2. README §5: BQ1, BQ2, BQ3, BQ4, FQ10, W5, W6.
@@ -17,7 +17,7 @@ Store every uploaded file through one `Storage` interface (cloud or local), crea
 | B02a | `stored_file`, `rfp`, `source_document` (with `folder_path`, `format`, `sha256_duplicate_of_id`, `read_state`, `not_read_reason`, `uploaded` status), `development`, `audit_entry` |
 | B03 | Session dependency (`current_user`), `audit.record(...)` |
 | B04, B20 | The `accepted_file_types` setting (seeded by B04) through `settings.current` (B20; a direct read of the current row until B20 lands) |
-| B06b (later) | `schedule_intake(rfp_id)` is called after commit; until B06b exists the call is a no-op and stage A runs in tests directly |
+| B06b (later) | `schedule_intake(rfp_id)` is called after commit; `start_processing(...)` is called for a document added after a calculation (rule 12). Until B06b exists both calls are no-ops and stage A runs in tests directly |
 | B21a | `POST /rfps` revision fields (`revisionOfRfpId`, `priorStudyId`) are passed to B21a's service; this session builds the endpoint |
 
 New dependencies (approval first): `python-multipart`, `google-cloud-storage`.
@@ -48,14 +48,16 @@ New dependencies (approval first): `python-multipart`, `google-cloud-storage`.
 | ZIP with `[Content_Types].xml` and `xl/workbook.xml` | `xlsx` | accepted | read |
 | Other ZIP | `zip` | accepted | unpacked one level (rule 14) |
 | OLE2 (`D0 CF 11 E0 A1 B1 1A E1`) with an `EncryptionInfo` stream | `docx` or `xlsx` from the extension | accepted, then `not_read` (rule 18) | `not_read` |
-| `AC10` plus 2 digits | `other` | **415**, FQ10 text | `not_read` / `dwg` |
-| Anything else (XLS, DOC, PNG, JPG, macro-enabled `.xlsm`/`.docm`, …) | `other` | **415** | `not_read` / `unsupported_type` |
+| Anything else (DWG, XLS, DOC, PNG, JPG, macro-enabled `.xlsm`/`.docm`, …) | `other` | **415**, FQ10 text | `not_read` / `unsupported_type` |
 
-   PNG and JPG are refused (W5). An XLS alone is refused like any other type (FR-WS-02 failure case); inside a ZIP it is listed as not read (CR-02). Open: reported (see report).
+   PNG and JPG are refused (W5). A DWG is treated like any other type: there is no DWG-specific message or reason (FRD 1.1 FR-WS-02, FQ10). An XLS alone is refused like any other type (FR-WS-02 failure case); inside a ZIP it is listed as not read (CR-02). Open: reported (see report).
 9. A lone ZIP gets a quick check in the request, before any row is written (FR-ZP-05, AC-ZP-05): the central directory is read back from `Storage` with a seekable reader. Refused when it cannot be read (corrupt), when every file entry is encrypted (password-protected archive), or when the declared entry count or total size passes `ZIP_MAX_FILES` or `ZIP_MAX_UNPACKED_BYTES`.
 10. All or nothing: if any part is refused, the request fails, no row is written and the objects already stored are deleted. A crash between the write and the commit leaves an object with no `stored_file` row; the B06b cleanup deletes those after 24 hours.
 11. On success, in one transaction: `rfp` (reference `RFP-{yyyy}-{nnnn}` from the sequence `rfp_reference_seq`, status `uploaded`, `development_id`, `created_by`), then per file a `stored_file` and a `source_document` (`kind = rfp`, `format` from rule 8, `status = uploaded`, `read_state = not_checked`, `is_late` false). B10a may change `kind` later. After commit, `schedule_intake(rfp_id)` (B06b).
-12. Late document (FR-WS-04, BQ2): `POST /rfps/{id}/documents` is allowed while the RFP status is `uploaded`, `needs_input` or `awaiting_review`. Rows get `is_late = (status <> 'uploaded')`. They wait as `uploaded` until the next `POST /processing`. An optional `replacesDocumentId` form field links a replacement for a file that was not read (AC-ZP-06); without it, a not-read document in the same RFP with the same base name (without extension, case ignored) is linked. B13a closes that file's `unread_file` flag once the replacement is read.
+12. Late document (FR-WS-04, FRD 1.1, BQ2): `POST /rfps/{id}/documents` is allowed while the RFP status is `uploaded` or `flags_to_review`. Rows get `is_late = (status <> 'uploaded')`.
+    - Added before any calculation (status `uploaded`): the documents wait as `uploaded` until Calculate trips (`POST /processing`).
+    - Added after a calculation (status `flags_to_review`): in the same transaction, B06b `start_processing(session, rfp, user_id=…, late=True)` creates the run and sets the status to `processing`; the job is enqueued after commit. The system reads the new documents and re-runs the calculation, re-flagging only the affected fields (B06b rule 12). Engineer corrections are never overwritten.
+    - An optional `replacesDocumentId` form field links a replacement for a file that was skipped or corrupted (AC-ZP-06); without it, a not-read document in the same RFP with the same base name (without extension, case ignored) is linked. B13a closes that file's `skipped_document` or `corrupted_document` flag once the replacement is read.
 
 **ZIP unpacking: stage A code here, run by B06b (CR-01, W §4 step 3)**
 13. `run_intake` handles every document of the run whose `read_state` is `not_checked`. It is idempotent: a ZIP already unpacked (it has child rows) is skipped.
@@ -68,7 +70,7 @@ New dependencies (approval first): `python-multipart`, `google-cloud-storage`.
 20. Count check (W §4 step 5, AC-ZP-04): files received = files read + files not read, per ZIP. `run_intake` asserts it and logs the counts.
 
 **Documents (BQ3, W §18.2)**
-21. Remove only while the document `status` is `uploaded` or it was `rejected` by stage A, and the RFP status is `uploaded`, `needs_input` or `awaiting_review` (BQ3). Removing a ZIP removes its children. The row, its `stored_file` and the object are deleted; the audit row keeps the name.
+21. Remove only while the document `status` is `uploaded` or it was `rejected` by stage A, and the RFP status is `uploaded` or `flags_to_review` (BQ3). Removing a ZIP removes its children. The row, its `stored_file` and the object are deleted; the audit row keeps the name.
 22. Downloads go through the server after the session check. The RFP is part of every lookup (`rfp_id` and `id`), so a document ID from another RFP returns 404.
 
 ## Data
@@ -91,27 +93,26 @@ No seed data.
 
 ## API
 **`GET /uploads/accepted-types`** → 200
-Built from the `accepted_file_types` setting and config: `{ extensions: ['.pdf', '.docx', '.xlsx', '.zip'], mimeTypes: [...], maxFileBytes: 104857600, maxFiles: 20, hint: "PDF, scanned PDF, DOCX, XLSX, or the whole pack as one ZIP up to 100 MB.", dwgMessage: "Drawings (DWG) are not read. Attach a PDF export of the drawing." }`. S02b, S03: matches (S02b proposes the endpoint without a shape).
+Built from the `accepted_file_types` setting and config: `{ extensions: ['.pdf', '.docx', '.xlsx', '.zip'], mimeTypes: [...], maxFileBytes: 104857600, maxFiles: 20, hint: "PDF, scanned PDF, DOCX, XLSX, or the whole pack as one ZIP up to 100 MB.", rejectedMessage: "This file type is not accepted. Upload PDF, DOCX, XLSX or ZIP files." }`. There is no DWG message (FRD 1.1 FR-WS-02). S02b, S03: matches (S02b proposes the endpoint without a shape).
 
-**`POST /rfps`** (multipart: `files` repeated, `developmentId`; `revisionOfRfpId`, `priorStudyId` handled by B21a) → **201** `{ id, reference, status: 'uploaded', stage: 'uploaded' }`. Codes 201, 401, 413, 415, 422. S02b: matches (`{ id, reference }` plus two fields). S02b's "ZIP straight to storage" row is replaced by multipart (BQ4); progress comes from the request.
+**`POST /rfps`** (multipart: `files` repeated, `developmentId`; `revisionOfRfpId`, `priorStudyId` handled by B21a) → **201** `{ id, reference, status: 'uploaded' }`. Codes 201, 401, 413, 415, 422. S02b: matches (`{ id, reference }` plus `status`). S02b's "ZIP straight to storage" row is replaced by multipart (BQ4); progress comes from the request.
 
 **`GET /rfps/{id}/documents?page=1&pageSize=200`** → 200 `{ items, total, page, pageSize }`, ordered by `folder_path`, `display_name`. Item:
 `{ id, fileName, type, size, from: { zip, folderPath } | null, note, format, readState, notReadReason, status, pageCount, isLate, duplicateOfId, canRemove }`.
-- `type`: "PDF", "Scanned PDF", "DOCX", "XLSX", "ZIP", "DWG", "Other". `size` in bytes. `from.zip` is the top ZIP's name.
+- `type`: "PDF", "Scanned PDF", "DOCX", "XLSX", "ZIP", "Other". `size` in bytes. `from.zip` is the top ZIP's name.
 - `note`: null for a readable file; otherwise from this table (S03 texts, ours where marked):
 
 | State | Note |
 |---|---|
 | ZIP not yet unpacked | "Being opened. Its files appear here in a moment." (ours) |
 | `corrupt` | "Could not be opened: it will be raised as a flag." |
-| `password_protected`, `protected_workbook` | "Password protected: it will be skipped. Attach an unlocked copy." |
-| `dwg` | "Not an accepted type: it will be skipped. Attach a PDF export." |
-| `unsupported_type` | "Not an accepted type: it will be skipped." (ours) |
+| `password_protected`, `protected_workbook` | "Password protected: it will be skipped and raised as a flag. Attach an unlocked copy." |
+| `unsupported_type` | "Not an accepted type: it will be skipped and raised as a flag." (ours) |
 | `duplicate` | "Duplicate of {folderPath}{fileName}: read once." (ours, W §4) |
 
 S03: shape differs: the list is wrapped in the paged envelope (README §3), and extra fields are added.
 
-**`POST /rfps/{id}/documents`** (multipart: `files`, optional `replacesDocumentId`) → **201** `{ items: [document] }`. Codes 201, 404, 409, 413, 415, 422. S03: matches.
+**`POST /rfps/{id}/documents`** (multipart: `files`, optional `replacesDocumentId`) → **201** `{ items: [document], jobId }`. `jobId` is the processing run started for a document added after a calculation (rule 12), else null. Codes 201, 404, 409, 413, 415, 422. S03: matches, plus `jobId`.
 
 **`DELETE /rfps/{id}/documents/{documentId}`** → **204**. Codes 204, 404, 409. S03: matches.
 
@@ -125,8 +126,7 @@ None run here. `run_intake` is stage A, run by B06b (`intake` job right after up
 |---|---|---|---|
 | `FileTooLarge` | 413 | `FILE_TOO_LARGE` | "{fileName} is larger than 100 MB." |
 | `ArchiveTooLarge` | 413 | `FILE_TOO_LARGE` | "{fileName} holds more than {maxFiles} files or more than {maxUnpacked} when unpacked." |
-| `DrawingRejected` | 415 | `FILE_TYPE_REJECTED` | "Drawings (DWG) are not read. Attach a PDF export of the drawing." |
-| `FileTypeRejected` | 415 | `FILE_TYPE_REJECTED` | "{fileName} is not an accepted file type. Upload PDF, scanned PDF, DOCX, XLSX or a ZIP." |
+| `FileTypeRejected` | 415 | `FILE_TYPE_REJECTED` | "This file type is not accepted. Upload PDF, DOCX, XLSX or ZIP files." (FRD 1.1 FR-WS-02; `details.fileName` names the file) |
 | `ArchivePasswordProtected` | 415 | `FILE_TYPE_REJECTED` | "{fileName} is password protected. Upload the zip without a password." |
 | `ArchiveCorrupt` | 415 | `FILE_TYPE_REJECTED` | "{fileName} cannot be opened. Upload it again or send the files separately." |
 | `NoFiles` | 422 | `VALIDATION_ERROR` | "Add files first." |
@@ -159,9 +159,9 @@ None run here. `run_intake` is stage A, run by B06b (`intake` job right after up
 
 | AC | Test |
 |---|---|
-| AC-WS-02 | `test_ac_ws_02_types_and_lone_dwg`: PDF, DOCX, XLSX, ZIP accepted; lone DWG gets 415 with the FQ10 text; DWG in a ZIP is `not_read`/`dwg` |
+| AC-WS-02 | `test_ac_ws_02_types_and_other_refused`: PDF, DOCX, XLSX, ZIP accepted; a lone DWG and a lone PNG each get 415 with the one FQ10 text; a DWG in a ZIP is `not_read`/`unsupported_type` |
 | AC-WS-03 | `test_ac_ws_03_rfp_created_on_upload`: RFP with status `uploaded` under the development, audited |
-| AC-WS-04 | `test_ac_ws_04_late_document`: added to an `awaiting_review` RFP with `is_late` and status `uploaded` |
+| AC-WS-04 | `test_ac_ws_04_late_document`: added to an `uploaded` RFP, it waits as `uploaded` and no run starts; added to a `flags_to_review` RFP, it has `is_late`, the response carries a `jobId`, and the RFP is `processing` |
 | AC-ZP-01 | `test_ac_zp_01_95mb_zip`: a 95 MiB ZIP uploads; one document per file after stage A |
 | AC-ZP-02 | `test_ac_zp_02_subfolders_and_nested_zip`: two folder levels and one nested ZIP; every file has its `folder_path` |
 | AC-ZP-03 | `test_ac_zp_03_four_documents`: PDF, scanned PDF, DOCX, XLSX give four documents (extraction itself is B10a) |
@@ -173,7 +173,7 @@ None run here. `run_intake` is stage A, run by B06b (`intake` job right after up
 - **Fixtures** (built by code in `tests/fixtures/files.py`): tiny PDFs, DOCX and XLSX made with the standard library; ZIPs with folders, a nested ZIP, a ZIP inside that, `../` entries, a symlink, an encrypted entry, a lying-size bomb; a file starting with `AC1032`; an OLE2 file with an `EncryptionInfo` name. Large files are sparse temp files, never committed.
 
 ## Out of scope
-Reading files (B07, B08). Starting processing and the status machine (B06b). Revision and re-quote fields, RFP details edit, closing (B21a). `unread_file` flags (B13a). Page images (B07). Signed upload URLs (BQ4, later).
+Reading files (B07, B08). Starting processing and the status machine (B06b). Revision and re-quote fields, RFP details edit, closing (B21a). `skipped_document` and `corrupted_document` flags (B13a). The late-document run itself (B06b). Page images (B07). Signed upload URLs (BQ4, later).
 
 ## Done
 - [ ] README §7 checklist

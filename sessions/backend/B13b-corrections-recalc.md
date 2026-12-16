@@ -6,13 +6,14 @@
 One review-change service for every change an engineer makes to an RFP: a correction (Fix or `/correct`), a conflict choice, a jurisdiction or grouping override, line include, exclude, merge and split, and a level decision. Each change is saved on top of what the documents say, and the RFP recalculates from the step that owns the value, as a job, with no new AI reading.
 
 ## FRD IDs and workflow sections
-- FR-CL-04 (AC-CL-04: one review-change service), FR-CL-10 (correction beats rule, dictionary, baseline), FR-DV-05 and AC-DV-05 (classification change, through rule 7)
+- FR-CL-04 (AC-CL-04: one review-change service; FRD 1.1: Fix on a flag opens the chat with the flag context and `/correct` prefilled, confirming closes the flag as Fixed, and the affected flags reopen), FR-CL-10 (correction beats rule, dictionary, baseline), FR-DV-05 and AC-DV-05 (classification change, through rule 7)
 - FR-CM-04, FR-CM-06 (resolve a judgement-call flag by changing the class)
 - FR-LV-03, FR-LV-04 (AC-LV-03, AC-LV-04: the level changes only by an engineer decision with a reason)
 - FR-MD-06 (AC-MD-06), FR-AC-05 (AC-AC-05: grouping through an explicit action, recorded and recalculated)
-- FR-JD-06 (override emirate, manual or rate variant with a reason), FR-QR-04 (a supplied figure replaces the assumption)
-- W §7.6, §10.3, §12.3, §2 ("confirmations reset" reads as "recalculate from the owning step")
-- README §5: FQ12, W7, BQ7, FQ4
+- FR-JD-06 (override emirate, manual or rate variant with a reason; FRD 1.1: correct the emirate on a `no_default_manual` flag), FR-QR-04 (a supplied figure replaces the assumption)
+- FRD 1.1 FR-QR-03 (a missing value is given with Fix and the flag closes as Fixed), FRD 1.1 FR-AM-06/07 (Fix with a professional figure and a reason, no clause; BQ23)
+- W §7.6, §10.3, §12.3. FRD 1.1 FR-CL-04: "confirmations reset" is now "the affected flags reopen and the RFP recalculates from the owning step"
+- README §5: FQ9, FQ12, FQ14, W7, BQ7, BQ23, FQ4
 
 ## Depends on
 | Session | Uses |
@@ -34,24 +35,25 @@ One review-change service for every change an engineer makes to an RFP: a correc
 ## Rules
 
 **1. The one service** (FR-CL-04, AC-CL-04). Every endpoint below and every B14 and B17b change calls `review_change.apply`. It, in one transaction:
-1. Checks `baseVersion = rfp.lock_version` (BQ7) and the RFP status (`awaiting_review` or `needs_input`).
+1. Checks `baseVersion = rfp.lock_version` (BQ7) and the RFP status (`flags_to_review`).
 2. Checks no pipeline or recalculation job is queued or running for the RFP (409 `PIPELINE_RUNNING`).
 3. Writes the new `field_value`: `driven_by` per channel (table below), `set_by_user_id`, `value_kind`; the old current value gets `is_current=false` and `superseded_by_id`. Old values and sources stay (W §7.6.1).
 4. Writes a `correction` row: `field_key`, `previous_field_value_id`, `new_field_value_id`, `old_value_text`, `new_value_text`, `note`, `channel`, `learn_choice='correct_once'`, `recalculated_from_step`, `pattern_key`, `created_by`.
-5. With `flagId`: sets that flag to `resolved` (state `fixed`) with `resolved_field_value_id`, `resolution_note`, `resolved_by`, `resolved_at`.
+5. With `flagId`: sets that flag to `resolved` (state `fixed`) with `resolved_field_value_id`, `resolution_note`, `resolved_by`, `resolved_at`. This is how a `missing_input` flag closes. Fix on a flag opens the chat with the flag context (RFP, development, value, source) and `/correct` prefilled (B17b); the chat sends the `flagId`, so confirming closes the flag as Fixed (FRD 1.1 FR-CL-04). Then it reopens the affected flags: kept or fixed flags on values that take the changed value as an input (`field_value_input`), and the development's `borderline` flag, go back to `open` (FRD 1.1 FR-CL-04). The recalculation's flag rebuild clears those whose cause is gone (B13a rule 5).
 6. Increments `rfp.lock_version`, writes `audit_entry` (`update`, `driven_by`, `reason` = note).
 7. Calls `pipeline.start_recalculation(rfp_id, from_step, reason)` (B06b) with the owning step (rule 3). The job's last stage runs `flags.rebuild` and clears open `recalc` items.
 
 | Change | Endpoint | `channel` | `driven_by` |
 |---|---|---|---|
 | Fix or `/correct` | `POST /corrections` | `chat_correct` | `chat_correction` |
+| Fix with a professional figure | `POST /corrections` with `basis: "professional_figure"` (B14) | `professional_figure` | `professional_figure` |
 | Conflict pick | `POST /values/{valueId}/choice` | `conflict_pick` | `engineer_override` |
 | Emirate, manual, rate variant | `POST /corrections` with `rfp:` field and note | `review_dialog` | `engineer_override` |
 | Grouping | `PUT /grouping` | `review_dialog` | `engineer_override` |
 | Include or exclude a line | `PATCH /lines/{lineId}` | `line_inclusion` | `engineer_override` |
 | Merge, split | `POST /lines/merge`, `/split` | `review_dialog` | `engineer_override` |
 | Level | `PUT /level`, or `POST /corrections` on `dev:{id}:study_level` | `level_decision` | `engineer_override` |
-| Client reply, professional figure | B14 | `client_reply`, `professional_figure` | `client_reply`, `professional_figure` |
+| Client reply | B14 | `client_reply` | `client_reply` |
 
 **2. Correction strength** (W §7.4, FR-CL-10). An engineer's value is level 1: no rule, dictionary, taught source preference or later document overwrites it. A late document that disagrees raises a `cross_doc_conflict` flag on the line, with the detail "New document says {a}. Your value is {b}." (W §7.7), and the engineer's value stays in use.
 
@@ -65,6 +67,7 @@ One review-change service for every change an engineer makes to an RFP: a correc
 | Class | Step 4 | Steps 4 and 5 (the unit may change), calculation, flags |
 | Quantity, conflict pick on a quantity | Step 6 | Calculation, flags |
 | Level decision | none | Flags only (the level is not a calculation input) |
+| Value on a `missing_input` flag | Its `resumes_at_step` (Step 4, or Step 1 for the emirate) | That step onwards, calculation, flags |
 
 Taught rules on a recalculation (B16): the RFP keeps `rfp.rules_as_of`, so a rule taught after the RFP started is applied only when its version has `applies_to_source_rfp = true` and this RFP is the one it was taught on ("Also correct this RFP now", W §12.1 step 5, FR-CL-08). Other new rules wait for the next RFP.
 
@@ -75,7 +78,7 @@ Step 3 on a recalculation reuses each line's stored class decision. A split line
 - `class_code`: a code in the RFP's rate version that applies to the RFP's zone; reserved classes refused.
 - `emirate`, `manual`, `rate_zone`: one of the `options`.
 - `level`: a band of the development's study-level scheme.
-- `note` is required for every change (C03b "Note (required)"). Grouping, merge, split, include, exclude and level need a `reason` (FR-JD-06, FR-MD-06, FR-LV-03).
+- `note` is required for every change (C03b "Note (required)"); for a professional figure it is the reason (BQ23). Grouping, merge, split, include, exclude and level need a `reason` (FR-JD-06, FR-MD-06, FR-LV-03).
 
 **5. Conflict choice.** Marks the picked `field_value_source` `is_chosen` with `chosen_by`, `chosen_at`; the value becomes `stated` from that source. The value's `cross_doc_conflict` flag closes as `resolved` whether the pick came from Source or from Fix (S06a step 6, S06b step 3), with `how` "used {value} from {file}."
 
@@ -111,7 +114,7 @@ The API enqueues the job and waits up to `RECALC_INLINE_WAIT_SECONDS` (default 1
 
 | Method and path | Request | Status codes | Frontend |
 |---|---|---|---|
-| `POST /rfps/{id}/corrections` | `{ fieldId, value, note, flagId?, baseVersion }` | 200, 202, 404, 409 `VERSION_CONFLICT` / `PIPELINE_RUNNING` / `WRONG_STATUS`, 422 `VALIDATION_ERROR` | C03b, S06b: match; adds `recalculatedFromStep`, `jobId` |
+| `POST /rfps/{id}/corrections` | `{ fieldId, value, note, flagId?, basis?, baseVersion }` (`basis`: `engineer_entry` default or `professional_figure`, B14) | 200, 202, 404, 409 `VERSION_CONFLICT` / `PIPELINE_RUNNING` / `WRONG_STATUS`, 422 `VALIDATION_ERROR` | C03b, S06b: match; adds `recalculatedFromStep`, `jobId` |
 | `POST /rfps/{id}/values/{valueId}/choice` | `{ optionIndex, baseVersion }` | as above | S06a: match; returns the change response instead of nothing |
 | `PUT /rfps/{id}/grouping` | `{ choice, reason, baseVersion }` | as above | gap (FQ12) |
 | `PATCH /rfps/{id}/lines/{lineId}` | `{ included, reason, baseVersion }` | as above | gap (FQ12, W7) |
@@ -129,7 +132,7 @@ The API enqueues the job and waits up to `RECALC_INLINE_WAIT_SECONDS` (default 1
 - Steps (`current_step`): `step_1` … `step_5`, `calculation`, `flags`; `progress` `{ "fromStep": 4, "done": 2, "total": 4 }`.
 - Each step writes its rows in one transaction and replaces its earlier rows for the same RFP revision; a retry starts at the failed step (`stage_checkpoint`).
 - No AI calls, so no AI retries. A failed step retries 3 times (1 s, 4 s, 16 s); after that the job is `failed` with `error_code`, the RFP keeps its last good calculation, and `GET /review` shows the blocker `recalculating` with the text "the recalculation failed. Try the change again." The next change starts a new job.
-- On success: status `awaiting_review` (or stays `needs_input` while a missing item is open).
+- The status stays `flags_to_review` throughout (no recalculating status). On success, `result.provisional` follows the open `missing_input` items (B13a rule 5).
 
 ## Errors
 | Class | Status | Code | Message |
@@ -155,12 +158,12 @@ The API enqueues the job and waits up to `RECALC_INLINE_WAIT_SECONDS` (default 1
 
 ## Tests
 **Unit:** owning-step table; value parsing per type; split sum tolerance; `pattern_key` building; level decision kept versus set; correction beats rule and dictionary.
-**Integration:** a correction with `flagId` closes the flag as fixed and returns the recalculated review and `nextFlagId`; old value kept with `superseded_by_id`; conflict pick closes the conflict flag; stale `baseVersion` → 409 with `currentVersion`; change during a running job → 409 `PIPELINE_RUNNING`; recalculation makes zero `InferenceClient` calls; slow job → 202 then review; merge and split keep the fact outcome check; a late document does not overwrite a correction and raises the "New document says" flag; three corrections on three RFPs call the hook once.
+**Integration:** a correction with `flagId` closes the flag as fixed and returns the recalculated review and `nextFlagId`; Fix on a `missing_input` flag closes it as Fixed and the result is no longer provisional; a change reopens a kept flag on a value derived from it; `basis: professional_figure` is stored as a professional figure with the note as its reason; old value kept with `superseded_by_id`; conflict pick closes the conflict flag; stale `baseVersion` → 409 with `currentVersion`; change during a running job → 409 `PIPELINE_RUNNING`; recalculation makes zero `InferenceClient` calls; slow job → 202 then review; merge and split keep the fact outcome check; a late document does not overwrite a correction and raises the "New document says" flag; three corrections on three RFPs call the hook once.
 
 **Acceptance:**
 | AC | Test |
 |---|---|
-| AC-CL-04 | `test_ac_cl_04_correct_and_fix_same_recalc_and_audit` |
+| AC-CL-04 | `test_ac_cl_04_correct_and_fix_same_recalc_and_audit`: `/correct` and the same change on screen give identical flag reopening, recalculation and audit entries; a correction sent with the flag context closes the flag as Fixed |
 | AC-CM-06 | `test_ac_cm_06_changed_class_recalculates` |
 | AC-LV-03 | `test_ac_lv_03_level_kept_as_calculated_until_engineer_decides` |
 | AC-LV-04 | `test_ac_lv_04_level_decision_recorded_with_reason` |

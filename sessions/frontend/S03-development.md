@@ -11,7 +11,7 @@ The page for one uploaded RFP development: see its documents, add more, and star
 | S03 | `project/Development.dc.html` | S03 Development: documents and Calculate trips |
 | S03.1 | `project/Development-AddDoc.dc.html` | Case of S03: Add document |
 
-Note: the S00 screen map still says "S03 and S07 have no blue card in Miro: they are status views of back-end steps". That sentence is out of date for S03, which is now this page.
+Note: the S00 screen map still says "S03 and S07 have no blue card in Miro: they are status views of back-end steps". That sentence is out of date: S03 is now this page, and S07 is withdrawn (FRD 1.1).
 
 ## Route
 `/rfps/:rfpId`. The add-document panel can be in the URL (`?add=1`).
@@ -20,9 +20,9 @@ Note: the S00 screen map still says "S03 and S07 have no blue card in Miro: they
 `src/pages/development/DevelopmentPage.jsx`:
 1. Back link "Back to records" (to `/rfps`).
 2. `PageHeader`: `<h1>` RFP name; meta "{reference} · Development: {development} · [{status}] · Uploaded {date} by {user}". Actions "Add document" and "Calculate trips" (primary).
-3. **S03.1 Add document**: panel "Drop more files for this development" with the hint "PDF, scanned PDF, DOCX, XLSX, or a ZIP up to 100 MB." (same accepted types as S02b), buttons "Cancel" and "Upload". Success toast: "Document added. It is read with the others when you calculate trips."
+3. **S03.1 Add document**: panel "Drop more files for this development" with the hint "PDF, scanned PDF, DOCX, XLSX, or a ZIP up to 100 MB." (same accepted types as S02b), buttons "Cancel" and "Upload". "Add document" is offered while the status is Uploaded or Flags to review. Before any calculation the success toast is the design's "Document added. It is read with the others when you calculate trips." After a calculation (FRD 1.1 BQ2, FR-WS-05) the server reads the document and re-runs the calculation by itself: toast "Document added. It is being read and the trips are recalculated." (text ours), the status becomes Processing and the page goes to S04. Engineer corrections are kept.
 4. **Documents ({n})** table, with the note "Checked when you calculate trips". Columns File | Type | Size | From | actions.
-   - File: name in bold, with a note line when there is one (design examples: "Could not be opened: it will be raised as a flag." and "Password protected: it will be skipped. Attach an unlocked copy."; for a DWG inside a ZIP, ours: "Not an accepted type: it will be skipped. Attach a PDF export.").
+   - File: name in bold, with a note line when there is one (design examples: "Could not be opened: it will be raised as a flag." and "Password protected: it will be skipped. Attach an unlocked copy."; for a file of another type inside a ZIP, ours: "Not an accepted type: it will be skipped. Attach a PDF, DOCX or XLSX copy.").
    - Type: PDF, Scanned PDF, DOCX, XLSX…; From: the ZIP and folder ("{pack}.zip › Letters") or "Uploaded on its own".
    - Row actions "View" (opens the file in a new tab) and "Remove" (toast "{file} removed from this development.").
 5. Side panel:
@@ -36,14 +36,14 @@ Note: the S00 screen map still says "S03 and S07 have no blue card in Miro: they
 |---|---|---|
 | GET | `/rfps/{id}` | Header, status, details, calculations |
 | GET | `/rfps/{id}/documents` | `[{ id, fileName, type, size, from: { zip, folderPath } \| null, note }]` |
-| POST | `/rfps/{id}/documents` | Add documents (same upload rules as S02b) |
+| POST | `/rfps/{id}/documents` | Add documents (same upload rules as S02b; another type on its own gets 415 with the accepted-formats message) |
 | DELETE | `/rfps/{id}/documents/{documentId}` | Remove a document (before calculation) |
 | GET | `/rfps/{id}/documents/{documentId}/file` | Open the file |
 | PATCH | `/rfps/{id}` | Edit details `{ reference, clientName, developmentName, baseVersion }` |
 | POST | `/rfps/{id}/processing` | Calculate trips → 202, then S04 |
 | POST | `/rfps/{id}/close` | `{ reason, baseVersion }` → S05 |
 
-**Backend contract (backend README §6):** `GET /rfps/{id}/documents` returns `{ items, total, page, pageSize }`; items add `format`, `readState`, `notReadReason`, `status`, `pageCount`, `isLate`, `duplicateOfId`, `canRemove`. A ZIP shows as one row ("Being opened…") until the intake job lists its files (BQ17). Remove returns 204 and is allowed only while a document was never processed (BQ3). `POST /processing` returns 409 `PIPELINE_RUNNING` with `jobId` when a run is active: go to S04. `PATCH developmentName` moves the RFP to that development; it never renames a shared one. Backend: B06a, B06b, B21a.
+**Backend contract (backend README §6):** `GET /rfps/{id}/documents` returns `{ items, total, page, pageSize }`; items add `format`, `readState`, `notReadReason`, `status`, `pageCount`, `isLate`, `duplicateOfId`, `canRemove`. A ZIP shows as one row ("Being opened…") until the intake job lists its files (BQ17). Remove returns 204 and is allowed only while a document was never processed (BQ3). `POST /processing` returns 409 `PIPELINE_RUNNING` with `jobId` when a run is active: go to S04. `PATCH developmentName` moves the RFP to that development; it never renames a shared one. Adding a document after a calculation enqueues the run and the status becomes `processing` (BQ2). Close is allowed from every status except `closed`, `uploaded` included (BQ27). Backend: B06a, B06b, B21a.
 
 ## Mock data
 Invented RFP "Example Harbour Block" (status Uploaded) with six documents shaped like the design: files from a ZIP and its folders (one with the "Could not be opened" note, one password protected with the "will be skipped" note), one scanned PDF, one PDF "Uploaded on its own".
@@ -51,7 +51,7 @@ Invented RFP "Example Harbour Block" (status Uploaded) with six documents shaped
 ## States
 - Loading: header and table skeletons.
 - 404: `ErrorState` "This RFP does not exist." with a link to the workspace.
-- Status is not Uploaded (already processing or later): the page still shows the documents read-only and links to the current screen (S04, S06 or S08); "Calculate trips" and "Remove" are hidden.
+- Status is not Uploaded (already processing or later): the page still shows the documents read-only and links to the current screen (S04, S06 or S08); "Calculate trips" and "Remove" are hidden. "Add document" stays at Flags to review; "Close as not quotable" stays in every status except Closed.
 - Upload, remove, edit and close: busy buttons; errors as `Alert` in their panel.
 
 ## Validation
@@ -68,11 +68,12 @@ Invented RFP "Example Harbour Block" (status Uploaded) with six documents shaped
 - S03: header, six documents with their notes and "From" values, side panel texts.
 - S03.1: Add document opens the panel; Upload posts and shows the toast; Cancel closes.
 - Calculate trips posts and goes to S04.
+- Add document at Flags to review: posts, shows the recalculation toast and goes to S04.
 - Close as not quotable needs a reason and goes to S05.
 - Edit details saves the three fields.
 
 ## Out of scope
-Reading or checking the files (S04). The no-default-manual stop (no design; README §4, Q9).
+Reading or checking the files (S04). The no-default-manual flag itself (S06c); this page only offers Close as not quotable, one of its resolutions.
 
 ## Done
 - [ ] README §5 checklist

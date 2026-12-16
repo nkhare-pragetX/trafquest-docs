@@ -1,13 +1,13 @@
-# B12b Rule book steps 3 to 5: class, quantity, Plan B, early stops
+# B12b Rule book steps 3 to 5: class, quantity, Plan B, missing information
 
 **Branch:** `feature/be-b12b-class-quantity` · **Depends on:** B12a · **Status:** see [README](README.md) §2
 
 ## Goal
-Pipeline stage E, steps 3 to 5. Give every land-use line a class from the manual chosen in step 1, with the rule book's special cases in code and Gemini only choosing from a shortlist. Then find the quantity in the class's unit of expression, walk the Plan B ladders when it is missing, record the rung and inputs, and stop only in the five cases the FRD allows. Compare the client's own TG table with our lines.
+Pipeline stage E, steps 3 to 5. Give every land-use line a class from the manual chosen in step 1, with the rule book's special cases in code and Gemini only choosing from a shortlist. Then find the quantity in the class's unit of expression, walk the Plan B ladders when it is missing, record the rung and inputs, and raise a blocking missing information flag, without stopping the run, when a figure cannot be found or derived. The affected line is left out of the totals and the result is marked provisional. Compare the client's own TG table with our lines.
 
 ## FRD IDs and workflow sections
-- E8: FR-CM-01 to FR-CM-05 (FR-CM-06 change is B13b). E13: FR-CL-10 and AC-CL-10 (applies the precedence to classes and records the deciding level). E9: FR-QR-01 to FR-QR-03 (FR-QR-04 review is B13a/B13b/B14). E12: FR-AM-01 (the flag half; the email is B14). FR-EX-04 (class mapping with the dictionary).
-- W §8.3, §8.4, §8.5, §10.1, §12.2. Rule Book Steps 3, 4, 5 and 7. W1, W3, W4, FQ9.
+- E8: FR-CM-01 to FR-CM-05 (FR-CM-06 change is B13b). E13: FR-CL-10 and AC-CL-10 (applies the precedence to classes and records the deciding level). E9: FR-QR-01 to FR-QR-03 (FRD 1.1 FR-QR-03, AC-QR-03: missing information is a flag, the run completes) (FR-QR-04 review is B13a/B13b/B14). E12: FR-AM-01 (the flag half; the email is B14). FR-EX-04 (class mapping with the dictionary).
+- W §8.3, §8.4, §8.5, §10.1, §12.2. Rule Book Steps 3, 4, 5 and 7. W1, W3, W4. FRD 1.1 NFR "missing information is raised as a flag".
 
 ## Depends on
 | Session | What this session uses |
@@ -22,7 +22,7 @@ Pipeline stage E, steps 3 to 5. Give every land-use line a class from the manual
 
 ## Inputs and outputs
 - **In:** lines of every development and option, their values and facts.
-- **Out:** on each line `rate_class_id`, `class_field_value_id`, `matched_by`, `is_judgement_call`, `alt_rate_class_id`, `special_case_key`, `is_excluded`, `exclusion_reason`, `no_of_units`, `quantity_unit`, `quantity_field_value_id`, `quantity_basis`, `plan_b_ladder`, `ladder_rung`; `client_tg_line` rows; flags; `missing_input` stops.
+- **Out:** on each line `rate_class_id`, `class_field_value_id`, `matched_by`, `is_judgement_call`, `alt_rate_class_id`, `special_case_key`, `is_excluded`, `exclusion_reason`, `no_of_units`, `quantity_unit`, `quantity_field_value_id`, `quantity_basis`, `plan_b_ladder`, `ladder_rung`; `client_tg_line` rows; flags; blocking `missing_input` flags.
 
 ## Rules
 **Step 3: exclusions first (FR-CM-03, Rule Book Step 3)**
@@ -59,7 +59,7 @@ Pipeline stage E, steps 3 to 5. Give every land-use line a class from the manual
    Codes and thresholds are from Rule Book Step 3 and FRD E8. Industry with goods or services unknown goes to step 5 with only that band's two classes.
 5. **Gemini shortlist** (`workbook_baseline`, `llm_call_id` on the class value): code picks the `CLASS_SHORTLIST_SIZE` (8, range 5–10) closest base classes by trigram similarity of the wording to `class_name` and `class_description` (`ix_coefficient_class_name`), from the RFP's rate-table version, without reserved or superseded classes. Gemini gets the wording, the line's quotes and each candidate's code, name and Details description, with no tools and JSON only, and returns `{ "classCode", "fits", "reason" }`. A code outside the shortlist is rejected (metric `class_outside_shortlist_total`), retried once, then treated as no fit.
 6. **No class fits** (`fits = false`, or rejected twice): the nearest class (Gemini's pick, else the top trigram candidate), `matched_by = 'workbook_baseline_nearest'`, flag `nearest_class` naming the class used (FR-CM-05).
-7. Wording that cannot be read at all: no class is invented; `rate_class_id = null`, flag `missing_value` "Class not found for this use. Set it with Fix." The line is left out of the calculation until mapped (FRD E8 failure case).
+7. Wording that cannot be read at all: no class is invented; `rate_class_id = null`, flag `missing_value` "Class not found for this use. Set it with Fix." The line is left out of the totals until mapped and the result is provisional (FRD E8 failure case, rule below).
 
 **After the class**
 8. Zone variant: `variant_for(version, manual, base_class_no, rfp.rate_zone, bedrooms_per_unit)`; Dubai and one-row classes need no zone. Never by suffix letter (W §8.1).
@@ -78,8 +78,8 @@ Pipeline stage E, steps 3 to 5. Give every land-use line a class from the manual
 
 | Ladder (`plan_b_ladder`) | Rungs |
 |---|---|
-| `gfa` | 1 GFA per use stated in a text document · 2 remainder of a stated total (B11 derived) · 3 area calculation sheet in the drawings, per use or A + B + C + D · 4 only a maximum or permissible GFA: use the maximum (assumed) · 5 plot area × FAR (assumed; 3,169 × 3.65 = 11,568 sqm) · 6 BUA − parking area (assumed); planning GFA (A + D) only: use it, flagged as understating trips · 7 nothing: **stop** |
-| `units` | 1 unit count by type in a text document · 2 unit schedule on the area calculation sheet · 3 floor-plan count, per floor × floors (B11), assumed · 4 unit mix or sizes in the brief, assumed · 5 Abu Dhabi apartments with only GFA: units = GFA ÷ 107, split 50/40/10, assumed · 6 villas or townhouses with only a plot schedule: one unit per villa plot · 7 nothing: **stop** |
+| `gfa` | 1 GFA per use stated in a text document · 2 remainder of a stated total (B11 derived) · 3 area calculation sheet in the drawings, per use or A + B + C + D · 4 only a maximum or permissible GFA: use the maximum (assumed) · 5 plot area × FAR (assumed; 3,169 × 3.65 = 11,568 sqm) · 6 BUA − parking area (assumed); planning GFA (A + D) only: use it, flagged as understating trips · 7 nothing: **missing information flag** `no_gfa_or_units` |
+| `units` | 1 unit count by type in a text document · 2 unit schedule on the area calculation sheet · 3 floor-plan count, per floor × floors (B11), assumed · 4 unit mix or sizes in the brief, assumed · 5 Abu Dhabi apartments with only GFA: units = GFA ÷ 107, split 50/40/10, assumed · 6 villas or townhouses with only a plot schedule: one unit per villa plot · 7 nothing: **missing information flag** `no_gfa_or_units` |
 | `bedrooms` | 1 from the typology (maid, guest, driver rooms excluded) · 2 only unit counts: villa 5, townhouse 3, assumed |
 | `students` | 1 design capacity (approved TIS, licence, client figure; never enrolment) · 2 Abu Dhabi only: GFA ÷ 10 (school), ÷ 6 (nursery, kindergarten), assumed. Never from classrooms. Dubai schools are by GFA |
 | `doctors` | 1 stated · 2 consulting rooms on the layout, assumed · 3 GFA ÷ 60, assumed |
@@ -87,12 +87,12 @@ Pipeline stage E, steps 3 to 5. Give every land-use line a class from the manual
 | `ratio` | Rooms (GFA ÷ 60 for 3-star and below, ÷ 90 for 4-star and above), keys (÷ 110), seats (÷ 3, or chairs counted on the layout), beds (÷ 150): rung 1 stated, 2 counted on drawings, 3 ratio; rungs 2–3 assumed |
 
 17. Splitting a total with no use mix: ground-floor retail in a residential tower gets 5% of the total GFA, or the RFP's cap ("not to exceed 5%") as the worst case, assumed and flagged; a mall takes the whole GFA unless the RFP shows a split (Rule Book Step 5).
-18. Plot-level figures (rungs 4 and 5) go to the one line still without GFA after the stated lines are taken off. More than one line still without a figure: each of them stops with `no_gfa_or_units`. Open: reported.
+18. Plot-level figures (rungs 4 and 5) go to the one line still without GFA after the stated lines are taken off. More than one line still without a figure: each of them gets a `no_gfa_or_units` flag. Open: reported.
 19. Ratios and defaults come from the setting `plan_b_ratios`, never code (W §8.4). Keys read: `abuDhabiMix { studio1Bed, twoBed, threePlus }` (edited on S15a), `apartmentGfaPerUnit { studio1Bed, twoBed, threePlus, average }`, `podiumRetailPct`, `sqmPerStudent { school, nursery }`, `sqmPerRoom { hotel3StarAndBelow, hotel4StarAndAbove, hotelApartmentKey }`, `sqmPerSeat`, `sqmPerBed`, `sqmPerDoctor`, `bedroomsWhenOnlyUnits { villa, townhouse }`. B04 seeds them with the Rule Book values.
 20. Every derived or assumed quantity is a `field_value` with `field_value_input` rows for its inputs and a `derivation_explanation` ("GFA 21,400 sqm ÷ 107 = 200 units; 50% studio/1BR = 100"). Multiplications and divisions use `Decimal`; unit counts are not rounded (the workbook keeps decimals on lines).
 21. Flag `plan_b_assumption` when the GFA rung is 4 or lower, the units rung 3 or lower, or any assumed bedroom, student, doctor or ratio value (W §10.1, Rule Book Step 7).
 
-**The five early stops (FR-QR-03, FR-JD-05, FQ9).** Each is a `review_item` with `kind = 'missing_input'`, `field_key` = the missing line field, `resumes_at_step = 4` (step 1 for the manual), the line and development set. The development gets no totals (`result.totals = null`), and B06b sets status `needs_input`. Other developments still calculate. No other missing quantity stops the run (AC-QR-03).
+**Missing information (FRD 1.1 FR-QR-03, AC-QR-03).** The run never stops. Each gap is one blocking `review_item` with `kind = 'missing_input'`, its specific `reason`, `field_key` = the missing line field, `resumes_at_step = 4`, the line and development set. The line keeps `no_of_units = null` (or `rate_class_id = null`), so B05 gets only the other lines (B05 takes lines with class and quantity set). The totals and the level are calculated from the remaining lines and marked provisional: B05 stores `calculation.is_provisional = true`, and B13a returns `result.provisional` and `result.leftOut` (B13a rule 5). Other developments calculate as usual. The engineer gives the value with Fix (B13b); the RFP recalculates from step 4 and the flag closes as Fixed. No other missing quantity raises this flag (AC-QR-03).
 
 | Reason | When |
 |---|---|
@@ -100,7 +100,9 @@ Pipeline stage E, steps 3 to 5. Give every land-use line a class from the manual
 | `bua_without_parking` | Only BUA, with no parking area shown and no planning GFA |
 | `marina_without_berths` | A marina line with no berth count |
 | `dubai_hotel_rooms_only` | Dubai manual, hotel class (411–414, 421) with only rooms or keys |
-| `no_default_manual` | Raised by B12a, step 1 |
+| `missing_value` | A class that cannot be found (rule 7), or another value the line needs that no rung gives |
+
+`no_default_manual` (B12a, step 1) is the one exception: that development gets no trips and no level until the flag is resolved.
 
 **Client TG table (W §8.5).** For each fact group from a `client_tg_table` page, one `client_tg_line` (`line_no`, `client_line_text`, `client_class_code`, `client_quantity`, `field_value_id`). Match it to our line by plot, use family and wording similarity:
 - `same`: our class and quantity agree (B11 tolerance);
@@ -138,7 +140,7 @@ None. Service functions:
 - Shortlist calls retry through B09; if they still fail, the line gets the nearest class and the `nearest_class` flag, so the run continues.
 
 ## Errors
-None of its own. Stops are `missing_input` items. B09's `COST_CAP_REACHED` fails the stage with B09's message.
+None of its own. Missing information is a `missing_input` flag, not an error. B09's `COST_CAP_REACHED` fails the stage with B09's message.
 
 | Class | HTTP | Code | Message |
 |---|---|---|---|
@@ -146,19 +148,19 @@ None of its own. Stops are `missing_input` items. B09's `COST_CAP_REACHED` fails
 
 ## Security and audit
 - Worker only; scoped by `rfp_id`. The shortlist prompt holds wording and quotes of one RFP and reference descriptions.
-- `audit_entry` per line: class and what set it (alias, rule version, special case, model, nearest), quantity with basis, ladder and rung (FRD E8 and E9 data); each stop with its reason.
+- `audit_entry` per line: class and what set it (alias, rule version, special case, model, nearest), quantity with basis, ladder and rung (FRD E8 and E9 data); each missing information flag with its reason and the line left out.
 - Never logged: wordings, quotes, quantities.
 
 ## Scale and performance
 - 3 to 30 lines; 0 to 10 shortlist calls. Under 60 seconds at 50 pages. The trigram query uses `ix_coefficient_class_name`; aliases `ix_land_use_alias_manual_id_wording_normalized`.
 
 ## Observability
-- Logs: `rulebook.step3.done` (`rfp_id`, `job_id`, `request_id`, lines by `matched_by`, judgement calls, nearest), `rulebook.step45.done` (rungs used, stops by reason).
-- Metrics: `class_matched_total{matched_by}`, `class_outside_shortlist_total`, `plan_b_rung_total{ladder,rung}`, `rulebook_stops_total{reason}`, `client_tg_result_total{result}`.
+- Logs: `rulebook.step3.done` (`rfp_id`, `job_id`, `request_id`, lines by `matched_by`, judgement calls, nearest), `rulebook.step45.done` (rungs used, missing information by reason, lines left out).
+- Metrics: `class_matched_total{matched_by}`, `class_outside_shortlist_total`, `plan_b_rung_total{ladder,rung}`, `missing_input_raised_total{reason}`, `client_tg_result_total{result}`.
 
 ## Tests
 - **Unit:** every row of the special-case table, both manuals; industry bands at 7,500 and 20,000; villa at 800 sqm; each ladder rung including 512,362 − 2,185 and 3,169 × 3.65; GFA ÷ 107 with the 50/40/10 split; settings change the ratios; superseded 711 → 701.
-- **Integration:** a shortlist answer outside the list is rejected and the line flagged `nearest_class` (fake `InferenceClient`); a residents-only gym is excluded but listed; each stop writes one `missing_input` and leaves the other development calculated; Al Ain line in class 115 gets `zone_unclear` with the CBD variant as alt; a re-run keeps an engineer class.
+- **Integration:** a shortlist answer outside the list is rejected and the line flagged `nearest_class` (fake `InferenceClient`); a residents-only gym is excluded but listed; each gap writes one blocking `missing_input`, leaves that line out of the totals, marks the result provisional, and the run completes with the other lines and developments calculated; Al Ain line in class 115 gets `zone_unclear` with the CBD variant as alt; a re-run keeps an engineer class.
 
 | AC ID | Test |
 |---|---|
@@ -170,12 +172,12 @@ None of its own. Stops are `missing_input` items. B09's `COST_CAP_REACHED` fails
 | AC-CM-05 | `test_ac_cm_05_nearest_class`: no class fits, nearest used and flagged |
 | AC-QR-01 | `test_ac_qr_01_unit_from_sheet`: unit from the rate table; stated beats derived beats assumed |
 | AC-QR-02 | `test_ac_qr_02_ladder_rung`: missing GFA filled from rung 4, rung and assumption stored, flag raised |
-| AC-QR-03 | `test_ac_qr_03_four_stops`: each stop with its reason; no other gap stops |
+| AC-QR-03 | `test_ac_qr_03_four_missing_flags`: each of the four cases raises one flag with its specific reason, the run completes, and the result is provisional until the value is given; no other gap raises one |
 
 - **Fixtures:** lines and values built by code on invented developments; recorded shortlist answers; a client TG table fact set.
 
 ## Out of scope
-Trips and levels (B05). Flag payload, trip effects, Low flags (B13a). Assumption email items and replies (B14). Class and quantity changes (B13b). Dictionary and rule editing (B19, B16).
+Trips and levels (B05). Flag payload, trip effects, Low flags, `result.provisional` and `result.leftOut` (B13a). Assumption email items and replies (B14). Class and quantity changes (B13b). Dictionary and rule editing (B19, B16).
 
 ## Done
 - [ ] README §7 checklist

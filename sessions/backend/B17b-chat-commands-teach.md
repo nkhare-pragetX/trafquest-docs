@@ -8,7 +8,7 @@ Run the chat commands on the server: `/help`, `/source`, `/correct` and `/teach`
 ## FRD IDs and workflow sections
 - FRD E13: FR-CL-03 (server half: `/correct` and `/source` only inside an RFP), FR-CL-04, FR-CL-05 (server half), FR-CL-06, FR-CL-07, FR-CL-08 and FR-CL-09 (the chat reply; B16 writes the rule), FR-CL-11.
 - AC-CL-04, AC-CL-05, AC-CL-06, AC-CL-07, AC-CL-08 (chat reply), AC-CL-09 (chat reply), AC-CL-11.
-- W §11.3 (commands), §12.1 (sentence to rule), §12.3 (corrections, three-times suggestion), §2 "confirmations reset" reading, §18.2 (security).
+- W §11.3 (commands), §12.1 (sentence to rule), §12.3 (corrections, three-times suggestion), §18.2 (security). FRD 1.1 FR-CL-04: "confirmations reset" is now "the affected flags reopen and the RFP recalculates from the owning step" (B13b rule 1); Fix on a flag opens the chat with the flag context and `/correct` prefilled, and confirming closes the flag as Fixed.
 - README §5: FQ14 (context `{ rfpId, screen, flagId? }`, no sections).
 
 ## Depends on
@@ -39,7 +39,7 @@ Run the chat commands on the server: `/help`, `/source`, `/correct` and `/teach`
    - Without `valueId`: reply "Pick a value to open its source." with `card: { kind: 'source_pick' }`. The C03b card fills its buttons from the screen.
 5. **`/correct`** (FR-CL-04, AC-CL-04, W §12.3):
    - Without `correct`: reply "Pick the field, enter the new value and a note." with `card: { kind: 'correct_form', flagId }`. The fields come from the screen (C03b).
-   - With `correct: { fieldId, value, note, baseVersion, flagId? }`: `note` and `value` are required. Call `corrections.apply` with `channel = 'chat_correct'` and `chat_message_id` = the user message. Same service, same recalculation and audit as the change dialog. Only `correction.channel` and `driven_by` (`chat_correction` instead of `engineer_override`) differ.
+   - With `correct: { fieldId, value, note, baseVersion, flagId?, basis? }`: `note` and `value` are required. Call `corrections.apply` with `channel = 'chat_correct'` and `chat_message_id` = the user message. Same service, same recalculation and audit as the change dialog. Only `correction.channel` and `driven_by` (`chat_correction` instead of `engineer_override`) differ.
    - Reply text (C03b, S06b): "Corrected for this RFP only, with your note. The RFP recalculated from the owning step. To use this on future RFPs, type /teach." With `flagId`, prefix "Flag closed as Fixed. ".
    - `card: { kind: 'correction', field, newValue, review, nextFlagId }` (`review` is the S06a payload).
    - Nothing changes later RFPs (W §12.3).
@@ -90,7 +90,7 @@ Run the chat commands on the server: `/help`, `/source`, `/correct` and `/teach`
 `POST /chat/threads/{threadId}/messages` (B17a owns the route; this session owns the command branch).
 
 - **Request:** `{ text, context: { rfpId?, screen, flagId? }, correct?, teach?, source? }`. At most one structured part, and it must match the command in `text`.
-  - `correct`: `{ fieldId, value, note, baseVersion, flagId? }`
+  - `correct`: `{ fieldId, value, note, baseVersion, flagId?, basis? }` (`basis` passed to B13b: `engineer_entry` default or `professional_figure`)
   - `teach`: `{ stage, type, when, then, scope: { kind: 'all_rfps' | 'manual' | 'development', manualId?, developmentId? }, alsoCorrectRfpId?, ruleId?, baseVersion? }`
   - `source`: `{ valueId }`
 - **Response 201:** the agent reply message in the B17a shape, plus `card` (shapes in Rules 4–9).

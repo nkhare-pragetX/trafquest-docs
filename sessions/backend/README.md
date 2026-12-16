@@ -11,7 +11,7 @@ All paths are from `trafquest-docs/`.
 | Source | Use it for |
 |---|---|
 | `workflow/TG_WORKFLOW.md` (v0.2, 15 December 2026) | How the platform works end to end, which tool does each step, and the session plan (§19.2). Sessions cite it as "W §n". |
-| `Business_documents/TrafQuest Trip-Gen FRD.docx` | Exact requirements: FR-/AC-/NFR- IDs, CR-01 (ZIP) and CR-02 (XLSX). **The FRD wins** wherever the workflow does not mark a point [Decided]. |
+| `Business_documents/TrafQuest Trip-Gen FRD V2.pdf` (FRD 1.1, 15 December 2026) | Exact requirements: FR-/AC-/NFR- IDs, CR-01 (ZIP) and CR-02 (XLSX). **The FRD wins** wherever the workflow does not mark a point [Decided]. FRD 1.1 replaces the earlier `TrafQuest Trip-Gen FRD.docx`; what it changed is listed under "FRD 1.1" in §5. |
 | `Business_documents/TG Rule Book (1).md.pdf` | The engineer's method: manual per emirate, structure, class matching, Plan B ladders, study levels, flags. |
 | `Rate_sheet/Dubai_TG_Sheet.xlsx`, `Rate_sheet/AD TG Sheet.xlsx` | The only source of classes, units, conversion factors and rates, and the expected answers for the calculation tests. Never invent a rate. |
 | `database/TrafQuest_DB_Design_v2.xlsx`, `database/TrafQuest_DB_ERD.md` | Column types, nullability, checks, indexes and enums. B02a/B02b apply W §19.1 to it (§4 below). |
@@ -41,7 +41,7 @@ Status values: Not started · In progress · Done · **Blocked** (waits on an op
 | 13 | [B10b Check facts and score confidence](B10b-check-and-score.md) | `feature/be-b10b-check-score` | B10a | Not started |
 | 14 | [B11 Merge facts into land-use lines](B11-merge-lines.md) | `feature/be-b11-merge-lines` | B10b (start on hand-written facts after B02b) | Not started |
 | 15 | [B12a Rule book steps 1 and 2: manual, zone, structure, grouping](B12a-jurisdiction-structure.md) | `feature/be-b12a-jurisdiction` | B04, B11 | Not started |
-| 16 | [B12b Rule book steps 3 to 5: class, quantity, Plan B, early stops](B12b-class-quantity.md) | `feature/be-b12b-class-quantity` | B12a | Not started |
+| 16 | [B12b Rule book steps 3 to 5: class, quantity, Plan B, missing information](B12b-class-quantity.md) | `feature/be-b12b-class-quantity` | B12a | Not started |
 | 17 | [B13a Flags and the review payload](B13a-flags-review.md) | `feature/be-b13a-flags-review` | B05, B12b | Not started |
 | 18 | [B13b Corrections, overrides and recalculation](B13b-corrections-recalc.md) | `feature/be-b13b-corrections` | B13a | Not started |
 | 19 | [B14 Missing information, email drafts, client reply](B14-missing-info-emails.md) | `feature/be-b14-missing-info-emails` | B13a | Not started |
@@ -74,13 +74,13 @@ Status values: Not started · In progress · Done · **Blocked** (waits on an op
 | B02 | B02a + B02b | 68 tables, about 70 enums and 190 indexes are too much for one PR. B02a holds the tables the early sessions need. B02b adds the pipeline tables and the foreign keys from B02a tables to them. |
 | B06 | B06a + B06b | Storage and upload (S02b, S03) are separate from the job queue and the pipeline runner (S04). The runner is the part every later stage plugs into, and W §19.2 gave it no home. |
 | B10 | B10a + B10b | Calling Gemini (pages, prompts, JSON) and checking facts in code (quote match, OCR mismatch, confidence) are each a PR. B10b can be tested with recorded model answers. |
-| B12 | B12a + B12b | Steps 1–2 (jurisdiction, structure, grouping) and steps 3–5 (class, quantity, Plan B, early stops) are separate rule-book areas with their own tests. |
+| B12 | B12a + B12b | Steps 1–2 (jurisdiction, structure, grouping) and steps 3–5 (class, quantity, Plan B, missing information) are separate rule-book areas with their own tests. |
 | B13 | B13a + B13b | The flag engine and the S06 payload come first, so the frontend can integrate. Corrections, overrides and recalculate-from-step build on them. |
 | B17 | B17a + B17b | Answers and search (read-only) are separate from commands that write (`/correct`, `/teach`). |
 | B21 | B21a + B21b | The audit export is a job with its own file format, used from two screens. |
 | B04 | also seeds emirates, manuals, study levels, settings defaults, the CBD list and location exceptions | B05 and B12a need this data before the Admin sessions exist. The Admin sessions add editing. |
 | B15 | also loads the TrafQuest templates as seed data | As W §19.2 says, so B15 does not wait for the B20 screens. |
-| B14 | builds missing information as flags | Frontend Q9: the design has no Needs input screen (see FQ9). |
+| B14 | builds missing information as flags | FRD 1.1 E9: missing information is a flag and the run never stops (FQ9). |
 | none | B24 Deployment proposed, not written | No session owned the container images, the deploy pipeline or backup automation (BQ29). Write it when the hosting is set up. |
 
 ## 3. Conventions for every session
@@ -225,14 +225,16 @@ LibreOffice (DOCX to PDF, XLSX recalculation) is a system package in the worker 
 2. **`field_value_source`**: adds `sheet_name` and `cell_ref`, and makes `page_no` nullable. A check requires a page or a cell when a document is set (B02b).
 3. **`source_document`**:
    - Adds `folder_path` (CR-01), `format` (`pdf`, `scanned_pdf`, `docx`, `xlsx`, `zip`, `other`) and `sha256_duplicate_of_id`.
-   - Adds `read_state` (`not_checked`, `read`, `not_read`) and `not_read_reason`. The reason is one of `unsupported_type`, `dwg`, `password_protected`, `corrupt`, `hidden_sheet`, `no_table`, `protected_workbook`, `low_confidence_page` or `duplicate`.
+   - Adds `read_state` (`not_checked`, `read`, `not_read`) and `not_read_reason`. The reason is one of `unsupported_type`, `password_protected`, `corrupt`, `hidden_sheet`, `no_table`, `protected_workbook`, `low_confidence_page` or `duplicate`.
    - Adds `uploaded` to `document_status` (B02a).
+   - The API shows each document as `accepted` (`read`), `corrupted` (`not_read`/`corrupt`) or `skipped` (any other reason), as the FRD 1.1 processing screen does.
 4. **`review_section_state` is dropped.** Confirmations no longer exist (W §2), and the design has no sections (FQ14). `review_item.section_no` stays nullable, for the audit export.
 5. **`study_level_band`**: the lower limit is included and the upper limit is not (`lower_inclusive`, `upper_exclusive`, with a check) (FR-LV-01) (B02a).
 6. **New table `search_chunk`**, with a `vector(768)` column and a `tsvector` column (B02b).
-7. **`review_reason` enum** adds `possible_duplicate`, `ocr_mismatch`, `zone_unclear`, `structure_unclear`, `unread_file`, `superseded_class` and `missing_value` (B02b).
+7. **`review_reason` enum** adds `possible_duplicate`, `ocr_mismatch`, `zone_unclear`, `structure_unclear`, `skipped_document`, `corrupted_document`, `superseded_class` and `missing_value` (B02b).
 8. **Columns checked against W §13–16:**
-   - `rfp_status` adds `uploaded` (BQ1).
+   - `rfp_status` is replaced by the eight FRD 1.1 statuses: `uploaded`, `processing`, `processing_failed`, `flags_to_review`, `generate_proposal`, `approval_required`, `approved`, `closed` (FQ8).
+   - `rfp.remind_on` is dropped (FRD 1.1 removed "keep waiting" and the reminder, BQ6).
    - `auth_session` adds `keep_signed_in` (FQ15).
    - `background_job` adds `request_id` and `stage_checkpoint` (jsonb).
    - `rfp` adds `processing_run_no`.
@@ -260,7 +262,7 @@ LibreOffice (DOCX to PDF, XLSX recalculation) is a system package in the worker 
 | Admin | `study_level_scheme` | Level schemes (Dubai/Sharjah, Abu Dhabi, RAK) | B02a | B04 |
 | Admin | `study_level_scheme_version` | Versions of a scheme's bands | B02a | B04 |
 | Admin | `study_level_band` | One level and its range | B02a | B04 |
-| Admin | `location_exception` | Emirate overrides and rate-zone rows (CBD list) | B02a | B19 (seeded in B04) |
+| Admin | `location_exception` | Emirate overrides and the CBD sector list | B02a | B19 (seeded in B04) |
 | Admin | `land_use_alias` | Dictionary: wording to class, per manual | B02a | B19 |
 | Admin | `emirate_onboarding` | Onboarding attempts | B02a | B19 |
 | Admin | `setting` | Versioned settings | B02a | B20 (defaults seeded in B04) |
@@ -359,37 +361,45 @@ IDs:
 
 Every question has a default that the backend builds behind the §6 API, so a later answer changes a service, not the contract. A session is **Blocked** only where no safe default exists.
 
+**FRD 1.1 (15 December 2026)** answered or confirmed these: FQ8, FQ9, FQ10, FQ11, FQ14, W5, W12 (partly), W13, BQ1, BQ2, BQ6, BQ22, BQ23, BQ27, BQ28. Four answers changed the earlier default:
+- FQ9: missing information no longer stops the run; the line is left out and the result is provisional.
+- BQ2: a document added after a calculation re-runs it automatically.
+- BQ6: no reminder; `remind_on` is dropped.
+- BQ23: a professional figure gets no fee clause; only a kept assumption does.
+
+It also made skipped and corrupted documents blocking flags (resolved by a readable copy or Keep), and removed the S07 screen and the `generation_failed` status. Its "Open question / trade-off" notes were deleted, not answered, so the other questions below stay open.
+
 | ID | Question | Build this until answered | Sessions |
 |---|---|---|---|
 | W1 | Which areas of Al Ain are CBD? | Al Ain non-CBD. Flag `zone_unclear` only for classes 114, 115, 123, 235, 311, 312, 313, 321, 322, with trips shown with both rates | B04, B12a, B13a |
 | W2 | Is "Others" in the AD TG sheet the Al Dhafra rate set? | Yes | B04, B12a |
 | W3 | Podium retail: rule book 116/115, FRD 112 | FRD 112, flagged, with trips both ways. Shops with their own street access stay 116 (Dubai) or 115 (Abu Dhabi) | B12b, B13a |
 | W4 | Fast food and cafés in Abu Dhabi: 123 or 122 | FRD 122; flag clear fast food and drive-through | B12b |
-| W5 | PNG and JPG uploads? | No. Images inside accepted files are read | B06a |
+| W5 | PNG and JPG uploads? | **Answered (FRD 1.1 FR-WS-02):** no. Any type other than PDF, scanned PDF, DOCX, XLSX and ZIP is refused. Images inside accepted files are read | B06a |
 | W6 | Local (offline) mode? | Keep the `InferenceClient` and `Storage` interfaces; build cloud only. `local_fs` storage exists for development | B06a, B09, B20 |
 | W7 | Merge and split line actions have no screen | Build the API (B13b); frontend gap in §6 | B13b |
 | W8 | Do TrafQuest's Google Cloud terms meet NFR-05? | Invented files only; no real RFP goes to Gemini until confirmed | B09, B23 |
 | W9 | Fine-tuning left out in writing? | Do not build it | none |
 | W10 | Must a user change a password a colleague set? | No. `must_change_password` exists if the answer becomes yes | B03 |
 | W11 | Sign-in limits | 60 minutes idle; "Keep me signed in" 14 days; 5 failed tries in 15 minutes, then wait. All are settings | B03, B20 |
-| W12 | Revised client pack: same RFP or new? | Same RFP with a new revision while open; a new linked RFP once closed | B21a |
-| W13 | Where is the CBD list edited? | API `GET`/`PUT /cbd-sectors` (B19). The S12 design has "Edit the list" but no editor (FQ7) | B04, B19 |
+| W12 | Revised client pack: same RFP or new? | **Partly answered (FRD 1.1 E2):** a development holds several RFPs over time, so a resubmission is a new RFP under the same development, opened as a revision that carries the prior TIS forward and is marked against the original. A document added on the development page stays in the same RFP | B21a |
+| W13 | Where is the CBD list edited? | **Answered (FRD 1.1 A1):** in Admin beside the location exceptions, with a plot-number test that shows the sector read and the CBD result. API `GET`/`PUT /cbd-sectors` and `POST /cbd-sectors/test` (B19); the S12 editor is required | B04, B19 |
 | W14 | Parking on the TG sheet? | Calculate and store; do not print | B05, B15 |
 | FQ4 | Rate edits while an RFP is processing | **Decided (FRD FR-AD-09):** edit, import and publish return 423 `RATES_LOCKED` "Rate change is blocked till the current process is completed". "Processing" means a queued or running extraction, recalculation or output job (W §16.1) | B06b, B18 |
-| FQ8 | Status names: design labels vs FRD enum | The API returns `status` (FRD enum plus `uploaded`, BQ1) **and** `stage`, one of the eight design labels: `uploaded`, `processing`, `processing_failed`, `flags_to_review`, `generate_proposal`, `approval_required`, `approved`, `closed`. Mapping, in one function in B06b: `uploaded`→uploaded · `extracting`→processing · `extraction_failed`→processing_failed · `needs_input`, `awaiting_review`→flags_to_review · `ready_for_approval` with no ready proposal, and `generation_failed`→generate_proposal · `ready_for_approval` with a ready proposal→approval_required · `drafted`→approved · `closed`→closed. Filters on `GET /rfps` use `stage` | B02a, B06b, B15, B21a, B22 |
-| FQ9 | Missing information: FRD early stops and Needs input, or design flags with a provisional result? | Keep the FRD's stops: status `needs_input`, and no totals for the affected development (`result.totals = null`, `result.provisional = null`). Each gap is a `review_item` of kind `missing_input`, returned in the S06 flag list as a blocking flag with `kind: 'missing'`. The engineer fills it with Fix (`/corrections`), which is an engineer entry or professional figure with a required note. Skipped and corrupt files are `unread_file` flags (not blocking). The design's partial "provisional" total is **not** calculated (FR-AM rules). If the product owner picks the design, B14 only turns on a partial calculation that leaves out the missing line, and the payload already has `provisional` | B12b, B13a, B14 |
-| FQ10 | Accepted upload types | **Resolved:** PDF, scanned PDF, DOCX, XLSX, ZIP (100 MB). A lone DWG gets 415 with "Drawings (DWG) are not read. Attach a PDF export of the drawing."; inside a ZIP it is `not_read`/`dwg`. Password-protected files are `not_read`/`password_protected` (W §3.1) | B06a, B07, B08 |
-| FQ11 | S07 Generating: a screen or not? | Proceed returns 202 and S06 goes to S08 (design). Output progress and failure are in `GET /rfps/{id}/output` (`generation: { status, steps, attempt, maxAttempts, error }`). `GET /rfps/{id}/generation` and `/generation/retry` are built as thin aliases, so S07 can use them if it comes back | B15 |
+| FQ8 | Status names: design labels vs FRD enum | **Resolved (FRD 1.1 E2, data model):** the FRD statuses are now the eight design labels. `rfp.status` holds `uploaded`, `processing`, `processing_failed`, `flags_to_review`, `generate_proposal`, `approval_required`, `approved`, `closed`. The API returns `status` only (no `stage` field, no mapping function), and `GET /rfps` filters with `?status=`. A failed generation is not a status (FQ11) | B02a, B06b, B15, B21a, B22 |
+| FQ9 | Missing information: FRD early stops and Needs input, or design flags with a provisional result? | **Resolved (FRD 1.1 E9, FR-QR-03, NFR):** the design's way. The run never stops and there is no Needs input status. Each gap is a blocking `review_item` of kind `missing_input` (`kind: 'missing'`); the affected line is left out of the totals, and the totals and level are marked provisional (`result.provisional`, `result.leftOut[]`) until the engineer gives the value with Fix. Keep is not offered on a missing value. Exception: `no_default_manual` (and no emirate found, BQ16) gives no trips or level for that development until resolved. Skipped and corrupted files are blocking flags (`skipped_document`, `corrupted_document`) resolved by adding a readable copy or Keep | B12a, B12b, B13a, B14 |
+| FQ10 | Accepted upload types | **Resolved (FRD 1.1 FR-WS-02, CR-01):** PDF, scanned PDF, DOCX, XLSX, ZIP (100 MB). Any other type on its own gets 415 "This file type is not accepted. Upload PDF, DOCX, XLSX or ZIP files." There is no DWG-specific message. Inside a ZIP it is `skipped` (`unsupported_type`); password-protected files are `skipped` (`password_protected`) | B06a, B07, B08 |
+| FQ11 | S07 Generating: a screen or not? | **Resolved (FRD 1.1 E14):** no S07. Proceed returns 202 and the engineer lands on Output (S08). Progress, Cancel and failure with Retry are on the Output screen (S08.7), in `GET /rfps/{id}/output` (`generation: { status, steps, attempt, maxAttempts, error }`). The RFP stays `generate_proposal` after a failure. The `/generation` aliases are dropped | B15, B22 |
 | FQ12 | Overrides outside flags (emirate, manual, rate variant, class, grouping) | Build them in the one corrections service (FR-CL-04): jurisdiction fields through `POST /corrections` with a reason; grouping through `PUT /rfps/{id}/grouping` (FR-MD-06, FR-AC-05); include/exclude, merge and split through the line endpoints (W7); the level through `PUT /rfps/{id}/level` (FR-LV-03). These endpoints have no screen yet (§6 gaps) | B13b |
 | FQ13 | Admin details the design draws differently | Build the FRD:<br>- S10b diff lists affected RFPs with a count (FR-AD-03)<br>- publish is blocked on empty rates **or** an In share outside 0–1<br>- S12 and S13 saves are blocked on a taught-rule conflict (FR-AD-06)<br>- rule applications are returned as RFP links (AC-RU-05)<br>- the page confidence threshold is a setting (E3)<br>- dictionary entries can be edited and retired (`PATCH /dictionary/{id}`)<br><br>Extra fields are optional in responses, so the current screens still work | B18, B19, B20, B16 |
-| FQ14 | FRD text that assumes Review sections (chat header "section", low count per section, teach from the change dialog, "confirmations reset") | No sections in the API. `review_item.section_no` is kept for the audit export only. The chat context is `{ rfpId, screen, flagId? }`. "Confirmations reset" reads as "recalculate from the owning step" (W §2) | B13a, B17a, B17b |
+| FQ14 | FRD text that assumes Review sections (chat header "section", low count per section, teach from the change dialog, "confirmations reset") | **Resolved (FRD 1.1 E4, E13):** no sections. "Confirmations reset" is now "the affected flags reopen and the RFP recalculates from the owning step". Fix opens the chat with the flag context and `/correct` prefilled; confirming closes the flag as Fixed. The chat context is `{ rfpId, screen, flagId? }`. `review_item.section_no` is kept for the audit export only | B13a, B13b, B17a, B17b |
 | FQ15 | Keep me signed in | Supported: `POST /auth/login` accepts `keepSignedIn` (default `false`) | B03 |
-| BQ1 | Upload, then "Calculate trips" (design S03), or start reading at once (FRD E2, W §4)? | Design: `POST /rfps` stores the files with status `uploaded`. `POST /rfps/{id}/processing` starts the pipeline. Uploading a whole pack and then reviewing the file list before spending AI cost is safer | B02a, B06a, B06b |
-| BQ2 | Late document: read at once (W §4, §7.7) or "when you calculate trips" (design S03.1)? | Design timing, workflow scope. An added document waits as `uploaded`. The next `POST /processing` runs stages A–C for the new documents only, then D–G for the whole RFP. Corrections are never overwritten (W §7.7) | B06a, B06b, B11 |
-| BQ3 | Remove a document, edit RFP details (S03): not in the FRD | Remove only while the document is `uploaded` (never processed), audited. Edit reference, client and development name while the status is before `drafted`, audited, with `baseVersion` | B06a, B21a |
+| BQ1 | Upload, then "Calculate trips" (design S03), or start reading at once? | **Answered (FRD 1.1 FR-WS-04):** processing starts only on Calculate trips. `POST /rfps` stores the files with status `uploaded`; `POST /rfps/{id}/processing` starts the pipeline | B02a, B06a, B06b |
+| BQ2 | Late document: read at once or "when you calculate trips"? | **Answered (FRD 1.1 FR-WS-05, AC-WS-05):** a document added before any calculation waits as `uploaded` for Calculate trips. A document added after a calculation is read and the calculation re-runs automatically (the add request enqueues the run), re-flagging only the affected fields. Corrections are never overwritten (W §7.7) | B06a, B06b, B11 |
+| BQ3 | Remove a document, edit RFP details (S03): not in the FRD | Remove only while the document is `uploaded` (never processed), audited. Edit reference, client and development name while the status is before `approved`, audited, with `baseVersion` | B06a, B21a |
 | BQ4 | ZIP upload by signed URL (W §4 step 2) or multipart through the API (frontend S02b)? | Multipart streamed to `Storage` with a 100 MB limit, checked while streaming. It works the same in cloud and local mode, and S02b gets upload progress. Signed URLs are a later optimisation | B06a |
 | BQ5 | Audit export: direct download (frontend) or job (W "long work is a job")? | Job: `POST` returns 202 `{ exportId }`; `GET /exports/{exportId}` shows status, and `GET /exports/{exportId}/file` downloads. S02a and S08a show a short "Preparing…" state, then download | B21b |
-| BQ6 | Who may set a reminder date ("remind me on", W §14.2)? The design has no control | Store `rfp.remind_on` through `PATCH /rfps/{id}`; no screen yet (§6 gaps) | B21a |
+| BQ6 | Who may set a reminder date ("remind me on")? | **Answered (FRD 1.1 E12):** nobody. "Keep waiting" and the in-app reminder are removed; `rfp.remind_on` is dropped | none |
 | BQ7 | One `baseVersion` per RFP or per value? | One per RFP (`rfp.lock_version`), as every frontend write sends one `baseVersion` | B13a, B13b |
 | BQ8 | Data kept how long? (sessions, sign-in attempts 90 days, health checks 30 days, page images, job rows) | DB design v2 periods. A daily cleanup job in B06b. RFP data is never purged automatically | B03, B06b, B20 |
 | BQ9 | Test set: TrafQuest must provide the 50 past RFPs and their verified trip numbers, and W8 must allow sending them to Gemini | **Blocked** for real runs. Build the harness, metrics and report on invented RFPs; the real data stays outside the repo | B23 |
@@ -399,22 +409,23 @@ Every question has a default that the backend builds behind the §6 API, so a la
 | BQ13 | Format of the onboarding "study levels" file (S11) | First sheet with columns `Level`, `From`, `To`; From included, To excluded | B19 |
 | BQ14 | RAK band edges: Rule Book "≤150 / 151–500" vs W §9 and FR-LV-01 (lower included) | W §9 and FR-LV-01 | B04, B05 |
 | BQ15 | The model part of the confidence score: the fact schema has no model certainty | 70 on the first valid answer, 50 after the JSON retry (config) | B10b, B23 |
-| BQ16 | No emirate found at all, or an Abu Dhabi place the zone resolver cannot place (AC-JD-03: never guess a zone) | No emirate: a blocking `missing_input` item "Emirate of the plot not found". No zone: Abu Dhabi City non-CBD, flagged `zone_unclear`, with trips shown both ways | B12a, B04 |
+| BQ16 | No emirate found at all, or an Abu Dhabi place the zone resolver cannot place (AC-JD-03: never guess a zone) | No emirate: a blocking flag "Emirate of the plot not found" and no trips for that development, as for `no_default_manual` (FRD 1.1). No zone: Abu Dhabi City non-CBD, flagged `zone_unclear`, with trips shown both ways | B12a, B04 |
 | BQ17 | When are ZIPs opened? S03 lists a ZIP's files before "Calculate trips" | A small `intake` job runs stage A right after upload. Upload refuses a corrupt, password-protected or too-large ZIP before anything is created (AC-ZP-05). Limits in config: 500 files, 1 GiB unpacked, compression ratio 100, 20 files per upload, 300 pages per PDF, 20,000 cells per sheet | B06a, B06b, B07, B08 |
 | BQ18 | Per-RFP AI cost cap | $2.00 in config (W §18.3); an Admin setting later if TrafQuest wants one | B09, B06b |
 | BQ19 | Narrowing a rule in a conflict: C05 sends only `{ action }` | The conflict carries `narrowOptions`; Narrow sends the chosen `scope`. Narrow is hidden when there is none | B16 (S16, C05) |
 | BQ20 | What counts as a rule clash, and when a new rule starts to apply | Clash: same stage, overlapping scope and When, different Then; reading hints never clash. Each RFP pins `rules_as_of` on its first rules read. A later rule changes it only through "Also correct this RFP now" | B16, B10a, B12a, B12b, B13b, B19 |
 | BQ21 | Several developments in one RFP on S06 and S08 | `result` shows the development with the highest governing figure, and `result.developments[]` lists all. S08 gets `tgSheet.sheets[]`, one per development | B13a, B15 (S06a, S08a) |
-| BQ22 | Several assumptions | One clarification email per revision lists them all. The `assumption` block adds `items[]` | B14 (S06c) |
-| BQ23 | Is Fix on a missing value an engineer entry or a professional figure (FR-AM fee clause)? | A professional figure (fee-basis clause) unless the request sends `basis: "engineer_entry"` | B13b, B14 (S06b, C03b) |
+| BQ22 | Several assumptions | **Confirmed (FRD 1.1 FR-AM-01):** one clarification email per revision names every missing value and assumption. The `assumption` block adds `items[]`. There is no separate needs-input email | B14 (S06c) |
+| BQ23 | Is Fix on a missing value an engineer entry or a professional figure? | **Answered (FRD 1.1 FR-AM-06/07):** no-reply choices are Keep the assumption (reason required; the fee-basis clause goes into the proposal), Fix with a professional figure and a reason (no clause), or Close as not quotable. Fix sends `basis: "engineer_entry"` or `"professional_figure"` | B13b, B14 (S06b, C03b) |
 | BQ24 | `output_approval.fee_amount` is required, but S08a has no fee field | The fee is a required placeholder `feeAmount` in the output fields. Approval is refused without it. The platform never calculates a fee | B15 (S08a) |
 | BQ25 | Wording of the fee-basis clause | Invented placeholder text until TrafQuest supplies it | B22, B15 |
 | BQ26 | TrafQuest's email and proposal templates are not in the sources | Invented email templates are seeded (B14, B15). No proposal template is seeded: one is uploaded on S14 | B14, B15, B20, B22 |
-| BQ27 | Closing an RFP at `uploaded` (S03) is not in W §14.1 | Allowed: `uploaded → closed`, with a reason | B06b, B21a |
-| BQ28 | A closed RFP that was never approved has no snapshot. S02a says "Frozen snapshot" for every closed row | It exports as a working copy. S02a's note must follow the row's `exportLabel` | B21b (S02a) |
+| BQ27 | Closing an RFP at `uploaded` (S03) | **Confirmed (FRD 1.1 FR-WS-04):** Close as not quotable is on the development page, so `uploaded → closed` is allowed, with a reason | B06b, B21a |
+| BQ28 | A closed RFP that was never approved has no snapshot | **Confirmed (FRD 1.1 FR-WS-06):** each file is labelled frozen snapshot after approval and working copy before it; S02a follows the row's `exportLabel`. Export is unavailable while `processing` or `processing_failed` | B21b (S02a) |
 | BQ29 | No session owns the container images (API, worker with LibreOffice) or the deploy pipeline | Add a session B24 "Deployment" when the hosting is set up (W §18.5). Until then each PR runs locally and in CI only | new B24 |
 | BQ30 | Backup retention (W §18.5 gives none) | 30 days of daily backups and 7 days of point-in-time recovery | B01 |
 | BQ31 | Metrics exporter needs `opentelemetry-sdk` and an exporter | B01 creates the instruments only. Choose the exporter with BQ29 | B01, B06b, B09 |
+| BQ32 | The CBD sector list. FRD 1.1 (FR-JD-03) says it is the rule book Step 1 table (ITC Circular 2024-TIS-0078), read by plot-number sector. Our rule book copy names areas instead (Abu Dhabi Island, Al Reem, Al Maryah, Saadiyat, Yas), and AC-JD-03 makes Yas YS1-C3d non-CBD | Seed only the sectors AC-JD-03 confirms as CBD (RT6, SE45_04, MZ46); every other sector is non-CBD until TrafQuest supplies the full table, which is then entered on S12. Real Abu Dhabi runs need the full table | B04, B12a, B19 |
 
 ## 6. API contract index
 
@@ -433,7 +444,7 @@ All paths are under `/api/v1`. "Frontend" lists the frontend sessions that call 
 | DELETE | `/users/{id}` | B03 | S15b |
 | GET | `/uploads/accepted-types` | B06a | S02b |
 | POST | `/rfps` (multipart: files, `developmentId`; revision fields) | B06a (new), B21a (revision) | S02b |
-| GET | `/rfps?stage=&q=&page=&pageSize=` | B21a | S02a |
+| GET | `/rfps?status=&q=&page=&pageSize=` | B21a | S02a |
 | GET | `/rfps/{id}` | B21a | S03, S05 |
 | PATCH | `/rfps/{id}` | B21a | S03 |
 | POST | `/rfps/{id}/close` | B21a | S03 |
@@ -469,10 +480,9 @@ All paths are under `/api/v1`. "Frontend" lists the frontend sessions that call 
 | PATCH | `/rfps/{id}/output/fields` | B15 | S08a |
 | POST | `/rfps/{id}/output/approve` | B15 | S08a |
 | POST | `/rfps/{id}/output/reopen` | B15 | S08a |
+| POST | `/rfps/{id}/output/retry` | B15 | S08a ("Try again" after a failed generation, FQ11) |
 | GET | `/rfps/{id}/output/files/{kind}` | B15 | S08a |
 | GET | `/rfps/{id}/output/email` | B15 | S08b |
-| GET | `/rfps/{id}/generation` | B15 | S07 (blocked, FQ11) |
-| POST | `/rfps/{id}/generation/retry` | B15 | S07 (blocked, FQ11) |
 | POST | `/rfps/{id}/output/proposal` | B22 | S08b |
 | GET | `/rfps/{id}/output/proposal` | B22 | S08b |
 | POST | `/rfps/{id}/output/proposal/cancel` | B22 | S08b |
@@ -523,7 +533,8 @@ All paths are under `/api/v1`. "Frontend" lists the frontend sessions that call 
 | PATCH | `/location-exceptions/{id}` | B19 | S12 |
 | POST | `/location-exceptions/test` | B19 | S12 |
 | GET | `/cbd-sectors` | B19 | S12 |
-| PUT | `/cbd-sectors` | B19 | S12 (editor not drawn, FQ7) |
+| PUT | `/cbd-sectors` | B19 | S12 (editor required, W13) |
+| POST | `/cbd-sectors/test` | B19 | S12 (plot-number test, W13) |
 | GET | `/dictionary` | B19 | S13 |
 | POST | `/dictionary` | B19 | S13 |
 | PATCH | `/dictionary/{id}` (edit or retire) | B19 | **gap** (FQ13) |
@@ -553,15 +564,14 @@ Path order: `/manuals/onboarding/...` is mounted before `/manuals/{id}`, and `{i
   - dictionary edit and retire (FQ13)
   - limit settings (FQ13, W11)
   - rule edit through `PUT /rules/{id}`
-  - `remind_on` through `PATCH /rfps/{id}` (BQ6)
 - **Shape changes the frontend must take** (each is also written in that frontend session's API section):
   - Audit export becomes a job (BQ5: S02a, S08a).
-  - `GET /rfps` filters by `stage`; rows carry `status`, `stage`, `development { id, name }`, `emirate`, `revision`, `remindOn`, `exportLabel` (FQ8, BQ28: S02a).
-  - `POST /rfps` returns 201 `{ id, reference, status, stage }`; revision fields `revisionOf`, `priorStudyId`, file `priorTis` (S02b).
+  - `GET /rfps` filters by `status` (the eight FRD 1.1 values); rows carry `status`, `development { id, name }`, `emirate`, `revision`, `exportLabel` (FQ8, BQ28: S02a).
+  - `POST /rfps` returns 201 `{ id, reference, status }`; revision fields `revisionOf`, `priorStudyId`, file `priorTis` (S02b).
   - `GET /rfps/{id}/documents` returns the paged envelope with `format`, `readState`, `notReadReason`, `canRemove`; `POST /processing` 409 `PIPELINE_RUNNING` carries `jobId` (S03).
-  - The S04 payload adds `stage`, `jobId`, `documents[].id`; `error` is `{ code, message }` (S04).
+  - The S04 payload adds `jobId`, `documents[].id` and marks each document `accepted`, `skipped` or `corrupted`; `error` is `{ code, message }` (S04).
   - The page image call returns `{ imageUrl, boxes }` with boxes as page fractions and takes `valueId` (C01). C02 values add optional `stated.folderPath`, `sheetName`, `cellRef`, `confidence.band`, `changedBy` (C01, C02).
-  - `GET /rfps/{id}/review`: flags carry `number`, `kind`, `reason`, `blocking`, `effect`, `fixField`; `result.totals` and `governing` can be null on a stop; adds `outOfDate`, `developments[]` (FQ9, BQ21: S06a, S06c).
+  - `GET /rfps/{id}/review`: flags carry `number`, `kind`, `reason`, `blocking`, `effect`, `fixField`; `result.provisional` and `result.leftOut[]` when a value is missing, and `result.totals`/`governing` are null only for a `no_default_manual` development; adds `outOfDate`, `developments[]` (FQ9, BQ21: S06a, S06c).
   - Change endpoints (corrections, choice, keep, reopen, grouping, lines, level, replies) return `{ review, nextFlagId }` plus `recalculatedFromStep` and `jobId` (200, or 202 while recalculating) (S06a, S06b, C03b).
   - Proceed returns `{ next, jobId, snapshotId }`; `GATE_FAILED` details `{ reason, blockers }` (S06d).
   - Output: `tgSheet.sheets[]`, required `feeAmount`, PATCH returns `version` (BQ21, BQ24: S08a).
@@ -569,7 +579,7 @@ Path order: `/manuals/onboarding/...` is mounted before `/manuals/{id}`, and `{i
   - Users list is paged with `lockVersion`; create needs `passwordConfirm`; edit and delete send `baseVersion`; user shape uses `fullName` (S15b, F05).
   - Rules: restore sends `baseVersion`; Narrow sends `scope` (BQ19); the C03c teach save sends `whenParams`, `thenParams`, `chatMessageId`, and uses `PUT /rules/{id}` for an existing rule (S16, S17, C05, C03c).
   - Rates: import is a job polled with the new GET; the diff adds `blockReasons` and `affectedRfps`; the Abu Dhabi variant is `appliesToZones` (S10a, S10b).
-  - Onboarding check is a job polled with `GET /manuals/onboarding/{id}` (S11). Location exceptions and the CBD list are areas with a zone, `overlaps` is a list (S12). The dictionary needs `manualId`; the taught-rule filter is `affects=wording_to_class` (S13).
+  - Onboarding check is a job polled with `GET /manuals/onboarding/{id}` (S11). Location exceptions are areas with a zone and the CBD list holds plot-number sectors (W13, BQ32); `overlaps` is a list; the plot-number test is `POST /cbd-sectors/test` → `{ sector, isCbd, readable }` (S12). The dictionary needs `manualId`; the taught-rule filter is `affects=wording_to_class` (S13).
 ## 7. Standard done checklist (applies to every session)
 
 - [ ] Branch cut from `develop` with the name in §2; PR into `develop` with the PR template filled in

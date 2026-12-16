@@ -24,13 +24,14 @@ Two buttons switch the panel: "New RFP" and "Revision or re-quote".
    - Drop zone "Drop RFP files here" with the hint "PDF, scanned PDF, DOCX, XLSX, or the whole pack as one ZIP up to 100 MB. Zips open into their files." and the button "Choose files" (F02 `DropZone`).
    - Chosen files as chips; a ZIP chip shows its file count ("{name}.zip: 6 files") and its files with folder paths ("Letters/Land_Use_Letter.pdf", "Plans/Affection_Plan.pdf"). Note under the chips: "Files are checked when you calculate trips: each one is shown as accepted, skipped or corrupted then."
    - "Development (find or create)" combobox, placeholder "Type a development name"; button "Upload and create development".
-   - Accepted types are the FRD list (E2, CR-01, CR-02): PDF, scanned PDF, DOCX, XLSX and ZIP. The design hint names the same list.
+   - Accepted types are the FRD 1.1 list (FR-WS-02, CR-01, CR-02): PDF, scanned PDF, DOCX, XLSX and ZIP. The design hint names the same list.
 2. **S02.1 Uploading**: progress block "Uploading {n} files to {development}" with "{pct} percent" and a bar. When done, status (`role="status"`): "**Uploaded.** {reference} {RFP name} is ready. Open it to check the documents and calculate trips." with the link "Open development" (S03). Move to S03 automatically only if the user has not interacted (S00: "the new development opens when done"); otherwise keep the link.
 3. **Revision or re-quote** (S02.2, S02.3):
    - "Development" select; "Prior TIS or MIS" select with "{TIS reference} (on the platform)" options and "Not on the platform".
    - On the platform (S02.2): note "Existing GFA is read from the prior study's snapshot."
    - Not on the platform (S02.3): text "Upload the old TIS PDF. It is classified as the prior TIS and its existing GFA is flagged for your check." and button "Upload old TIS PDF".
    - Button "Create revision RFP"; success toast "Revision development created. Open it to calculate trips."
+   - A revised or resubmitted client pack is always a new RFP under the same development, carrying the prior TIS forward and marked against the original (FRD 1.1 E2, AC-WS-05).
 
 ## API (proposed)
 | Method | Path | Use |
@@ -43,7 +44,7 @@ Two buttons switch the panel: "New RFP" and "Revision or re-quote".
 | POST | `/rfps` with `revisionOf` | Revision or re-quote: `{ developmentId, priorStudyId }` or multipart with the old TIS PDF (agree with the backend) |
 | GET | `/uploads/accepted-types` | Accepted types and limits for the hint and checks |
 
-**Backend contract (backend README §6):** Files go as multipart to `POST /rfps` (no signed URL, BQ4); 201 `{ id, reference, status, stage }`, status `uploaded` (BQ1). Revisions are multipart too: `revisionOf`, `priorStudyId` or the file `priorTis`. `GET /uploads/accepted-types` returns `{ extensions, mimeTypes, maxFileBytes, maxFiles, hint, dwgMessage }`. A lone DWG, XLS or DOC gets 415 with the accepted-formats message. Backend: B06a, B21a.
+**Backend contract (backend README §6):** Files go as multipart to `POST /rfps` (no signed URL, BQ4); 201 `{ id, reference, status }`, status `uploaded` (BQ1). Revisions are multipart too: `revisionOf`, `priorStudyId` or the file `priorTis`. `GET /uploads/accepted-types` returns `{ extensions, mimeTypes, maxFileBytes, maxFiles, hint }`. Any other type uploaded on its own (DWG, XLS, DOC and so on) gets 415 `FILE_TYPE_REJECTED` with the accepted-formats message (FQ10). Backend: B06a, B21a.
 
 ## Mock data
 Invented developments "Example Harbour", "Sample Gardens"; an invented pack "Example_Pack.zip" with six files in folders (a PDF letter, an XLSX area schedule, a PDF brief, a scanned PDF plan, a password-protected PDF, a PDF that cannot be opened); one prior study on the platform.
@@ -57,7 +58,7 @@ Invented developments "Example Harbour", "Sample Gardens"; an invented pack "Exa
 ## Validation
 - At least one file and a development.
 - A ZIP over 100 MB is refused in the browser before transfer: "This zip is larger than 100 MB." The server still checks.
-- A DWG on its own is refused (FRD E2, CR-01; the design no longer draws DWG, so the text is ours): "Drawings (DWG) are not read. Attach a PDF export of the drawing." A DWG inside a ZIP is accepted here and shown as skipped in S03/S04.
+- A file of any other type uploaded on its own is refused (FRD 1.1 FR-WS-02, CR-01): "This file type is not accepted. Upload PDF, DOCX, XLSX or ZIP files." The browser checks the extension against `/uploads/accepted-types` and shows the same text; the server's 415 has the final say. A file of another type inside a ZIP is accepted here and shown as skipped in S03/S04.
 - Revision: prior study (on platform) or old TIS PDF (not on platform) required.
 
 ## Accessibility
@@ -70,7 +71,7 @@ Invented developments "Example Harbour", "Sample Gardens"; an invented pack "Exa
 - S02: files and a new development post multipart; a ZIP chip lists its contents with folder paths.
 - S02.1: percentage advances; done shows "Uploaded." and "Open development" to S03.
 - S02.2 and S02.3: each path asks for the right inputs and shows its note; "Create revision RFP" posts and shows the toast.
-- A 140 MB zip is refused before upload; a DWG on its own is refused.
+- A 140 MB zip is refused before upload; a file of another type on its own (for example a DWG) is refused with the accepted-formats message.
 - "Upload and create development" without files shows "Add files first."
 
 ## Out of scope

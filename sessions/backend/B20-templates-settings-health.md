@@ -21,7 +21,7 @@ Engineers manage the output templates (upload a new version, see each placeholde
 | B06b | Procrastinate periodic task for the health check; daily cleanup job (BQ8, 30 days) |
 | B09 | `InferenceClient.health()`: a call that reaches the model without generating text. If B09 has no such method, B20 adds it to the interface and the fake |
 | B13a | `review.mark_for_recalculation(db, rfp_ids, reason)` (`review_item` kind `recalc`) |
-| B15 | Seeds the five TrafQuest templates (version 1, `published`) |
+| B15, B14 | Seed the four TrafQuest templates (version 1, `published`): the two TG sheets and the cover email (B15), the clarification email (B14) |
 | B16 | Counts for the summary only (`rule`, `rule_conflict`); B20 runs before or after B16, the counts return 0 while the tables are empty |
 
 ## Inputs and outputs
@@ -35,13 +35,13 @@ Engineers manage the output templates (upload a new version, see each placeholde
 
 ## Rules
 **Templates**
-1. Kinds are `tg_sheet`, `proposal`, `cover_email`, `clarification_email`, `needs_input_email` (W §16.5, `template_kind`).
-2. File per kind: `proposal` takes a DOCX, `tg_sheet` an XLSX, the three email kinds a UTF-8 `.txt` whose first line is `Subject: …`, then a blank line, then the body. Macro files (`.docm`, `.xlsm`) are refused. Files are opened as data only; no macro runs (W §18.2).
+1. Kinds are `tg_sheet`, `proposal`, `cover_email`, `clarification_email` (W §16.5, `template_kind`). There is no needs-input email (FRD 1.1 FR-AM-01, BQ22).
+2. File per kind: `proposal` takes a DOCX, `tg_sheet` an XLSX, the two email kinds a UTF-8 `.txt` whose first line is `Subject: …`, then a blank line, then the body. Macro files (`.docm`, `.xlsm`) are refused. Files are opened as data only; no macro runs (W §18.2).
 3. A placeholder is `{{ key }}` with a flat key (`[a-z_][a-z0-9_]*`). `{% for plot in plots %}` loops are allowed over list fields. Reading: DOCX with docxtpl `get_undeclared_template_variables()`; XLSX by scanning cell strings with openpyxl; email text with `jinja2.meta.find_undeclared_variables` on subject and body.
 4. Upload makes the next `version_no`. In one transaction: store the file through `Storage`, insert the version as `published`, set the previous published version to `retired`, read the placeholders. The partial unique index `ix_template_version_output_template_id` keeps one published version per template (W §16.5, S14.1). Old versions are never deleted; approved RFPs keep the version they used (FK `ON DELETE RESTRICT`).
 5. Mapping each placeholder (FR-OP-06): a key equal to a `fields()` key maps itself; otherwise the mapping of the same name in the previous version is carried over; otherwise it is `null` (unknown). `placeholder_check` is `passed` when every placeholder is mapped, else `has_unmapped`. Unknown placeholders block nothing; the engineer fills them on S08a, and generation leaves them empty (B15, B22).
 6. Mapping can be changed only on the published version. It changes `template_version.placeholders` and `placeholder_check`, and applies from the next generation.
-7. A new version marks affected RFPs: RFPs with status before `drafted` and not `closed` whose `generated_output`, `email_draft` or `proposal` used an older version of the same template get `review.mark_for_recalculation(db, ids, 'template_change')`. Approved RFPs are not touched (FR-OP-08, W §15.5).
+7. A new version marks affected RFPs: RFPs with status not `approved` and not `closed` whose `generated_output`, `email_draft` or `proposal` used an older version of the same template get `review.mark_for_recalculation(db, ids, 'template_change')`. Approved RFPs are not touched (FR-OP-08, W §15.5).
 8. Known fields (`fields.py`), each `{ key, label, source, locked }`. `source` is `snapshot` (B15 snapshot), `engineer` (S08a fields) or `system`. `locked` fields are numbers, codes or dates; B22 hides them from Gemini behind placeholders (W §15.3).
 
 | key | label | source | locked |
@@ -71,7 +71,7 @@ The TG sheet table rows are written by B15 in code, not through placeholders.
 | Limits | `session_idle_minutes` `{"minutes": 60}`, `session_keep_signed_in_days` `{"days": 14}`, `sign_in_rate_limit` `{"maxFailures": 5, "windowMinutes": 15}` | Whole numbers above zero (W11) | New sessions; the rate limit at once |
 
 - B20 owns these value shapes (`app/services/settings/keys.py`); B04 seeds with them. `accepted_file_types` is read by B06a and not edited here.
-- "Open RFPs" for a mark: status before `drafted`, not `closed`, with at least one `calculation` row. RFPs not yet calculated read the new value when stage F runs. The marks are written in the same transaction as the save.
+- "Open RFPs" for a mark: status not `approved`, not `closed`, with at least one `calculation` row. RFPs not yet calculated read the new value when stage F runs. The marks are written in the same transaction as the save.
 - `baseVersion` of a section is the sum of the current `version_no` of its keys. Versions only grow, so any save to any key changes it. The save locks the section's current rows (`SELECT … FOR UPDATE`), compares, then writes. `setting.lock_version` (README §4) is not needed by this scheme and stays 0.
 
 **Deployment and health** (FR-ST-06, W §18.5)
@@ -170,7 +170,7 @@ All paths under `/api/v1`, signed-in session required. Writes use the shared err
   - `fields()` keys are unique and valid placeholder names.
   - Health `detail` never contains the exception text.
 - **Integration (PostgreSQL):**
-  - PUT calculation writes one new row per changed key, flips `is_current`, writes `audit_entry`, and marks only open calculated RFPs (`uploaded`, `drafted`, `closed` untouched).
+  - PUT calculation writes one new row per changed key, flips `is_current`, writes `audit_entry`, and marks only open calculated RFPs (`uploaded`, `approved`, `closed` untouched).
   - Two saves with the same `baseVersion`: one 200, one 409 with the current values.
   - Upload a DOCX: version 2 `published`, version 1 `retired`, version 1 file still downloads; `newPlaceholders` correct; an open RFP with output from version 1 gets a `template_change` mark, an approved one does not.
   - Mapping PUT on a retired version gives 422.
