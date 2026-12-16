@@ -6,7 +6,7 @@
 One review-change service for every change an engineer makes to an RFP: a correction (Fix or `/correct`), a conflict choice, a jurisdiction or grouping override, line include, exclude, merge and split, and a level decision. Each change is saved on top of what the documents say, and the RFP recalculates from the step that owns the value, as a job, with no new AI reading.
 
 ## FRD IDs and workflow sections
-- FR-CL-04 (AC-CL-04: one review-change service), FR-CL-10 (correction beats rule, dictionary, baseline)
+- FR-CL-04 (AC-CL-04: one review-change service), FR-CL-10 (correction beats rule, dictionary, baseline), FR-DV-05 and AC-DV-05 (classification change, through rule 7)
 - FR-CM-04, FR-CM-06 (resolve a judgement-call flag by changing the class)
 - FR-LV-03, FR-LV-04 (AC-LV-03, AC-LV-04: the level changes only by an engineer decision with a reason)
 - FR-MD-06 (AC-MD-06), FR-AC-05 (AC-AC-05: grouping through an explicit action, recorded and recalculated)
@@ -84,7 +84,7 @@ Step 3 on a recalculation reuses each line's stored class decision. A split line
 - Merge two or more lines of the same development and option: a new line takes the first line's wording and class and the sum of quantities (same unit required); the merged lines are excluded with reason `engineer_excluded` and kept. Facts move to the new line (`fact.line_id`), so the Stage D check still finds one outcome per fact.
 - Split one line into 2 to 10 parts, each with a label and a quantity in the line's unit; the parts must add up to the line quantity within the W §7.4 tolerance (0.5 percent or 1 sqm). The parent is excluded and kept.
 
-**7. Grouping** (FR-MD-06, FR-AC-05). `grouping_choice` is one of `single_development`, `master_plan`, `separate_plots`, `existing_plus_proposed`. Sets `rfp.grouping_choice`, `grouping_confirmed_by`, `grouping_confirmed_at`; `rfp_development` rows are rebuilt by B12a Step 2 from the stored signals and plots.
+**7. Grouping** (FR-MD-06, FR-DV-05, FR-AC-05). `grouping_choice` is one of `single_development`, `master_plan`, `separate_plots`, `existing_plus_proposed`. Sets `rfp.grouping_choice`, `grouping_confirmed_by`, `grouping_confirmed_at`; `rfp_development` rows are rebuilt by B12a Step 2 from the stored signals and plots.
 
 **8. Level decision** (FR-LV-03, FR-LV-04). Sets `calculation.level_decision` (`kept` when the band equals the calculated one, else `set_by_engineer`), `decided_level_band_id`, `level_reason`, `level_decided_by`, `level_decided_at`. A later recalculation keeps a `set_by_engineer` level only while the calculated band is unchanged; otherwise the decision is cleared and the borderline flag reopens.
 
@@ -165,6 +165,7 @@ The API enqueues the job and waits up to `RECALC_INLINE_WAIT_SECONDS` (default 1
 | AC-LV-03 | `test_ac_lv_03_level_kept_as_calculated_until_engineer_decides` |
 | AC-LV-04 | `test_ac_lv_04_level_decision_recorded_with_reason` |
 | AC-MD-06 | `test_ac_md_06_grouping_change_recorded_and_recalculated` |
+| AC-DV-05 | `test_ac_dv_05_classification_change_recorded_and_restructures`: changing `grouping_choice` records the user and reason, rebuilds `rfp_development` and recalculates the level |
 | AC-AC-05 | `test_ac_ac_05_grouping_only_through_screen_action` |
 | AC-QR-04 | `test_ac_qr_04_supplied_figure_replaces_assumption` |
 

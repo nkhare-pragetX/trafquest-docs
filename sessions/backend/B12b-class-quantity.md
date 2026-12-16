@@ -6,7 +6,7 @@
 Pipeline stage E, steps 3 to 5. Give every land-use line a class from the manual chosen in step 1, with the rule book's special cases in code and Gemini only choosing from a shortlist. Then find the quantity in the class's unit of expression, walk the Plan B ladders when it is missing, record the rung and inputs, and stop only in the five cases the FRD allows. Compare the client's own TG table with our lines.
 
 ## FRD IDs and workflow sections
-- E8: FR-CM-01 to FR-CM-05 (FR-CM-06 change is B13b). E9: FR-QR-01 to FR-QR-03 (FR-QR-04 review is B13a/B13b/B14). E12: FR-AM-01 (the flag half; the email is B14). FR-EX-04 (class mapping with the dictionary).
+- E8: FR-CM-01 to FR-CM-05 (FR-CM-06 change is B13b). E13: FR-CL-10 and AC-CL-10 (applies the precedence to classes and records the deciding level). E9: FR-QR-01 to FR-QR-03 (FR-QR-04 review is B13a/B13b/B14). E12: FR-AM-01 (the flag half; the email is B14). FR-EX-04 (class mapping with the dictionary).
 - W §8.3, §8.4, §8.5, §10.1, §12.2. Rule Book Steps 3, 4, 5 and 7. W1, W3, W4, FQ9.
 
 ## Depends on
@@ -162,6 +162,7 @@ None of its own. Stops are `missing_input` items. B09's `COST_CAP_REACHED` fails
 
 | AC ID | Test |
 |---|---|
+| AC-CL-10 | `test_ac_cl_10_audit_names_deciding_level`: a class set by a correction, a taught rule, the dictionary and the baseline in turn; each `audit_entry` names that level and, for a rule, its `rule_version_id` |
 | AC-CM-01 | `test_ac_cm_01_retail_access`: street access 116 (Dubai) and 115 (Abu Dhabi); mall entrance 112; the case recorded |
 | AC-CM-02 | `test_ac_cm_02_ad_restaurants`: fine dining 121, café 122, no flag |
 | AC-CM-03 | `test_ac_cm_03_residents_only`: residents-only gym excluded; public gym its own line |
