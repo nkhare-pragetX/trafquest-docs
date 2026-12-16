@@ -28,7 +28,7 @@ Status values: Not started · In progress · Done · **Blocked** (waits on an op
 
 | # | Session | Branch | Depends on | Status |
 |---|---|---|---|---|
-| 1 | [F01 Design tokens and base styles](F01-design-tokens.md) | `feature/fe-f01-design-tokens` | project setup | Not started |
+| 1 | [F01 Design tokens and base styles](F01-design-tokens.md) | `feature/fe-f01-design-tokens` | project setup | Done |
 | 2 | [F02 UI primitives](F02-ui-primitives.md) | `feature/fe-f02-ui-primitives` | F01 | Not started |
 | 3 | [F03 Overlays and feedback](F03-overlays-feedback.md) | `feature/fe-f03-overlays-feedback` | F02 | Not started |
 | 4 | [F04 App layout and navigation](F04-app-layout-navigation.md) | `feature/fe-f04-app-layout` | F02, F03 | Not started |

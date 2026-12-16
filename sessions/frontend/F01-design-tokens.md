@@ -58,6 +58,12 @@ Not applicable.
 - A test imports `tokens.css?raw` and checks that every token in the table above is defined.
 - The build output contains the font files and makes no request to `fonts.googleapis.com` (search `dist/`).
 
+## Decisions (made in the F01 PR)
+- **Fonts:** `@fontsource/ibm-plex-sans` and `@fontsource/ibm-plex-mono` (approved 16 December 2026), imported per weight in `src/styles/index.css`.
+- **Radii:** buttons and the chat popup keep the design values as `--r-btn 9px` and `--r-popup 14px`; pills keep 40px as `--pill-h`.
+- **Token test:** Vitest blanks CSS imports, `?raw` included, so the test reads `tokens.css` with `fs`.
+- **Focus ring:** `--acc` is at least 4.79:1 on every background token, but it cannot be seen on a solid `--acc` button. F02 must give primary buttons their own focus style.
+
 ## Out of scope
 - The design's **Wireframe** theme (`.wf`, Balsamiq font): it is a design tool view, not a product feature.
 - Dark mode.
@@ -65,5 +71,5 @@ Not applicable.
 
 ## Done
 - [ ] README §5 checklist
-- [ ] Font choice approved by the user and written into this file
+- [x] Font choice approved by the user and written into this file
 - [ ] Contrast ratios recorded in the PR
