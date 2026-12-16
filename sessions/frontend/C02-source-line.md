@@ -61,5 +61,5 @@ One test per kind for the label and tone; the plural rule; `active` shows the ou
 The Source panel itself (C01).
 
 ## Done
-- [ ] README §5 checklist
+- [x] README §5 checklist
 - [ ] Value-source shape reviewed with the backend and recorded here
