@@ -63,9 +63,9 @@ Status values: Not started · In progress · Done · **Blocked** (waits on an op
 | 31 | [S11 Onboard an emirate](S11-onboard-emirate.md) | `feature/fe-admin-reference` (G8) | S09 | Done |
 | 32 | [S12 Location exceptions](S12-location-exceptions.md) | `feature/fe-admin-reference` (G8) | S09 | Done |
 | 33 | [S13 Land-use dictionary](S13-land-use-dictionary.md) | `feature/fe-admin-reference` (G8) | S09 | Done |
-| 34 | [S14 Templates](S14-templates.md) | `feature/fe-admin-settings` (G9) | S09 | Not started |
-| 35 | [S15a Settings: calculation, bands, deployment](S15a-settings.md) | `feature/fe-admin-settings` (G9) | S09 | Not started |
-| 36 | [S15b Settings: users](S15b-users.md) | `feature/fe-admin-settings` (G9) | S15a | Not started |
+| 34 | [S14 Templates](S14-templates.md) | `feature/fe-admin-settings` (G9) | S09 | Done |
+| 35 | [S15a Settings: calculation, bands, deployment](S15a-settings.md) | `feature/fe-admin-settings` (G9) | S09 | Done |
+| 36 | [S15b Settings: users](S15b-users.md) | `feature/fe-admin-settings` (G9) | S15a | Done |
 | 37 | [S16 Rules and open conflicts](S16-rules.md) | `feature/fe-rules` (G10) | S09, C03c, C05 | Not started |
 | 38 | [S17 Rule history](S17-rule-history.md) | `feature/fe-rules` (G10) | S16 | Not started |
 

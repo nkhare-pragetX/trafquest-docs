@@ -57,6 +57,12 @@ Per section loading, error and saving; health check running, failed (status not 
 ## Tests
 S15.1 total ≠ 100 blocks save with the message and shows the total; valid save shows the toast; bands validation and preview; S15.2 shows local values; health checks render and "Run health checks" updates "Last run".
 
+## Built (G9)
+- Each section loads and fails on its own. A save that gets 409 `VERSION_CONFLICT` reloads the section, restarts the form from the saved values and keeps the server message above it.
+- Review band: "Review band must be more than 0 and at most 50 percent." (backend B20 text) under the field. Each mix value must be a whole number from 0 to 100 ("Enter a whole number from 0 to 100.").
+- Bands: on "Low must be below High, and both between 1 and 99." both fields are marked invalid. A save updates the bands that C06 reads, so badges relabel at once.
+- Deployment: the badge and the Mode row show "Cloud, TrafQuest tenant" or "Local, on TrafQuest servers". Health status labels (ours except OK): ok "OK", degraded "Slow", down "Down", unknown "Not run yet"; a missing detail shows "-". "Last run {date, time}". If a check is not OK after a run, the toast names it ("Health checks finished: {checks} not OK.").
+
 ## Out of scope
 Users (S15b). Changing the deployment mode from the UI. The page confidence threshold (not in the design).
 

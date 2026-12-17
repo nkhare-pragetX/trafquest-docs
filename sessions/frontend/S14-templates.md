@@ -54,6 +54,15 @@ Pills as a radio group; each select labelled "Data field for {placeholder}"; upl
 - Add proposal template: saves, shows the toast, and the new template is listed with its placeholders.
 Switch template shows its version; download link; mapping a placeholder shows "Mapped to {field}"; S14.1 upload raises the version, shows the toast and the new "Not mapped" row.
 
+## Built (G9)
+- Pills follow the kind order Proposal, TG sheet, Cover email, Clarification email; with more than one proposal template each shows its name, with one it shows "Proposal". The open template is kept in `?template=<id>`.
+- "Upload new version" is a `DropZone` with the kind's file type (DOCX, XLSX, or `.txt` for the emails); choosing a file uploads it at once, with "Uploading {file}: {n} percent" in a `role="status"` line. 413, 415 and 422 show the server message. Toast: "New version read: {n} new placeholder(s) found. Affected RFPs marked."
+- "Download current" is a link to `GET /templates/{id}/versions/{v}/file`.
+- The placeholder column shows the key as the server sends it (for example `client_contact`). A mapping save that fails puts the select back and shows "The mapping for {placeholder} was not saved. {message}".
+- Add proposal template (texts ours): dialog "Add proposal template", "Template name", a "Word file" drop zone, button "Add template". Errors "Enter a template name of 1 to 120 characters." and "Choose a Word file (.docx)."; a 422 on `name` shows under the field, other errors in the dialog.
+- The template mock store (`src/features/templates/mocks.js`) also serves S08b, so a template added here can be picked there.
+- Q5 is still open: the "Template details and assets" block is not built.
+
 ## Out of scope
 The "Template details and assets" block until Q5. Editing templates in the browser.
 

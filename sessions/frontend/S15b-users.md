@@ -58,6 +58,12 @@ Table loading, error; dialog saving and server errors in the dialog.
 ## Tests
 One test per validation message; create, edit with and without a new password, deactivate, reactivate, delete; both last-active guards; no role field and no password column anywhere.
 
+## Built (G9)
+- The users table is a section on `/admin/settings` under Deployment. "Last sign-in" shows date and time, or "Not signed in yet".
+- The create and edit dialogs check in the design's order and show one message in a `role="alert"` box; the field it is about gets `aria-invalid`, is described by the box and receives focus. Server 422 field errors and 409 `EMAIL_TAKEN` show the same way; other errors show in the box with no field.
+- The last-active guards are checked in the browser and by the server (409 `LAST_ACTIVE_USER`); the message shows in an alert under the table. Every write reloads the table, also after an error.
+- Each row button names the user: "Edit {email}", "Deactivate {email}", "Reactivate {email}", "Delete account {email}".
+
 ## Out of scope
 Roles and permissions. Email invitations or reset emails (the platform sends no email).
 
