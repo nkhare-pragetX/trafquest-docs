@@ -269,6 +269,14 @@ Shared subclasses added to `app/core/errors.py` and used by every session: `Unau
 - `must_change_password` flow (W10: not now). SSO, two-factor sign-in, roles.
 - Sign-in and users screens (F05, S01, S15b).
 
+## As built (G1, 17 December 2026)
+- Route walk (rule 13): FastAPI 0.167 keeps included routers nested, so the test reads every operation from the OpenAPI document and calls it without a cookie: each answers 401 except `POST /auth/login`, `GET /health` and `GET /health/ready`.
+- Sign-in writes `last_sign_in_at` (and a re-hash) with a Core update, so a sign-in never changes `lockVersion` and S15b edits do not conflict with it.
+- A client address that is not an IP (for example a test client) is stored as null; the rate limit then compares email and a null address.
+- `create-first-account` also takes a transaction advisory lock, so two runs at once cannot both create an account.
+- A user who ends their own session (own password change, deactivate or delete) gets the cookie cleared in the same response.
+- No coverage tool is installed (`pytest-cov` would be a new dependency); tests cover every rule and AC above.
+
 ## Done
 - [ ] README §7 checklist
 - [ ] Every router except login and health is behind `current_user` (route-walk test)

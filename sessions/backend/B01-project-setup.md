@@ -124,6 +124,13 @@ No new `AppError` subclass. The existing handlers add `tq.failures` with the err
 - Container images for the API and the worker, and the deployment pipeline. No session in README §2 owns them yet (reported).
 - OpenTelemetry SDK and exporter (Rules 8). Deployment health checks (B20). The cleanup job (B06b).
 
+## As built (G1, 17 December 2026)
+- Image `pgvector/pgvector:0.8.7-pg18` pinned by digest in `compose.yaml` and CI.
+- Without Docker, a local PostgreSQL 18 works: a role with `CREATEDB` and the databases `trafquest` and `trafquest_test` (backend README). The `vector` extension test is skipped there; with `TQ_REQUIRE_DB=1` (CI) it fails instead.
+- `TEST_DATABASE_URL` is read from the environment or `.env`. Tests in `tests/integration` and `tests/acceptance` get the `integration` marker from their folder.
+- Error logs carry `exc_type` only, never the exception text or traceback (it can hold document text).
+- Shared API models added here (G1 prompt): `ApiModel`, camelCase `StrictModel`, `Page[T]`, `VersionedBody` and the `PageQuery` dependency (`page` 1, `pageSize` 50, max 200) in `app/api/schemas.py`.
+
 ## Done
 - [ ] README §7 checklist
 - [ ] CI runs integration tests against the pinned pgvector PostgreSQL 18 image, and `alembic check` passes

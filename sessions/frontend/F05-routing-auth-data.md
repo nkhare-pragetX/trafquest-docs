@@ -46,7 +46,7 @@ Signed-out users can reach only `/login`. Every screen session gets the same pat
 |---|---|---|
 | POST | `/auth/login` | `{ email, password, keepSignedIn }` → user; sets the cookie. `keepSignedIn` is FR-AL-06; the S01 design shows no such checkbox (S01 session decides the control) |
 | POST | `/auth/logout` | Ends the session |
-| GET | `/auth/me` | Current user `{ id, name, email }` or 401 |
+| GET | `/auth/me` | Current user `{ id, fullName, email }` or 401 |
 | GET | `/settings/deployment` | `{ mode: 'cloud' | 'local' }` for the top bar badge |
 
 **Backend contract (backend README §6):** Login and `/auth/me` return `{ id, fullName, email }`. No CSRF header: the server checks the request origin (403 `ORIGIN_REJECTED`). Login failure is 401 `INVALID_CREDENTIALS`. Backend: B03.

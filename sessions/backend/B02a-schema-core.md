@@ -151,6 +151,12 @@ None at run time. The migration logs nothing beyond Alembic's own lines.
 - Seed data (B04). All logic and APIs (owners in README §4).
 - Procrastinate's tables (B06b).
 
+## As built (G1, 17 December 2026)
+- Migration `alembic/versions/0001_schema_core.py` holds a frozen copy of the enum values; a unit test checks it equals `app/models/enums.py`.
+- The `emirate_onboarding.rate_import_id` FK closes a cycle with `rate_import.emirate_onboarding_id`, so it is added after both tables (`use_alter`).
+- SQLAlchemy sets `lock_version` to 1 on an ORM insert; the column default 0 applies to raw SQL inserts only.
+- Checked against the database: every design constraint and index exists except the three rule 10 FKs (B02b) and `ix_rfp_remind_on`; the extras are the rule 9 additions.
+
 ## Done
 - [ ] README §7 checklist
 - [ ] Every README §4 change for B02a is applied, and listed in the PR description
