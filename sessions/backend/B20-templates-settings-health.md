@@ -117,7 +117,7 @@ All paths under `/api/v1`, signed-in session required. Writes use the shared err
 
 | Frontend | Match |
 |---|---|
-| S14 | Matches, but has no "add template" action for `POST /templates` (gap, BQ26). Email kinds upload a `.txt` (first line `Subject: …`). `reason` is optional |
+| S14 | Matches; "Add proposal template" calls `POST /templates` (BQ26). Email kinds upload a `.txt` (first line `Subject: …`). `reason` is optional |
 | S15a | Matches field names. Adds optional `reason`, `updatedAt`, `updatedBy`, `markedRfps`. Health `status` is lowercase `ok`, `degraded`, `down`, `unknown`; the screen shows "OK" |
 | C06 | Matches (`highFrom`, `lowBelow`) |
 | F05 | Matches (`mode`) |

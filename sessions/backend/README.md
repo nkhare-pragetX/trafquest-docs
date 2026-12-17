@@ -560,7 +560,7 @@ All paths are under `/api/v1`. "Frontend" lists the frontend sessions that call 
 | POST | `/dictionary` | B19 | S13 |
 | PATCH | `/dictionary/{id}` (edit or retire) | B19 | **gap** (FQ13) |
 | GET | `/templates?kind=&status=` | B20 | S14, S08b |
-| POST | `/templates` (add a template) | B20 | **gap** (BQ26) |
+| POST | `/templates` (add a template) | B20 | S14 "Add proposal template" (BQ26) |
 | POST | `/templates/{id}/versions` | B20 | S14 |
 | GET | `/templates/{id}/versions/{v}/file` | B20 | S14 |
 | GET | `/templates/{id}/versions/{v}/placeholders` | B20 | S14 |
@@ -585,7 +585,6 @@ Path order: `/manuals/onboarding/...` is mounted before `/manuals/{id}`, and `{i
   - pasting a client reply against missing values (FQ9)
   - dictionary edit and retire (FQ13)
   - limit settings (FQ13, W11)
-  - adding a new template (BQ26: S14 only uploads a new version of an existing one)
   - rule edit through `PUT /rules/{id}`
 - **Shape changes the frontend must take** (each is also written in that frontend session's API section):
   - Audit export becomes a job (BQ5: S02a, S08a).

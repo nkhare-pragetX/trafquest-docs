@@ -19,12 +19,15 @@ A read-only record of an RFP that was closed as not quotable: why, by whom, and 
 - `PageHeader`: `<h1>` RFP name; meta "{reference} · [Closed] · Read-only".
 - Card "Closed as not quotable" with three rows: "Reason (audited)"; "Closed by" ("{user} · {date}"); "Documents" ("{n} files kept").
 - Link "Start a revision to re-quote": goes to S02b "Revision or re-quote" with the development preselected (`/rfps?intake=revision&from={rfpId}`).
+- **Closed after approval** (BQ33, 16 December 2026; texts ours): when `GET /rfps/{id}/output` has `approval`, add a card "Approved before closing" with "Approved by {user} · {date}" and the links "Download TG sheet", "Download proposal", "Download cover email" (`GET /rfps/{id}/output/files/{kind}`). Its export stays a frozen snapshot.
 - No export button on this screen in the design; the audit log of a closed RFP is exported from S02a (frozen snapshot).
 
 ## API (proposed)
 | Method | Path | Use |
 |---|---|---|
 | GET | `/rfps/{id}` | Summary incl. `closed: { reason, by, at }` and `documentCount` |
+| GET | `/rfps/{id}/output` | Only its `approval` (null when never approved), for the closed-after-approval card (BQ33) |
+| GET | `/rfps/{id}/output/files/{kind}` | Downloads of an RFP closed after approval |
 
 ## Mock data
 Invented: RFP "Example Logistics Yard", reason "Emirate has no default manual; client did not want a non-default manual." (shape of the design text), closed by `engineer@example.test`, 4 files kept.
@@ -39,6 +42,7 @@ None.
 Date in a `<time>` element.
 
 ## Tests
+- An RFP closed after approval shows "Approved before closing" with the three downloads; one never approved does not.
 Renders reason, closed by and "{n} files kept"; the revision link carries the RFP ID; a not-closed RFP redirects.
 
 ## Out of scope

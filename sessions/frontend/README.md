@@ -1,8 +1,10 @@
 # Frontend build sessions: TrafQuest platform
 
-**Repo:** `Trafquest-frontend` · **Last updated:** 16 December 2026 (FRD 1.1)
+**Repo:** `Trafquest-frontend` · **Last updated:** 17 December 2026 (FRD 1.1, grouped branches from session 11)
 
-One session = one PR into `develop`. Do the sessions in the order below. Start a session only when every session it depends on is **Done**. Update the status here in the same PR.
+Sessions 1 to 10 were one PR each. From session 11 on, sessions are built in **10 groups** (G1 to G10): one branch and one PR into `develop` per group, with one commit per session inside it, in the order below. Commands for each group: [RUN_COMMANDS.md](RUN_COMMANDS.md).
+
+Do the sessions in the order below. Start a session only when every session it depends on is **Done**. Update the status here in the same PR.
 
 ## 1. Sources
 
@@ -29,43 +31,43 @@ Status values: Not started · In progress · Done · **Blocked** (waits on an op
 | # | Session | Branch | Depends on | Status |
 |---|---|---|---|---|
 | 1 | [F01 Design tokens and base styles](F01-design-tokens.md) | `feature/fe-f01-design-tokens` | project setup | Done |
-| 2 | [F02 UI primitives](F02-ui-primitives.md) | `feature/fe-f02-ui-primitives` | F01 | Not started |
-| 3 | [F03 Overlays and feedback](F03-overlays-feedback.md) | `feature/fe-f03-overlays-feedback` | F02 | Not started |
-| 4 | [F04 App layout and navigation](F04-app-layout-navigation.md) | `feature/fe-f04-app-layout` | F02, F03 | Not started |
+| 2 | [F02 UI primitives](F02-ui-primitives.md) | `feature/fe-f02-ui-primitives` | F01 | Done |
+| 3 | [F03 Overlays and feedback](F03-overlays-feedback.md) | `feature/fe-f03-overlays-feedback` | F02 | Done |
+| 4 | [F04 App layout and navigation](F04-app-layout-navigation.md) | `feature/fe-f04-app-layout` | F02, F03 | Done |
 | 5 | [F05 Routing, auth shell and data layer](F05-routing-auth-data.md) | `feature/fe-f05-routing-auth-data` | F04 | Done |
 | 6 | [C06 Confidence badge](C06-confidence-badge.md) | `feature/fe-c06-confidence-badge` | F02 | Done |
 | 7 | [C02 Source line](C02-source-line.md) | `feature/fe-c02-source-line` | C06 | Done |
 | 8 | [C01 Source panel](C01-source-panel.md) | `feature/fe-c01-source-panel` | C02, F03 | Done |
 | 9 | [C04 Email draft](C04-email-draft.md) | `feature/fe-c04-email-draft` | F02, F03 | Done |
 | 10 | [C03a Chat shell](C03a-chat-shell.md) | `feature/fe-c03a-chat-shell` | F05 | Done |
-| 11 | [C03b Chat commands: /help, /correct, /source](C03b-chat-commands.md) | `feature/fe-c03b-chat-commands` | C03a, C02 | Not started |
-| 12 | [C03c Chat teach mode](C03c-chat-teach-mode.md) | `feature/fe-c03c-chat-teach` | C03b | Not started |
-| 13 | [C05 Conflict card](C05-conflict-card.md) | `feature/fe-c05-conflict-card` | C03c | Not started |
-| 14 | [S01 Login](S01-login.md) | `feature/fe-s01-login` | F05 | Not started |
-| 15 | [S02a RFP workspace: records dashboard](S02a-workspace-list.md) | `feature/fe-s02a-workspace-list` | F05, C03a | Not started |
-| 16 | [S02b RFP workspace: upload and revision](S02b-workspace-intake.md) | `feature/fe-s02b-workspace-intake` | S02a | Not started |
-| 17 | [S03 Development: documents and Calculate trips](S03-development.md) | `feature/fe-s03-development` | S02a | Not started |
-| 18 | [S04 Processing: progress and each document checked](S04-processing.md) | `feature/fe-s04-processing` | S03 | Not started |
-| 19 | [S05 Closed record](S05-closed-record.md) | `feature/fe-s05-closed-record` | S02a | Not started |
-| 20 | [S06a Flags: page, result and flag list](S06a-flags-page.md) | `feature/fe-s06a-flags-page` | C01, C02, C03b | Not started |
-| 21 | [S06b Flags: Fix in the chat](S06b-flags-fix-in-chat.md) | `feature/fe-s06b-flags-fix` | S06a, C03b, C03c | Not started |
-| 22 | [S06c Flags: missing information, skipped documents, assumption email](S06c-flags-missing-and-assumption.md) | `feature/fe-s06c-flags-missing` | S06b, C04 | Not started |
-| 23 | [S06d Flags: proceed gate, versions, reopen, chat cases](S06d-flags-gate-versions.md) | `feature/fe-s06d-flags-gate` | S06c, C05 | Not started |
+| 11 | [C03b Chat commands: /help, /correct, /source](C03b-chat-commands.md) | `feature/fe-chat` (G1) | C03a, C02 | Done |
+| 12 | [C03c Chat teach mode](C03c-chat-teach-mode.md) | `feature/fe-chat` (G1) | C03b | Done |
+| 13 | [C05 Conflict card](C05-conflict-card.md) | `feature/fe-chat` (G1) | C03c | Done |
+| 14 | [S01 Login](S01-login.md) | `feature/fe-login-workspace` (G2) | F05 | Not started |
+| 15 | [S02a RFP workspace: records dashboard](S02a-workspace-list.md) | `feature/fe-login-workspace` (G2) | F05, C03a | Not started |
+| 16 | [S02b RFP workspace: upload and revision](S02b-workspace-intake.md) | `feature/fe-login-workspace` (G2) | S02a | Not started |
+| 17 | [S03 Development: documents and Calculate trips](S03-development.md) | `feature/fe-development` (G3) | S02a | Not started |
+| 18 | [S04 Processing: progress and each document checked](S04-processing.md) | `feature/fe-development` (G3) | S03 | Not started |
+| 19 | [S05 Closed record](S05-closed-record.md) | `feature/fe-development` (G3) | S02a | Not started |
+| 20 | [S06a Flags: page, result and flag list](S06a-flags-page.md) | `feature/fe-flags-review` (G4) | C01, C02, C03b | Not started |
+| 21 | [S06b Flags: Fix in the chat](S06b-flags-fix-in-chat.md) | `feature/fe-flags-review` (G4) | S06a, C03b, C03c | Not started |
+| 22 | [S06c Flags: missing information, skipped documents, assumption email](S06c-flags-missing-and-assumption.md) | `feature/fe-flags-gate` (G5) | S06b, C04 | Not started |
+| 23 | [S06d Flags: proceed gate, versions, reopen, chat cases](S06d-flags-gate-versions.md) | `feature/fe-flags-gate` (G5) | S06c, C05 | Not started |
 | 24 | [S07 Generating outputs](S07-generating.md) | none | none | **Withdrawn** (FRD 1.1: progress, retry and Cancel are on S08a and S08b) |
-| 25 | [S08a Output: TG sheet, fields, approve](S08a-output-tg-sheet-approve.md) | `feature/fe-s08a-output` | S06d, C01 | Not started |
-| 26 | [S08b Output: proposal and cover email](S08b-output-proposal.md) | `feature/fe-s08b-output-proposal` | S08a | Not started |
-| 27 | [S08c Output: edit proposal with AI](S08c-output-proposal-ai-edit.md) | `feature/fe-s08c-proposal-ai-edit` | S08b | Not started |
-| 28 | [S09 Admin home and admin navigation](S09-admin-home.md) | `feature/fe-s09-admin-home` | F05, C03a | Not started |
-| 29 | [S10a Rates: class tree and editor](S10a-rates-tree-editor.md) | `feature/fe-s10a-rates-editor` | S09 | Not started |
-| 30 | [S10b Rates: add class, draft, publish, import](S10b-rates-draft-publish.md) | `feature/fe-s10b-rates-publish` | S10a | Not started |
-| 31 | [S11 Onboard an emirate](S11-onboard-emirate.md) | `feature/fe-s11-onboard-emirate` | S09 | Not started |
-| 32 | [S12 Location exceptions](S12-location-exceptions.md) | `feature/fe-s12-location-exceptions` | S09 | Not started |
-| 33 | [S13 Land-use dictionary](S13-land-use-dictionary.md) | `feature/fe-s13-dictionary` | S09 | Not started |
-| 34 | [S14 Templates](S14-templates.md) | `feature/fe-s14-templates` | S09 | Not started |
-| 35 | [S15a Settings: calculation, bands, deployment](S15a-settings.md) | `feature/fe-s15a-settings` | S09 | Not started |
-| 36 | [S15b Settings: users](S15b-users.md) | `feature/fe-s15b-users` | S15a | Not started |
-| 37 | [S16 Rules and open conflicts](S16-rules.md) | `feature/fe-s16-rules` | S09, C03c, C05 | Not started |
-| 38 | [S17 Rule history](S17-rule-history.md) | `feature/fe-s17-rule-history` | S16 | Not started |
+| 25 | [S08a Output: TG sheet, fields, approve](S08a-output-tg-sheet-approve.md) | `feature/fe-output` (G6) | S06d, C01 | Not started |
+| 26 | [S08b Output: proposal and cover email](S08b-output-proposal.md) | `feature/fe-output` (G6) | S08a | Not started |
+| 27 | [S08c Output: edit proposal with AI](S08c-output-proposal-ai-edit.md) | `feature/fe-output` (G6) | S08b | Not started |
+| 28 | [S09 Admin home and admin navigation](S09-admin-home.md) | `feature/fe-admin-rates` (G7) | F05, C03a | Not started |
+| 29 | [S10a Rates: class tree and editor](S10a-rates-tree-editor.md) | `feature/fe-admin-rates` (G7) | S09 | Not started |
+| 30 | [S10b Rates: add class, draft, publish, import](S10b-rates-draft-publish.md) | `feature/fe-admin-rates` (G7) | S10a | Not started |
+| 31 | [S11 Onboard an emirate](S11-onboard-emirate.md) | `feature/fe-admin-reference` (G8) | S09 | Not started |
+| 32 | [S12 Location exceptions](S12-location-exceptions.md) | `feature/fe-admin-reference` (G8) | S09 | Not started |
+| 33 | [S13 Land-use dictionary](S13-land-use-dictionary.md) | `feature/fe-admin-reference` (G8) | S09 | Not started |
+| 34 | [S14 Templates](S14-templates.md) | `feature/fe-admin-settings` (G9) | S09 | Not started |
+| 35 | [S15a Settings: calculation, bands, deployment](S15a-settings.md) | `feature/fe-admin-settings` (G9) | S09 | Not started |
+| 36 | [S15b Settings: users](S15b-users.md) | `feature/fe-admin-settings` (G9) | S15a | Not started |
+| 37 | [S16 Rules and open conflicts](S16-rules.md) | `feature/fe-rules` (G10) | S09, C03c, C05 | Not started |
+| 38 | [S17 Rule history](S17-rule-history.md) | `feature/fe-rules` (G10) | S16 | Not started |
 
 Sessions with the same dependencies can run in parallel (for example S11–S15 after S09).
 

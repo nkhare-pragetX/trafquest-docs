@@ -39,6 +39,8 @@ None.
 
 **Backend contract (backend README §6):** Confirm sends `whenParams`, `thenParams` and `chatMessageId`, then refetches the thread (the server writes the outcome message). "Preview rule in chat" posts `/teach` through the chat endpoint. Backend: B16, B17b.
 
+**Built (G1):** `openTeach(prefill)` and `closeTeach()` are on the chat context; prefill is `{ stage, type, when, then, scope, alsoCorrect, ruleId, baseVersion }` (`ruleId` makes Confirm a `PUT /rules/{id}`). A typed `/teach` opens the builder when the server reply carries `card: { kind: 'teach_open' }`. Preview posts `{ text: '/teach', context, teach: { stage, type, when, then, scope, alsoCorrectRfpId?, ruleId?, baseVersion? } }` and renders the `teach_preview` card; the restatement text, overlap and refusal come from the server. Confirm sends the card's `draft` with `chatMessageId`, then refetches the thread: on 201, 409 `RULE_CONFLICT` and 422 `INVARIANT_REFUSED` the server has written "Confirm" and the outcome. After Confirm, focus moves to the outcome message. Links in a reply's `actions` (`href`) render as links; a `/teach` action with a `prefill` opens the builder. Screens register `teachStage` and, on RFP screens, `developmentId`.
+
 ## Mock data
 Invented: the design's rule types and placeholders per stage (above); scopes "All RFPs", "Dubai manual only", "Abu Dhabi manual only", "This development only"; saved rule `R-900 v1`; one active rule `R-901` for the conflict outcome.
 
@@ -72,4 +74,4 @@ Invented: the design's rule types and placeholders per stage (above); scopes "Al
 - Rule management screens (S16, S17).
 
 ## Done
-- [ ] README §5 checklist
+- [x] README §5 checklist

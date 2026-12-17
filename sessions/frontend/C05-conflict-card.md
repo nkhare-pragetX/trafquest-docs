@@ -43,6 +43,8 @@ The chat variant needs no call: the C03c `POST /rules` 409 `RULE_CONFLICT` respo
 
 **Backend contract (backend README §6):** Conflicts add `narrowOptions` and `canDelete`; an already decided conflict returns 409 `VERSION_CONFLICT`. Backend: B16.
 
+**Built (G1):** `<ConflictCard variant="chat" conflictId newRule activeRule />` takes the chat reply's `card` (`kind: 'rule_conflict'`) as props; the chat renders it in place of the reply text and its link action. `<ConflictCard variant="rules" conflict onDecided />` takes one `GET /rules/conflicts` item; `onDecided(result)` gives S16 `result.message` for its toast. Narrow is hidden when `narrowOptions` is empty, posts the only option at once, and shows a "Narrow {new id} to" select when there are several. Delete is shown only when `canDelete`. The Replace confirm button reads "Retire {old id}". "Change {new id} in chat" calls `openTeach` with `ruleId` and `baseVersion` (the rule's `lockVersion`), so Confirm saves with `PUT /rules/{id}`. A decision refetches the `['rules']` queries, including after a 409.
+
 ## Mock data
 Invented: new rule `R-900` "Any unit with serviced apartments maps to 000", scope "Dubai manual only", taught by "A. Colleague" on 1 November 2026 from `RFP-0000-001`; active rule `R-901` v3 "Any unit with hotel services maps to 000", taught by "B. Colleague", applied on 12 RFPs.
 
@@ -70,4 +72,4 @@ Delete and Replace need their confirm.
 The S16 screen itself.
 
 ## Done
-- [ ] README §5 checklist
+- [x] README §5 checklist

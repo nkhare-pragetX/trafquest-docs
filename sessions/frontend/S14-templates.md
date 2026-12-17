@@ -18,7 +18,8 @@ Users manage the masters used for every output: upload a new version, download t
 
 ## Build
 `src/pages/admin/templates/TemplatesPage.jsx`. `<h1>` "Templates" and the intro "Masters for every output. A new version is read for placeholders; any placeholder without a data field is shown to the engineer on the output screen."
-- Template pills (radio group): "Proposal", "TG sheet", "Cover email", "Clarification email".
+- Template pills (radio group): "Proposal", "TG sheet", "Cover email", "Clarification email". With several proposal templates, the Proposal pill lists each by name.
+- **Add proposal template** (BQ26, 16 December 2026; no design, texts ours): button "Add proposal template" → `Modal` with "Template name" (1 to 120 characters) and a Word file (`DropZone`, `.docx`). On save: toast "Template {name} added. Its placeholders were read." and the new template opens with its placeholder table. It can be picked on S08b at once. Only proposal templates can be added.
 - Current version "{template} v{n}", "Upload new version" (`DropZone`, the file type the template uses) and "Download current".
 - S14.1: after upload the version goes up by one and the file is read for placeholders; toast "New version read: {n} new placeholder found. Affected RFPs marked." The new placeholder appears in the table as "Not mapped".
 - Placeholder table "Placeholder | Data field | Status": Data field is a select (label "Data field for {placeholder}") with "Not mapped" and the platform fields (design: Project name, Client name, Study level fee, Plot location, Analyst); Status "Mapped to {field}" or "Not mapped". Changing the select saves the mapping. Unmapped placeholders do not block anything.
@@ -34,6 +35,7 @@ Users manage the masters used for every output: upload a new version, download t
 | GET | `/templates/{id}/versions/{v}/placeholders` | Mapping table |
 | PUT | `/templates/{id}/versions/{v}/placeholders/{name}` | `{ field \| null }` |
 | GET | `/templates/fields` | Data fields for the select |
+| POST | `/templates` | multipart `name`, `kind=proposal`, `file` → 201 `{ templateId, version: 1, placeholderCheck, newPlaceholders }`; 413, 415, 422 (BQ26, B20) |
 
 ## Mock data
 Invented: the five templates with small version numbers; four placeholders with one not mapped; a new version that adds one unmapped placeholder.
@@ -42,12 +44,14 @@ Invented: the five templates with small version numbers; four placeholders with 
 Loading, error, upload progress and server rejection, mapping save error (select returns to its last value with an error).
 
 ## Validation
+- Add proposal template: name required (1 to 120 characters) and a `.docx` file; 415 and 422 show the server message in the dialog.
 File type and size from the backend.
 
 ## Accessibility
 Pills as a radio group; each select labelled "Data field for {placeholder}"; upload progress text; status as text, not colour only.
 
 ## Tests
+- Add proposal template: saves, shows the toast, and the new template is listed with its placeholders.
 Switch template shows its version; download link; mapping a placeholder shows "Mapped to {field}"; S14.1 upload raises the version, shows the toast and the new "Not mapped" row.
 
 ## Out of scope

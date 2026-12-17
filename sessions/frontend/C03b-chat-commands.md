@@ -19,8 +19,9 @@ None.
    - `/source` "Open the source of a value". Only on screens that registered values with sources (S06, S08).
    - `/help` "List commands". Everywhere.
    - No match: "No command matches. Type / to see all."
-   - Sending an unknown command: toast "Unknown command. Type / to see the list."
-2. **/help**: a local reply "Commands: {command} ({description}); … . Without a command I only answer questions; I never change data." listing the commands available on this screen. (The mock lowercases each description, giving "rfp"; keep "RFP".)
+   - Sending an unknown command, or one not offered on this screen: toast "Unknown command. Type / to see the list." and nothing is sent; the text stays in the box.
+   - Picking a command (Enter or click) sends it at once.
+2. **/help**: posted to the chat endpoint; the server's reply is shown (backend B17b Rule 3, which lists the commands of the thread). The design text was a local reply "Commands: {command} ({description}); … . Without a command I only answer questions; I never change data." listing the commands available on this screen. (The mock lowercases each description, giving "rfp"; keep "RFP".)
 3. **/correct card**, inside the message list: heading "Correct a value on this RFP only"; field pills from the screen's correctable fields (first one picked when opened by typing `/correct`); "New value"; "Note (required)"; button "Apply to this RFP".
    - After apply the card closes and shows "{field}: {new value}".
    - Success reply: "Corrected for this RFP only, with your note. The RFP recalculated from the owning step. To use this on future RFPs, type /teach."
@@ -41,6 +42,8 @@ The same endpoint as the S06 change dialog, so both paths behave the same:
 | POST | `/rfps/{rfpId}/corrections` | `{ fieldId, value, note, baseVersion, flagId? }` → `{ review, nextFlagId }` (`review` is the S06a payload; backend B13b); with `flagId` the flag is closed as Fixed in the same call. 409 `VERSION_CONFLICT`, 422 `VALIDATION_ERROR` |
 
 **Backend contract (backend README §6):** `/help`, `/source` and `/correct` go through `POST /chat/threads/{threadId}/messages` with structured parts; the reply carries `card.review` and `card.nextFlagId`. Backend: B17b.
+
+**Built (G1):** typing `/correct` or `/source` posts the bare command and renders the server's `correct_form` or `source_pick` card. The `/correct` form is open only while it is the newest message. Apply posts `{ text: '/correct', context, correct: { fieldId, value, note, baseVersion, flagId? } }`; the user's bubble reads "{field}: {new value}". A source button posts `{ text: '/source', source: { valueId } }` and then calls the screen's `openSource(valueId)`. Fix is local: the "Fixing flag …" message is added to the list in the browser and the form is rendered below it. Screens register `fields`, `values`, `openSource`, `baseVersion` and `rfp { reference, name, development, plot, emirate }` with `useChatContext` (see `chatContext.js`).
 
 ## Mock data
 Invented, in the design's shape: fields "Emirate of the plot", "Podium retail class", "Podium retail GFA", "Medical centre GFA". One open flag for Fix: flag 2 of 6, "Retail GFA has no source: assumed at 5 percent", detail "Plan B assumption, not confirmed by the client. Could change the study level.", field "Podium retail GFA". Invented RFP identity (no real plot or client).
