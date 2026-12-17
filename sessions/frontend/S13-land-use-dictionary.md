@@ -48,6 +48,12 @@ Wording required (trimmed, unique); class required when Kind is Wording; server 
 ## Tests
 Add a Wording entry and an Exclusion entry (no class needed); missing class shows "Enter the wording and class."; S13.1 blocked shows the rule and "Resolve in Rules"; taught rules have no edit actions, only the two links.
 
+## Built (G8)
+- A "Manual" select (published manuals from `GET /manuals`, first one by default) sends `manualId` on GET and POST.
+- The Class field is hidden for an Exclusion. Missing wording or class: "Enter the wording and class." under the empty field. A wording already in the manual's list is refused before saving (""{wording}" is already in the list.", the backend text); other 422 field errors show under their field.
+- S13.1: `{class}` is the class code, or "Excluded" for an exclusion; the rule is named by `details[0].ruleId` and `ruleText`. The form keeps its values and focus moves to the alert.
+- Taught-rule columns show the rule's `when` and `then`; `affects=wording_to_class`.
+
 ## Out of scope
 Changing taught rules (S16). Editing or deleting dictionary entries (not in the design).
 

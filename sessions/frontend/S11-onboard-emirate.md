@@ -61,6 +61,13 @@ Invented emirate from the not-live list; invented file names; a rejected check w
 ## Tests
 One test per case: S11 (both upload buttons, check without files shows "Upload both files first."); S11.1 alert and no upload section; S11.2 rejection text with column errors and "Upload corrected workbook"; S11.3 summary and "Set {emirate} live"; S11.4 live message.
 
+## Built (G8)
+- `?emirate=` takes the emirate code (for example `fujairah`) and preselects it until the user picks.
+- The answers are posted as soon as both the emirate and the method are chosen (`POST /manuals/onboarding`); "No" saves the change request and shows the alert. Sections 2 and 3 render from `GET /manuals/onboarding/{id}`, polled every second while `check.status` is `running`.
+- Rejected: the column errors are the server `message`s joined with "; ". A file that is not `.xlsx` is refused before upload with "Choose an XLSX file." (ours).
+- Leaving mid-way: every emirate in the list with an open onboarding (not a change request) shows "Continue onboarding {emirate}", which posts again and gets the same onboarding with its files.
+- Live: the status message links "Open the {emirate} manual in Rates" (`/admin/rates?manual={code}`, ours). The emirate leaves the select.
+
 ## Out of scope
 Editing the manual after it is live (S10). Raising the change request itself (outside the platform).
 

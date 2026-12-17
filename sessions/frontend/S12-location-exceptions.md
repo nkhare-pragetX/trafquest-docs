@@ -78,6 +78,15 @@ Invented: two exceptions (for example "Example Island" → Ras Al Khaimah, "Exam
 - Taught rules have no edit actions, only the two links.
 - A conflict with a taught rule blocks the save and names the rule.
 
+## Built (G8)
+- The plot-number examples table shows the design's five examples as fixed text: the backend has no `examples` block.
+- The test tool's CBD result names the matched list `keyword` (the contract drops `sector`); the exception result uses `emirate.name`.
+- The CBD editor lists each sector or area with its zone (labels for the five rate-zone codes are ours: Abu Dhabi CBD, Abu Dhabi non-CBD, Al Ain CBD, Al Ain non-CBD, Al Dhafra). New entries are `sector_code`. Empty: "Enter a sector code or area."; duplicate: ""{keyword}" is already in the list." (ours). A 409 shows the server message in the dialog and reloads the list into it.
+- Plot-number test texts as in Build 3; a plot number over 100 characters: "Use up to 100 characters." (ours).
+- Toggle and add errors: `VERSION_CONFLICT` shows the server message as a warning and reloads; `RULE_CONFLICT` uses the S13.1 wording ("Save blocked: "{keyword}" to {emirate} conflicts with active rule {ruleId} ({ruleText}).") with "Resolve in Rules", shared with S13 in `pages/admin/TaughtRules.jsx`.
+- The overlap warning names every overlapping keyword.
+- Taught-rule columns show the rule's `when` and `then`. "Edit in Rules" links to `/admin/rules`, "History" to `/admin/rules/history?rule={id}`.
+
 ## Out of scope
 Editing taught rules here (S16).
 
