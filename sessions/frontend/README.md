@@ -57,9 +57,9 @@ Status values: Not started · In progress · Done · **Blocked** (waits on an op
 | 25 | [S08a Output: TG sheet, fields, approve](S08a-output-tg-sheet-approve.md) | `feature/fe-output` (G6) | S06d, C01 | Done |
 | 26 | [S08b Output: proposal and cover email](S08b-output-proposal.md) | `feature/fe-output` (G6) | S08a | Done |
 | 27 | [S08c Output: edit proposal with AI](S08c-output-proposal-ai-edit.md) | `feature/fe-output` (G6) | S08b | Done |
-| 28 | [S09 Admin home and admin navigation](S09-admin-home.md) | `feature/fe-admin-rates` (G7) | F05, C03a | Not started |
-| 29 | [S10a Rates: class tree and editor](S10a-rates-tree-editor.md) | `feature/fe-admin-rates` (G7) | S09 | Not started |
-| 30 | [S10b Rates: add class, draft, publish, import](S10b-rates-draft-publish.md) | `feature/fe-admin-rates` (G7) | S10a | Not started |
+| 28 | [S09 Admin home and admin navigation](S09-admin-home.md) | `feature/fe-admin-rates` (G7) | F05, C03a | Done |
+| 29 | [S10a Rates: class tree and editor](S10a-rates-tree-editor.md) | `feature/fe-admin-rates` (G7) | S09 | Done |
+| 30 | [S10b Rates: add class, draft, publish, import](S10b-rates-draft-publish.md) | `feature/fe-admin-rates` (G7) | S10a | Done |
 | 31 | [S11 Onboard an emirate](S11-onboard-emirate.md) | `feature/fe-admin-reference` (G8) | S09 | Not started |
 | 32 | [S12 Location exceptions](S12-location-exceptions.md) | `feature/fe-admin-reference` (G8) | S09 | Not started |
 | 33 | [S13 Land-use dictionary](S13-land-use-dictionary.md) | `feature/fe-admin-reference` (G8) | S09 | Not started |

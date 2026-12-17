@@ -75,6 +75,16 @@ Invented: two manuals (Dubai with 1 parking field, Abu Dhabi with 3, names as ab
 - Locked response shows the message and makes fields read-only.
 - Discard confirm deletes the draft and shows "Draft discarded."
 
+## Built (G7)
+- The Manual select shows "{name} ({authorityCode})" from `GET /manuals` ("Dubai (RTA)"); `name` alone stays "Dubai" for the C03c scope list ("Dubai manual only"). Manuals without a published version (onboarding, S11) are not listed. The URL uses the manual `code` (`?manual=dubai&class=112`).
+- Each field saves on leaving it (one PUT per change, run one after another so each sends the lock version the previous one returned). The variable, the variant and Copy weekday to weekend save at once.
+- The rate variant select maps to `appliesToZones`: "Applies to all Abu Dhabi variants" is `[]`, a variant is `[code]`; a class that already covers two zones (113-A) shows them as one extra option ("Abu Dhabi CBD and Al Ain CBD"). Options come from the tree's `rateVariants`. The tree filter by variant (`?variant=`) is not built: no design control for it.
+- An In outside 0 to 1 is not sent (the server refuses it); Out shows "Check In" until it is corrected. A negative or non-numeric rate shows "Enter a number of 0 or more." under the row.
+- A non-standard factor saves only with its reason; without it the reason field shows "Enter a reason for a non-standard factor."
+- Discard asks "Discard the draft?" / "The {n} changed values in the {manual} manual draft are deleted. Published rates do not change." (ours).
+- No class in the URL: "Pick a class from the list." A class not in the manual: "Class {code} was not found in the {manual} manual. Pick a class from the list."
+- The lock is page-wide (`ratesLocked` on any manual): the message, a disabled editor (`fieldset disabled`) and disabled actions; `GET /manuals` is polled every 10 s while locked.
+
 ## Out of scope
 Add class, import, review and publish (S10b). The CBD sector list (S12).
 

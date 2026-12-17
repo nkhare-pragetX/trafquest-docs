@@ -73,6 +73,13 @@ Invented: S10.1 a new class 117 "Furniture showroom" under 100 / 110 with variab
 - S10.3: diff rows match the draft; publish disabled with the empty-rates alert; disabled when an In is 1.2; enabled when complete; posts and shows "Published v13. â€¦".
 - S10.4: accept/reject posts only the accepted IDs; toast counts them; no file shows "Choose a workbook first."; rejected workbook shows errors.
 
+## Built (G7)
+- The three dialogs use a new `wide` option of `Modal` (760 px, as in the design).
+- Add class preselects the first group, category and variable. A code already in the tree shows the duplicate alert at once (the server checks again). Picking "Add new group" also switches the category to "Add new category"; empty number or name: "Enter the number and name of the new group." / "… new category." (ours).
+- The diff's `blockReasons` are shown as given in one alert; Publish follows `canPublish`. The affected RFPs are listed under the impact line, each linking to the RFP with its status label.
+- Import: a file that is not `.xlsx` is refused before upload with "Choose an XLSX workbook." (ours). The import is polled every second while `status` is `parsing`; `rejected` shows "The workbook was rejected: {file}. Correct it and choose it again." with "Sheet {sheet}, row {row}, column {column}: {message}" per issue; any other status is read as ready (B18 does not name it). Rows start undecided; only rows marked Accept are posted. Accept is disabled on a `removed` row.
+- A 423 or 409 from any dialog closes it and the page shows the locked state or reloads with the banner.
+
 ## Out of scope
 Onboarding a new emirate manual (S11).
 

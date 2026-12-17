@@ -52,6 +52,11 @@ None.
 ## Tests
 Eight links with the right titles, order and targets; live parts from the mock; summary error still shows cards.
 
+## Built (G7)
+- The live part sits where the design shows it: before the fixed text on "Onboard an emirate", after it on the others. Without the summary, "Location exceptions" shows its title only (it has no fixed text).
+- Counts use the singular for 1 ("1 open conflict", "2 open conflicts").
+- The title and description are read as "Rules. Taught in the chat. …" (a hidden full stop after the title).
+
 ## Out of scope
 The areas themselves. The header "Local mode" badge (F04, driven by S15a's deployment mode).
 
