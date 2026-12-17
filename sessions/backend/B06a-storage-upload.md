@@ -18,7 +18,7 @@ Store every uploaded file through one `Storage` interface (cloud or local), crea
 | B03 | Session dependency (`current_user`), `audit.record(...)` |
 | B04, B20 | The `accepted_file_types` setting (seeded by B04) through `settings.current` (B20; a direct read of the current row until B20 lands) |
 | B06b (later) | `schedule_intake(rfp_id)` is called after commit; `start_processing(...)` is called for a document added after a calculation (rule 12). Until B06b exists both calls are no-ops and stage A runs in tests directly |
-| B21a | `POST /rfps` revision fields (`revisionOfRfpId`, `priorStudyId`) are passed to B21a's service; this session builds the endpoint |
+| B21a | `POST /rfps` revision fields (`revisionOf`, `priorStudyId`, file `priorTis`) are passed to B21a's service; this session builds the endpoint |
 
 New dependencies (approval first): `python-multipart`, `google-cloud-storage`.
 
@@ -95,7 +95,7 @@ No seed data.
 **`GET /uploads/accepted-types`** → 200
 Built from the `accepted_file_types` setting and config: `{ extensions: ['.pdf', '.docx', '.xlsx', '.zip'], mimeTypes: [...], maxFileBytes: 104857600, maxFiles: 20, hint: "PDF, scanned PDF, DOCX, XLSX, or the whole pack as one ZIP up to 100 MB.", rejectedMessage: "This file type is not accepted. Upload PDF, DOCX, XLSX or ZIP files." }`. There is no DWG message (FRD 1.1 FR-WS-02). S02b, S03: matches (S02b proposes the endpoint without a shape).
 
-**`POST /rfps`** (multipart: `files` repeated, `developmentId`; `revisionOfRfpId`, `priorStudyId` handled by B21a) → **201** `{ id, reference, status: 'uploaded' }`. Codes 201, 401, 413, 415, 422. S02b: matches (`{ id, reference }` plus `status`). S02b's "ZIP straight to storage" row is replaced by multipart (BQ4); progress comes from the request.
+**`POST /rfps`** (multipart: `files` repeated, `developmentId`; `revisionOf`, `priorStudyId`, `priorTis` handled by B21a) → **201** `{ id, reference, status: 'uploaded' }`. Codes 201, 401, 413, 415, 422. S02b: matches (`{ id, reference }` plus `status`). S02b's "ZIP straight to storage" row is replaced by multipart (BQ4); progress comes from the request.
 
 **`GET /rfps/{id}/documents?page=1&pageSize=200`** → 200 `{ items, total, page, pageSize }`, ordered by `folder_path`, `display_name`. Item:
 `{ id, fileName, type, size, from: { zip, folderPath } | null, note, format, readState, notReadReason, status, pageCount, isLate, duplicateOfId, canRemove }`.

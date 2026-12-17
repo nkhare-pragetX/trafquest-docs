@@ -43,9 +43,9 @@ Status values: Not started · In progress · Done · **Blocked** (waits on an op
 | 11 | [C03b Chat commands: /help, /correct, /source](C03b-chat-commands.md) | `feature/fe-chat` (G1) | C03a, C02 | Done |
 | 12 | [C03c Chat teach mode](C03c-chat-teach-mode.md) | `feature/fe-chat` (G1) | C03b | Done |
 | 13 | [C05 Conflict card](C05-conflict-card.md) | `feature/fe-chat` (G1) | C03c | Done |
-| 14 | [S01 Login](S01-login.md) | `feature/fe-login-workspace` (G2) | F05 | Not started |
-| 15 | [S02a RFP workspace: records dashboard](S02a-workspace-list.md) | `feature/fe-login-workspace` (G2) | F05, C03a | Not started |
-| 16 | [S02b RFP workspace: upload and revision](S02b-workspace-intake.md) | `feature/fe-login-workspace` (G2) | S02a | Not started |
+| 14 | [S01 Login](S01-login.md) | `feature/fe-login-workspace` (G2) | F05 | Done |
+| 15 | [S02a RFP workspace: records dashboard](S02a-workspace-list.md) | `feature/fe-login-workspace` (G2) | F05, C03a | Done |
+| 16 | [S02b RFP workspace: upload and revision](S02b-workspace-intake.md) | `feature/fe-login-workspace` (G2) | S02a | Done |
 | 17 | [S03 Development: documents and Calculate trips](S03-development.md) | `feature/fe-development` (G3) | S02a | Not started |
 | 18 | [S04 Processing: progress and each document checked](S04-processing.md) | `feature/fe-development` (G3) | S03 | Not started |
 | 19 | [S05 Closed record](S05-closed-record.md) | `feature/fe-development` (G3) | S02a | Not started |

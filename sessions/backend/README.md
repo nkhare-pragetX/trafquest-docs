@@ -465,7 +465,7 @@ All paths are under `/api/v1`. "Frontend" lists the frontend sessions that call 
 | DELETE | `/users/{id}` | B03 | S15b |
 | GET | `/uploads/accepted-types` | B06a | S02b |
 | POST | `/rfps` (multipart: files, `developmentId`; revision fields) | B06a (new), B21a (revision) | S02b |
-| GET | `/rfps?status=&q=&page=&pageSize=` | B21a | S02a |
+| GET | `/rfps?status=&q=&page=&pageSize=` (`status` takes a comma-separated list) | B21a | S02a |
 | GET | `/rfps/{id}` | B21a | S03, S05 |
 | PATCH | `/rfps/{id}` | B21a | none for now (BQ3) |
 | POST | `/rfps/{id}/close` | B21a | S03 |
@@ -588,7 +588,7 @@ Path order: `/manuals/onboarding/...` is mounted before `/manuals/{id}`, and `{i
   - rule edit through `PUT /rules/{id}`
 - **Shape changes the frontend must take** (each is also written in that frontend session's API section):
   - Audit export becomes a job (BQ5: S02a, S08a).
-  - `GET /rfps` filters by `status` (the eight FRD 1.1 values); rows carry `status`, `development { id, name }`, `emirate`, `revision`, `exportLabel` (FQ8, BQ28: S02a).
+  - `GET /rfps` filters by `status` (the eight FRD 1.1 values, comma-separated for more than one: the S02 "Processing" pill sends `processing,processing_failed`); `counts` follow `q` but not `status`; rows carry `status`, `development { id, name }`, `emirate`, `revision`, `exportLabel` (FQ8, BQ28: S02a).
   - `POST /rfps` returns 201 `{ id, reference, status }`; revision fields `revisionOf`, `priorStudyId`, file `priorTis` (S02b).
   - `GET /rfps/{id}/documents` returns the paged envelope with `format`, `readState`, `notReadReason`, `canRemove`; `POST /processing` 409 `PIPELINE_RUNNING` carries `jobId` (S03).
   - The S04 payload adds `jobId`, `documents[].id` and marks each document `accepted`, `skipped` or `corrupted`; `error` is `{ code, message }` (S04).

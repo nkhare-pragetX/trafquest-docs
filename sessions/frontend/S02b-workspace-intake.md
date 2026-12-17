@@ -77,6 +77,13 @@ Invented developments "Example Harbour", "Sample Gardens"; an invented pack "Exa
 ## Out of scope
 The table (S02a). Checking files (S03/S04). Adding documents to an existing RFP (S03.1). Editing a development's details (S03).
 
+## Build decisions (G2)
+- Accepted types and size come from `GET /uploads/accepted-types` (B06a): `.pdf`, `.docx`, `.xlsx`, `.zip`, 100 MB a file, refusal text "This file type is not accepted. Upload PDF, DOCX, XLSX or ZIP files.". The browser checks the same list before upload; a ZIP over the limit says "This zip is larger than 100 MB.", any other file "{name} is larger than 100 MB.".
+- A ZIP chip's file count and paths are read in the browser from the ZIP's central directory (`src/lib/zipEntries.js`, no dependency; ZIP64 shows the name only).
+- Find or create: picking a development sends its id; typed text that matches none is created with `POST /developments` before the upload.
+- `POST /rfps` returns no RFP name, so the done message reads "{reference} {development} is ready.".
+- Revision on the platform sends `revisionOf` and `priorStudyId`, both the prior study's `rfpId`; not on the platform sends `developmentId` and the file `priorTis`. No client files are sent with a revision (B21a: optional); they are added on S03.
+
 ## Done
-- [ ] README §5 checklist
-- [ ] Accepted file types and size agreed with the backend and written here
+- [x] README §5 checklist
+- [x] Accepted file types and size agreed with the backend and written here

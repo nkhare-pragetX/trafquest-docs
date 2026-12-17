@@ -57,5 +57,10 @@ The design has no other login cases (no reset link, no new-password or expired-l
 - Sign-up (accounts are created in S15b).
 - "Remember me", SSO, two-factor sign-in.
 
+## Build decisions (G2)
+- The mock signs in only `engineer@example.test` / `correct-horse-1` (`MOCK_PASSWORD` in `src/features/auth/mocks.js`); F05's auth tests use the real form.
+- S01 sends `{ email, password }` only (Q15 open; the server default `keepSignedIn: false` applies).
+- The 401 and 429 texts are the server's `message`; other errors add "Reference: …".
+
 ## Done
-- [ ] README §5 checklist
+- [x] README §5 checklist

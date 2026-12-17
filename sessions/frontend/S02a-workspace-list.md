@@ -87,6 +87,13 @@ Bulk export disabled with zero rows selected; rows that cannot be exported canno
 ## Out of scope
 Upload and revision (S02b). Deleting RFPs (not in the design).
 
+## Build decisions (G2)
+- The "Processing" pill sends `?status=processing,processing_failed`: `status` takes a comma-separated list, and `counts` follow `q` but not `status` (backend README §6, B21a).
+- One page of 200 rows (the API maximum); paging is a `shortcut:` in `src/features/rfps/queries.js`.
+- Polling runs while `counts.processing > 0`, so a processing RFP hidden by the filter still refreshes the list.
+- Retry processing shows the toast, then opens S04. Export downloads `GET /exports/{id}/file` through a link once the job is `ready` (polled every second).
+- `Menu` items take `disabled` and `note`; each "More" is named "More {reference}". `DataTable` takes a visually hidden `caption`.
+
 ## Done
-- [ ] README §5 checklist
-- [ ] Status labels match the eight FRD 1.1 `status` values (Q8 resolved) and are written here
+- [x] README §5 checklist
+- [x] Status labels match the eight FRD 1.1 `status` values (Q8 resolved) and are written here

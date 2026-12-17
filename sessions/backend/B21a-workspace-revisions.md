@@ -98,7 +98,7 @@ No seed data.
               "generate_proposal": 1, "approval_required": 1, "approved": 2, "closed": 1 }
 }
 ```
-`exportLabel` is `frozen_snapshot`, `working_copy` or `null` (not exportable). An unknown `status` → 422. S02a: matches; `development` is an object (S02a shows its name), and `emirate`, `revision`, `exportLabel` are additions.
+`status` is one value or a comma-separated list (S02a's "Processing" pill sends `processing,processing_failed`). `counts` apply `q` but not `status`, so every pill keeps its count. `exportLabel` is `frozen_snapshot`, `working_copy` or `null` (not exportable). An unknown `status` → 422. S02a: matches; `development` is an object (S02a shows its name), and `emirate`, `revision`, `exportLabel` are additions.
 
 **`GET /rfps/{id}`** → 200, 404. Used by S03, S05.
 ```json
