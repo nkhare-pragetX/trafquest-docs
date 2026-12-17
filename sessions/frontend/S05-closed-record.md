@@ -48,5 +48,11 @@ Renders reason, closed by and "{n} files kept"; the revision link carries the RF
 ## Out of scope
 Reopening a closed RFP in place (the design uses a revision). A document list (the design shows only the count).
 
+## Build decisions (G3)
+- `GET /rfps/{id}/output` answering 409 `WRONG_STATUS` means the RFP never had an output, so no approval card; any other error shows an `Alert`.
+- The three downloads are plain links to `/rfps/{id}/output/files/{kind}`.
+- S02b "Revision or re-quote" reads `?from={rfpId}` and preselects that RFP's development; the prior study keeps its default.
+- The Output mock returns only `rfpId`, `version`, `revision`, `status` and `approval` until S08a builds the rest.
+
 ## Done
-- [ ] README §5 checklist
+- [x] README §5 checklist

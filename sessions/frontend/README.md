@@ -46,9 +46,9 @@ Status values: Not started · In progress · Done · **Blocked** (waits on an op
 | 14 | [S01 Login](S01-login.md) | `feature/fe-login-workspace` (G2) | F05 | Done |
 | 15 | [S02a RFP workspace: records dashboard](S02a-workspace-list.md) | `feature/fe-login-workspace` (G2) | F05, C03a | Done |
 | 16 | [S02b RFP workspace: upload and revision](S02b-workspace-intake.md) | `feature/fe-login-workspace` (G2) | S02a | Done |
-| 17 | [S03 Development: documents and Calculate trips](S03-development.md) | `feature/fe-development` (G3) | S02a | Not started |
-| 18 | [S04 Processing: progress and each document checked](S04-processing.md) | `feature/fe-development` (G3) | S03 | Not started |
-| 19 | [S05 Closed record](S05-closed-record.md) | `feature/fe-development` (G3) | S02a | Not started |
+| 17 | [S03 Development: documents and Calculate trips](S03-development.md) | `feature/fe-development` (G3) | S02a | Done |
+| 18 | [S04 Processing: progress and each document checked](S04-processing.md) | `feature/fe-development` (G3) | S03 | Done |
+| 19 | [S05 Closed record](S05-closed-record.md) | `feature/fe-development` (G3) | S02a | Done |
 | 20 | [S06a Flags: page, result and flag list](S06a-flags-page.md) | `feature/fe-flags-review` (G4) | C01, C02, C03b | Not started |
 | 21 | [S06b Flags: Fix in the chat](S06b-flags-fix-in-chat.md) | `feature/fe-flags-review` (G4) | S06a, C03b, C03c | Not started |
 | 22 | [S06c Flags: missing information, skipped documents, assumption email](S06c-flags-missing-and-assumption.md) | `feature/fe-flags-gate` (G5) | S06b, C04 | Not started |

@@ -72,5 +72,13 @@ Invented RFP "Example Harbour Block" (status Uploaded) with six documents shaped
 ## Out of scope
 Reading or checking the files (S04). The no-default-manual flag itself (S06c); this page only offers Close as not quotable, one of its resolutions.
 
+## Build decisions (G3)
+- The close dialog is the F03 `Modal` with a required "Reason" field; `ConfirmDialog` takes no fields. Same focus trap, Escape and Cancel.
+- Add document moves focus to the panel (a region named "Drop more files for this development"; the design draws no heading) and back to "Add document" when it closes.
+- Upload shows its progress on the button ("Uploading… {n} percent").
+- After a calculation (Flags to review) a successful add always goes to S04 with the recalculation toast.
+- Texts ours: at any status other than Uploaded, a note "This RFP is at {status}. The documents are shown read-only here." with the status table's action (S02a); an empty list "No documents yet. Add them with Add document."; each calculation as "{development}: {trips} trips ({period}), {level}".
+- Mock notes use the B06a texts (for example the password note adds "and raised as a flag").
+
 ## Done
-- [ ] README §5 checklist
+- [x] README §5 checklist

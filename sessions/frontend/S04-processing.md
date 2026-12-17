@@ -66,5 +66,11 @@ None.
 ## Out of scope
 Cancelling processing (not in the design). Resolving skipped documents (S06.14).
 
+## Build decisions (G3)
+- When the run ends on this screen, S04.1 shows for 2 seconds, announces "Processing complete", then opens S06. Opened at any status other than Processing or Processing failed, the screen redirects to that status's screen at once.
+- After a failed poll it polls again after 6, 12 and 24 seconds, then every 30 seconds.
+- Texts ours: bar "Starting" before the first document, "Processing failed" after a failure (the `Alert` shows `error.message` with "Retry processing").
+- The mock moves the run on one document per poll; the processing RFP starts at document 6 of 8 as in the design.
+
 ## Done
-- [ ] README §5 checklist
+- [x] README §5 checklist
