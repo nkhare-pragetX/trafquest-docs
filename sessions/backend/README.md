@@ -2,7 +2,7 @@
 
 **Repo:** `Trafquest-backend` · **Last updated:** 16 December 2026
 
-One session = one PR into `develop`. Do the sessions in the order below. Start a session only when every session it depends on is **Done**. Update the status here in the same PR.
+Sessions are built in **11 groups** (G1 to G11), grouped by function: one branch and one PR into `develop` per group, with one commit per session inside it. Groups run in the order G1 to G11 (B16 to B20 come before B15 and B22 because B22 needs B20). Commands for each group: [RUN_COMMANDS.md](RUN_COMMANDS.md). Start a session only when every session it depends on is **Done**. Update the status here in the same PR.
 
 ## 1. Sources
 
@@ -26,36 +26,36 @@ Status values: Not started · In progress · Done · **Blocked** (waits on an op
 
 | # | Session | Branch | Depends on | Status |
 |---|---|---|---|---|
-| 1 | [B01 Project setup, configuration, CI database, backups](B01-project-setup.md) | `feature/be-b01-project-setup` | scaffold | Not started |
-| 2 | [B02a Schema part 1: auth, intake, reference data, rates, jobs, audit](B02a-schema-core.md) | `feature/be-b02a-schema-core` | B01 | Not started |
-| 3 | [B02b Schema part 2: extraction, calculation, review, rules, chat, output](B02b-schema-pipeline.md) | `feature/be-b02b-schema-pipeline` | B02a | Not started |
-| 4 | [B03 Sign-in, sessions, users, audit log](B03-auth-users-audit.md) | `feature/be-b03-auth-users-audit` | B02a | Not started |
-| 5 | [B04 Reference data and rates load, zone lookup](B04-reference-data-rates.md) | `feature/be-b04-reference-data` | B02a | Not started |
-| 6 | [B05 Calculation engine and study level](B05-calculation-engine.md) | `feature/be-b05-calculation-engine` | B04, B02b | Not started |
-| 7 | [B06a Storage, upload, ZIP, documents](B06a-storage-upload.md) | `feature/be-b06a-storage-upload` | B02a, B03 | Not started |
-| 8 | [B06b Job queue, processing pipeline, progress](B06b-jobs-pipeline.md) | `feature/be-b06b-jobs-pipeline` | B06a | Not started |
-| 9 | [B07 Read PDF and DOCX, OCR, page images](B07-read-pdf-docx-ocr.md) | `feature/be-b07-read-pdf-docx` | B06b | Not started |
-| 10 | [B08 Read XLSX](B08-read-xlsx.md) | `feature/be-b08-read-xlsx` | B06b | Not started |
-| 11 | [B09 InferenceClient, Gemini, cost and retries](B09-inference-client.md) | `feature/be-b09-inference-client` | B02a | Not started |
-| 12 | [B10a Extract facts: page sort and extraction](B10a-extract-facts.md) | `feature/be-b10a-extract-facts` | B07, B08, B09, B02b | Not started |
-| 13 | [B10b Check facts and score confidence](B10b-check-and-score.md) | `feature/be-b10b-check-score` | B10a | Not started |
-| 14 | [B11 Merge facts into land-use lines](B11-merge-lines.md) | `feature/be-b11-merge-lines` | B10b (start on hand-written facts after B02b) | Not started |
-| 15 | [B12a Rule book steps 1 and 2: manual, zone, structure, grouping](B12a-jurisdiction-structure.md) | `feature/be-b12a-jurisdiction` | B04, B11 | Not started |
-| 16 | [B12b Rule book steps 3 to 5: class, quantity, Plan B, missing information](B12b-class-quantity.md) | `feature/be-b12b-class-quantity` | B12a | Not started |
-| 17 | [B13a Flags and the review payload](B13a-flags-review.md) | `feature/be-b13a-flags-review` | B05, B12b | Not started |
-| 18 | [B13b Corrections, overrides and recalculation](B13b-corrections-recalc.md) | `feature/be-b13b-corrections` | B13a | Not started |
-| 19 | [B14 Missing information, email drafts, client reply](B14-missing-info-emails.md) | `feature/be-b14-missing-info-emails` | B13a | Not started |
-| 20 | [B15 Proceed, snapshot, TG sheet, cover email, approval, reopen](B15-snapshot-output-approval.md) | `feature/be-b15-output-approval` | B13b, B14 | Not started |
-| 21 | [B16 Rules store, conflicts and history](B16-rules-store.md) | `feature/be-b16-rules-store` | B02b, B03 | Not started |
-| 22 | [B17a Chat threads, answers and search](B17a-chat-search.md) | `feature/be-b17a-chat-search` | B13a, B09, B16 | Not started |
-| 23 | [B17b Chat commands and teach](B17b-chat-commands-teach.md) | `feature/be-b17b-chat-commands` | B17a, B13b, B16 | Not started |
-| 24 | [B18 Admin: rates draft, publish, import, lock](B18-rates-admin.md) | `feature/be-b18-rates-admin` | B04, B06b | Not started |
-| 25 | [B19 Admin: onboarding, location exceptions, dictionary](B19-onboarding-locations-dictionary.md) | `feature/be-b19-onboarding-dictionary` | B16, B18 | Not started |
-| 26 | [B20 Admin: templates, settings, deployment health](B20-templates-settings-health.md) | `feature/be-b20-templates-settings` | B03, B06a | Not started |
-| 27 | [B21a Workspace list, developments, revisions, closing](B21a-workspace-revisions.md) | `feature/be-b21a-workspace` | B06b, B13a | Not started |
-| 28 | [B21b Audit log export](B21b-audit-export.md) | `feature/be-b21b-audit-export` | B21a, B15 | Not started |
-| 29 | [B22 Proposal: generate and edit with AI](B22-proposal-ai-edit.md) | `feature/be-b22-proposal` | B09, B15, B20 | Not started |
-| 30 | [B23 Test set and quality report](B23-test-set-quality.md) | `feature/be-b23-test-set` | B10a, then runs throughout | Not started. Build the harness on invented RFPs first, then run the real ones (W8 accepted for now) |
+| 1 | [B01 Project setup, configuration, CI database, backups](B01-project-setup.md) | `feature/be-auth` (G1) | scaffold | Not started |
+| 2 | [B02a Schema part 1: auth, intake, reference data, rates, jobs, audit](B02a-schema-core.md) | `feature/be-auth` (G1) | B01 | Not started |
+| 3 | [B02b Schema part 2: extraction, calculation, review, rules, chat, output](B02b-schema-pipeline.md) | `feature/be-rates-calc` (G2) | B02a | Not started |
+| 4 | [B03 Sign-in, sessions, users, audit log](B03-auth-users-audit.md) | `feature/be-auth` (G1) | B02a | Not started |
+| 5 | [B04 Reference data and rates load, zone lookup](B04-reference-data-rates.md) | `feature/be-rates-calc` (G2) | B02a | Not started |
+| 6 | [B05 Calculation engine and study level](B05-calculation-engine.md) | `feature/be-rates-calc` (G2) | B04, B02b | Not started |
+| 7 | [B06a Storage, upload, ZIP, documents](B06a-storage-upload.md) | `feature/be-intake` (G3) | B02a, B03 | Not started |
+| 8 | [B06b Job queue, processing pipeline, progress](B06b-jobs-pipeline.md) | `feature/be-intake` (G3) | B06a | Not started |
+| 9 | [B07 Read PDF and DOCX, OCR, page images](B07-read-pdf-docx-ocr.md) | `feature/be-reading` (G4) | B06b | Not started |
+| 10 | [B08 Read XLSX](B08-read-xlsx.md) | `feature/be-reading` (G4) | B06b | Not started |
+| 11 | [B09 InferenceClient, Gemini, cost and retries](B09-inference-client.md) | `feature/be-extraction` (G5) | B02a | Not started |
+| 12 | [B10a Extract facts: page sort and extraction](B10a-extract-facts.md) | `feature/be-extraction` (G5) | B07, B08, B09, B02b | Not started |
+| 13 | [B10b Check facts and score confidence](B10b-check-and-score.md) | `feature/be-extraction` (G5) | B10a | Not started |
+| 14 | [B11 Merge facts into land-use lines](B11-merge-lines.md) | `feature/be-extraction` (G5) | B10b (start on hand-written facts after B02b) | Not started |
+| 15 | [B12a Rule book steps 1 and 2: manual, zone, structure, grouping](B12a-jurisdiction-structure.md) | `feature/be-rule-book` (G6) | B04, B11 | Not started |
+| 16 | [B12b Rule book steps 3 to 5: class, quantity, Plan B, missing information](B12b-class-quantity.md) | `feature/be-rule-book` (G6) | B12a | Not started |
+| 17 | [B13a Flags and the review payload](B13a-flags-review.md) | `feature/be-review` (G7) | B05, B12b | Not started |
+| 18 | [B13b Corrections, overrides and recalculation](B13b-corrections-recalc.md) | `feature/be-review` (G7) | B13a | Not started |
+| 19 | [B14 Missing information, email drafts, client reply](B14-missing-info-emails.md) | `feature/be-review` (G7) | B13a | Not started |
+| 20 | [B15 Proceed, snapshot, TG sheet, cover email, approval, reopen](B15-snapshot-output-approval.md) | `feature/be-output-workspace` (G10) | B13b, B14 | Not started |
+| 21 | [B16 Rules store, conflicts and history](B16-rules-store.md) | `feature/be-rules-chat` (G8) | B02b, B03 | Not started |
+| 22 | [B17a Chat threads, answers and search](B17a-chat-search.md) | `feature/be-rules-chat` (G8) | B13a, B09, B16 | Not started |
+| 23 | [B17b Chat commands and teach](B17b-chat-commands-teach.md) | `feature/be-rules-chat` (G8) | B17a, B13b, B16 | Not started |
+| 24 | [B18 Admin: rates draft, publish, import, lock](B18-rates-admin.md) | `feature/be-admin` (G9) | B04, B06b | Not started |
+| 25 | [B19 Admin: onboarding, location exceptions, dictionary](B19-onboarding-locations-dictionary.md) | `feature/be-admin` (G9) | B16, B18 | Not started |
+| 26 | [B20 Admin: templates, settings, deployment health](B20-templates-settings-health.md) | `feature/be-admin` (G9) | B03, B06a | Not started |
+| 27 | [B21a Workspace list, developments, revisions, closing](B21a-workspace-revisions.md) | `feature/be-output-workspace` (G10) | B06b, B13a | Not started |
+| 28 | [B21b Audit log export](B21b-audit-export.md) | `feature/be-output-workspace` (G10) | B21a, B15 | Not started |
+| 29 | [B22 Proposal: generate and edit with AI](B22-proposal-ai-edit.md) | `feature/be-output-workspace` (G10) | B09, B15, B20 | Not started |
+| 30 | [B23 Test set and quality report](B23-test-set-quality.md) | `feature/be-quality` (G11) | B10a, then runs throughout | Not started. Build the harness on invented RFPs first, then run the real ones (W8 accepted for now) |
 
 **Run in parallel:**
 - After B02a: B03, B04 and B09.
@@ -393,7 +393,7 @@ It also made skipped and corrupted documents blocking flags (resolved by a reada
 |---|---|---|---|
 | W1 | Which areas of Al Ain are CBD? | **Answered (16 December 2026):** no document lists the CBD areas of Al Ain (the rule book names CBD areas for Abu Dhabi City only), so Al Ain is non-CBD, the same rule as BQ16. Keep the `zone_unclear` flag only for classes 114, 115, 123, 235, 311, 312, 313, 321, 322, the ones whose rate differs, with trips shown with both rates | B04, B12a, B13a |
 | W2 | Is "Others" in the AD TG sheet the Al Dhafra rate set? | **Answered (16 December 2026):** yes. Al Dhafra is the western region of the Abu Dhabi emirate, outside Abu Dhabi City and Al Ain, and FRD 1.1 FR-JD-02 names it as the fifth variant. A plot there uses the row named "Others" when the class has one. A class with a single row for all areas uses that row. Towns of the region can be added on S12 | B04, B12a |
-| W3 | Podium retail: rule book 116/115, FRD 112 | **Settled from the sources:** 112, flagged, with trips both ways. The earlier FRD (`TrafQuest Trip-Gen FRD.docx`, E8) records "Confirmed with TrafQuest: podium retail defaults to 112 and is flagged"; FRD 1.1 keeps the flag. Shops with their own street access stay 116 (Dubai) or 115 (Abu Dhabi) | B12b, B13a |
+| W3 | Podium retail: rule book 116/115, FRD 112 | **Settled from the sources:** 112, flagged, with trips both ways. The earlier FRD (`TrafQuest Trip-Gen FRD.docx`, E8, now removed; see git history) records "Confirmed with TrafQuest: podium retail defaults to 112 and is flagged"; FRD 1.1 keeps the flag. Shops with their own street access stay 116 (Dubai) or 115 (Abu Dhabi) | B12b, B13a |
 | W4 | Fast food and cafés in Abu Dhabi: 123 or 122 | **Answered (16 December 2026):** follow the class descriptions in the AD TG sheet (Details tab). Fine dining is 121, a family or casual sit-down restaurant is 122, clear fast food (quick service, chain, large take-away trade) is 123. Anything unclear or in conflict is flagged with both classes: a café or juice bar (rule book 123, FRD 122), and a drive-through (the sheet describes 123 as "without driveway") | B12b |
 | W5 | PNG and JPG uploads? | **Answered (FRD 1.1 FR-WS-02):** no. Any type other than PDF, scanned PDF, DOCX, XLSX and ZIP is refused. Images inside accepted files are read | B06a |
 | W6 | Local (offline) mode? | **Confirmed 16 December 2026:** cloud only, no offline version. Keep the `InferenceClient` and `Storage` interfaces. `local_fs` storage exists for development | B06a, B09, B20 |
