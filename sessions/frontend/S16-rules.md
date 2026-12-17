@@ -65,8 +65,13 @@ Tabs pattern; action buttons named with the rule ID ("Retire R-0xx"); the inline
 - S16.1: card shows both rules; each action posts and shows its outcome; Delete needs the inline confirm; `&conflict=` opens that conflict.
 - S16.2: retired rows show "Restore".
 
+## As built (G10)
+- Edit shows on active rows only: the backend refuses an edit of a retired rule ("Restore {code} before editing it.").
+- A restore that clashes (409 `RULE_CONFLICT` with `conflictId`) switches to Open conflicts with `&conflict=<id>`, shows the server message, and focuses that card.
+- Under each conflict card, "Where {code} applied" links to S17 for the RFP list.
+
 ## Out of scope
 Version history (S17).
 
 ## Done
-- [ ] README §5 checklist
+- [x] README §5 checklist

@@ -54,8 +54,15 @@ None in the browser; restore checks run on the server.
 - Restore posts, adds the event and shows the toast; a restore conflict links to S16.
 - The latest version has no "Restore as new version".
 
+## As built (G10)
+- The Stage filter also has "Step 2" (a teachable stage the design's pills leave out).
+- `?rule=` takes the rule id or its code (C01 "Set by rule" links with the code); with none, the newest event's rule is shown. `v` sets the "To" version.
+- Restore needs `baseVersion` and the versions list has no lock version, so the page reads the rule with `GET /rules?status=&q={code}` first. No contract change.
+- Where applied links to the RFP's flags page (`/rfps/{rfpId}/review`); S06 does not take a value anchor yet.
+- The log shows the first page only (shortcut: add paging when a rule history passes one page).
+
 ## Out of scope
 Editing rules (S16 and C03c).
 
 ## Done
-- [ ] README §5 checklist
+- [x] README §5 checklist

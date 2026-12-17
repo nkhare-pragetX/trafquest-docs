@@ -66,8 +66,8 @@ Status values: Not started · In progress · Done · **Blocked** (waits on an op
 | 34 | [S14 Templates](S14-templates.md) | `feature/fe-admin-settings` (G9) | S09 | Done |
 | 35 | [S15a Settings: calculation, bands, deployment](S15a-settings.md) | `feature/fe-admin-settings` (G9) | S09 | Done |
 | 36 | [S15b Settings: users](S15b-users.md) | `feature/fe-admin-settings` (G9) | S15a | Done |
-| 37 | [S16 Rules and open conflicts](S16-rules.md) | `feature/fe-rules` (G10) | S09, C03c, C05 | Not started |
-| 38 | [S17 Rule history](S17-rule-history.md) | `feature/fe-rules` (G10) | S16 | Not started |
+| 37 | [S16 Rules and open conflicts](S16-rules.md) | `feature/fe-rules` (G10) | S09, C03c, C05 | Done |
+| 38 | [S17 Rule history](S17-rule-history.md) | `feature/fe-rules` (G10) | S16 | Done |
 
 Sessions with the same dependencies can run in parallel (for example S11–S15 after S09).
 
