@@ -82,7 +82,7 @@ Generate the proposal from a published proposal template and the frozen snapshot
 - **Seed:** none.
 
 ## API
-All under `/api/v1`, signed-in session. A `sections` item in responses is `{ key, title, edited, lastEditId, blocks }` with markers already filled.
+All under `/api/v1`, signed-in session. A `sections` item in responses is `{ key, title, edited, lastEditId, blocks }` with markers already filled. `blocks` is a list of `{ type: 'heading' | 'paragraph', text }` and `{ type: 'table', rows: string[][] }` (first row is the header): plain text only, which S08b renders as text (agreed with the frontend in G6).
 
 | Method and path | Request | Response | Status |
 |---|---|---|---|

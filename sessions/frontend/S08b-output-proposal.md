@@ -30,7 +30,7 @@ Engineers select a proposal template, generate the proposal with progress, and r
 | POST | `/rfps/{id}/output/proposal/cancel` | Cancel generation |
 | GET | `/rfps/{id}/output/email` | Cover email preview `{ subject, body }` |
 
-Proposal format to agree with the backend: a list of blocks (heading, paragraph, table) rendered by our components is the safe default.
+Proposal format (agreed in G6, written into B22): each section's `blocks` is a list of `{ type: 'heading' | 'paragraph', text }` and `{ type: 'table', rows: string[][] }` (first row is the header), rendered as text by our components.
 
 **Backend contract (backend README §6):** `POST …/proposal` returns 202 `{ jobId, proposalId, statusUrl }`. Task `state` is lowercase (`done`, `working`, `waiting`); status is `none` before the first generation, then `generating`, `ready`, `failed` or `cancelled` (FRD 1.1). This screen replaces the withdrawn S07 for proposal progress (S08.7). Backend: B22.
 
@@ -54,6 +54,12 @@ Template required before Generate.
 - S08.7: five tasks advance (Done / Working / Waiting); Cancel stops polling and shows the toast.
 - Generated: status changes; sections render as blocks, and a block containing `<script>` text shows as text.
 - S08.2: subject and body show the client contact name, or "[Client contact name]" when empty; no Send.
+
+## Built (G6)
+- The proposal is polled by the page every 2 s while generating, so its end is caught on any tab: then the toast, the status reload and the Edit with AI panel opening.
+- Change template shows the picker again with "Keep this proposal" (ours) to go back. With AI edits it asks first: "Change the template?" / "A proposal generated from another template replaces this one, with its AI edits." (ours).
+- A failed generation shows the server's message with "Try again", which posts the same template.
+- A field save on S08a reloads the proposal and the cover email, so the client contact name replaces "[Client contact name]".
 
 ## Out of scope
 Editing the proposal (S08c). Template management (S14). Approval and downloads (S08a).

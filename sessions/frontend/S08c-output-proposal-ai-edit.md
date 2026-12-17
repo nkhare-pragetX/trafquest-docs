@@ -57,6 +57,11 @@ Instruction required, up to 1,000 characters.
 - A number change is refused with the server's reply.
 - Not available once approved; the C03 chat button is hidden while the panel is open.
 
+## Built (G6)
+- The panel is open while the URL has `edit=1` on the proposal tab; Close and Hide AI chat remove it.
+- Messages always come from `GET …/edits`, reloaded after each send or undo. A 422 `NUMBER_CHANGE_REFUSED` clears the input and the reply shows from the reloaded messages; it is not an error.
+- A 409 on an edit or undo shows the S08.5 banner and reloads the proposal.
+
 ## Out of scope
 Free editing of the proposal text by hand (not in the design). Changing numbers (never).
 

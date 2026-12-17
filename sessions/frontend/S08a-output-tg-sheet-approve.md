@@ -78,6 +78,15 @@ Invented TG sheet with three rows shaped like the design (residential 701 derive
 - Reopen review → S06 with the reopened banner.
 - Generation: progress while running; "Retrying: attempt 2 of 3"; failure after 3 attempts shows the alert, no downloads, and "Try again" posts the retry.
 
+## Built (G6)
+- Field saves wait 800 ms after typing and go one PATCH at a time, each with the version the previous one returned. Approve and Reopen review save pending typing first and send the latest version.
+- Generation progress texts are ours: "Building the TG sheet and the cover email." with the server's `generation.steps`, and under the failure alert "The snapshot is kept. Nothing can be downloaded until it succeeds."
+- Downloads are fetched through the API client so the button is busy and a failure is a toast. A failed download shows the generic error text: the JSON error inside the file response is not read.
+- The C01 drawer here is read-only: C01 shows no "Use {value}" button when the screen passes no `onUseOption`.
+- A 409 on Approve, Reopen review or Try again shows the S08.5 banner and the toast "Version not current. Reopen review or reload first."
+- The audit export sends `origin: "output"` (B21b).
+- Mock variants `generating`, `retry`, `failed` and `outOfDate` are chosen in tests with `setOutputVariant`.
+
 ## Out of scope
 Proposal and cover email tabs (S08b), AI editing (S08c).
 

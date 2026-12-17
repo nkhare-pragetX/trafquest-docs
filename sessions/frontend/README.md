@@ -54,9 +54,9 @@ Status values: Not started · In progress · Done · **Blocked** (waits on an op
 | 22 | [S06c Flags: missing information, skipped documents, assumption email](S06c-flags-missing-and-assumption.md) | `feature/fe-flags-gate` (G5) | S06b, C04 | Done |
 | 23 | [S06d Flags: proceed gate, versions, reopen, chat cases](S06d-flags-gate-versions.md) | `feature/fe-flags-gate` (G5) | S06c, C05 | Done |
 | 24 | [S07 Generating outputs](S07-generating.md) | none | none | **Withdrawn** (FRD 1.1: progress, retry and Cancel are on S08a and S08b) |
-| 25 | [S08a Output: TG sheet, fields, approve](S08a-output-tg-sheet-approve.md) | `feature/fe-output` (G6) | S06d, C01 | Not started |
-| 26 | [S08b Output: proposal and cover email](S08b-output-proposal.md) | `feature/fe-output` (G6) | S08a | Not started |
-| 27 | [S08c Output: edit proposal with AI](S08c-output-proposal-ai-edit.md) | `feature/fe-output` (G6) | S08b | Not started |
+| 25 | [S08a Output: TG sheet, fields, approve](S08a-output-tg-sheet-approve.md) | `feature/fe-output` (G6) | S06d, C01 | Done |
+| 26 | [S08b Output: proposal and cover email](S08b-output-proposal.md) | `feature/fe-output` (G6) | S08a | Done |
+| 27 | [S08c Output: edit proposal with AI](S08c-output-proposal-ai-edit.md) | `feature/fe-output` (G6) | S08b | Done |
 | 28 | [S09 Admin home and admin navigation](S09-admin-home.md) | `feature/fe-admin-rates` (G7) | F05, C03a | Not started |
 | 29 | [S10a Rates: class tree and editor](S10a-rates-tree-editor.md) | `feature/fe-admin-rates` (G7) | S09 | Not started |
 | 30 | [S10b Rates: add class, draft, publish, import](S10b-rates-draft-publish.md) | `feature/fe-admin-rates` (G7) | S10a | Not started |
