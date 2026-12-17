@@ -64,5 +64,11 @@ Server-driven (see the gate).
 ## Out of scope
 The Output screen and its generation progress (S08a, S08b).
 
+## Built (G5)
+- A 409 from any write on the screen, the chat's Fix included, is caught from the TanStack mutation cache: the banner shows and the review reloads. The banner clears on the next successful save.
+- Autosave status counts the review writes (keep, undo, conflict pick, email, reply, keep assumption) under one mutation key; a chat correction is not counted as "Saving…".
+- The rule builder's stage comes from the last flag opened with Fix: Step 1 jurisdiction reasons, Step 2 structure, Step 3 class, Steps 4 and 5 quantities and missing values, Step 7 borderline; otherwise Step 3.
+- Mock variants `gateFailed` and `reopened` are chosen in tests with `setReviewVariant`.
+
 ## Done
 - [ ] README §5 checklist

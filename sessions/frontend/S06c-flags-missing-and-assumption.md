@@ -73,5 +73,11 @@ S06.14: one missing seat count for an invented food-and-beverage use (in `leftOu
 ## Out of scope
 Adding the replacement file (S03.1). The chat (C03).
 
+## Built (G5)
+- Mock variants for S06.14 and the Ajman plot are chosen in tests with `setReviewVariant('missing' | 'ajman')`; the default mock carries the S06.6 assumption block.
+- "development page" and "close the RFP as not quotable" in a server flag detail render as links (to `/rfps/:rfpId?add=1` and `/rfps/:rfpId`).
+- "Fix with a professional figure" opens the assumption flag's Fix; the correction sends `basis: "professional_figure"` (B13b optional field), with the chat note as the reason.
+- A development with no totals shows "No trips calculated for this development." in the Result card (text ours).
+
 ## Done
 - [ ] README §5 checklist

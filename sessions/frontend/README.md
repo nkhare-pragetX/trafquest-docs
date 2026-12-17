@@ -51,8 +51,8 @@ Status values: Not started · In progress · Done · **Blocked** (waits on an op
 | 19 | [S05 Closed record](S05-closed-record.md) | `feature/fe-development` (G3) | S02a | Done |
 | 20 | [S06a Flags: page, result and flag list](S06a-flags-page.md) | `feature/fe-flags-review` (G4) | C01, C02, C03b | Done |
 | 21 | [S06b Flags: Fix in the chat](S06b-flags-fix-in-chat.md) | `feature/fe-flags-review` (G4) | S06a, C03b, C03c | Done |
-| 22 | [S06c Flags: missing information, skipped documents, assumption email](S06c-flags-missing-and-assumption.md) | `feature/fe-flags-gate` (G5) | S06b, C04 | Not started |
-| 23 | [S06d Flags: proceed gate, versions, reopen, chat cases](S06d-flags-gate-versions.md) | `feature/fe-flags-gate` (G5) | S06c, C05 | Not started |
+| 22 | [S06c Flags: missing information, skipped documents, assumption email](S06c-flags-missing-and-assumption.md) | `feature/fe-flags-gate` (G5) | S06b, C04 | Done |
+| 23 | [S06d Flags: proceed gate, versions, reopen, chat cases](S06d-flags-gate-versions.md) | `feature/fe-flags-gate` (G5) | S06c, C05 | Done |
 | 24 | [S07 Generating outputs](S07-generating.md) | none | none | **Withdrawn** (FRD 1.1: progress, retry and Cancel are on S08a and S08b) |
 | 25 | [S08a Output: TG sheet, fields, approve](S08a-output-tg-sheet-approve.md) | `feature/fe-output` (G6) | S06d, C01 | Not started |
 | 26 | [S08b Output: proposal and cover email](S08b-output-proposal.md) | `feature/fe-output` (G6) | S08a | Not started |
