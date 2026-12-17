@@ -78,6 +78,14 @@ None in this session.
 ## Out of scope
 Fix in the chat (S06b), missing information and the assumption email (S06c), proceed gate and banners (S06d).
 
+## Build decisions (G4)
+- Built from the design version `1797419624-7080`, which has the same S06 layout and texts as this file.
+- The page reads the B13a payload as written in "Backend contract" above, with no change of shape. Keep, Undo and a conflict pick store the `review` they return; a 409 reloads it and shows the server message as a toast until S06d adds the S06.8 banner.
+- Keep announces "Kept: {title}" in a `role="status"` region and focus goes to the flag card (an `article` with `tabIndex=-1`). Undo shows the toast.
+- A card shows Source only when its flag has a value, Fix only when it has `fixField`, and Keep only when `canKeep`.
+- The conflict toast takes its step from `recalculatedFromStep` in the response.
+- Mock: six flags in the order of B13a rule 4, with flag 5 already Kept. The values reuse the C01 mock values (stated 97, conflict 55 with agreement 30, assumed 30).
+
 ## Done
-- [ ] README §5 checklist
-- [ ] Review payload shape agreed with the backend and written here
+- [x] README §5 checklist
+- [x] Review payload shape agreed with the backend and written here

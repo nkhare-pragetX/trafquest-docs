@@ -60,6 +60,13 @@ New value and note required (C03b: "Enter the new value and a note.").
 ## Out of scope
 The chat itself (C03a–C03c). Missing information (S06c). Proceed (S06d).
 
+## Build decisions (G4)
+- Corrections are posted the way C03b built them: through the chat (`POST /chat/threads/{id}/messages` with `correct`, B17b), which runs B13b. The reply card carries `{ review, nextFlagId }`. The chat calls the screen's `onCorrected(card, flagId)`, and the page uses it to store the review, show the toast and move focus.
+- `fixField` for each flag kind is in the table in backend B13a rule 2. The page uses the field the server sends.
+- After a fix, focus goes to the next open flag's Fix button, or to the counter when no flag is left. The chat reply does not take focus.
+- When a conflict is picked in Source while its flag is being fixed, the Fix ends and the page shows the Fixed toast instead of the "Using …" one.
+- Undo on a Fixed flag reopens the flag only (B13a rule 7).
+
 ## Done
-- [ ] README §5 checklist
-- [ ] `fixField` per flag kind agreed with the backend and written here
+- [x] README §5 checklist
+- [x] `fixField` per flag kind agreed with the backend and written here
