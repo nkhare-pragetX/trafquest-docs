@@ -32,8 +32,8 @@ Status values: Not started · In progress · Done · **Blocked** (waits on an op
 | 4 | [B03 Sign-in, sessions, users, audit log](B03-auth-users-audit.md) | `feature/be-auth` (G1) | B02a | Done |
 | 5 | [B04 Reference data and rates load, zone lookup](B04-reference-data-rates.md) | `feature/be-rates-calc` (G2) | B02a | Done |
 | 6 | [B05 Calculation engine and study level](B05-calculation-engine.md) | `feature/be-rates-calc` (G2) | B04, B02b | Done |
-| 7 | [B06a Storage, upload, ZIP, documents](B06a-storage-upload.md) | `feature/be-intake` (G3) | B02a, B03 | Not started |
-| 8 | [B06b Job queue, processing pipeline, progress](B06b-jobs-pipeline.md) | `feature/be-intake` (G3) | B06a | Not started |
+| 7 | [B06a Storage, upload, ZIP, documents](B06a-storage-upload.md) | `feature/be-intake` (G3) | B02a, B03 | Done |
+| 8 | [B06b Job queue, processing pipeline, progress](B06b-jobs-pipeline.md) | `feature/be-intake` (G3) | B06a | Done |
 | 9 | [B07 Read PDF and DOCX, OCR, page images](B07-read-pdf-docx-ocr.md) | `feature/be-reading` (G4) | B06b | Not started |
 | 10 | [B08 Read XLSX](B08-read-xlsx.md) | `feature/be-reading` (G4) | B06b | Not started |
 | 11 | [B09 InferenceClient, Gemini, cost and retries](B09-inference-client.md) | `feature/be-extraction` (G5) | B02a | Not started |
