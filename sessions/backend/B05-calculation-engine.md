@@ -52,7 +52,7 @@ Turn resolved land-use lines and published rates into exact trips per line, ROUN
 
 Important columns: `calculation.governing_period`, `governing_trips`, `is_governing_option`, `is_provisional` (added by B02b), `calculated_level_band_id`, `in_review_band`, `review_band_threshold`, `swing_*`; `calculation_line.no_of_units`, `variable_conversion_factor`, `units_x_factor` (generated); `calculation_period_total.total_raw/rounded`, `in_*`, `out_*`, `is_governing`.
 
-**Migration `b05_roundup_six_decimals`:** the B02b checks `ck_calculation_period_total_total_roundup`, `_in_roundup`, `_out_roundup` and `ck_calculation_parking_total_roundup` compare with `ceiling(x)`. W §9 rounds to 6 decimals first, so they become `rounded = ceiling(round(x, 6))`. Downgrade restores `ceiling(x)`. No new table or index; queries use `ix_calculation_rfp_id_status`, `ix_calculation_calc_option_id` (unique working row per option), `ix_calculation_period_total_calculation_id` (one governing row).
+**Migration `b05_roundup_six_decimals`:** not needed, no file (G2 build): `0002_schema_pipeline` creates the four checks with `ceiling(round(x, 6))` from the start. For the record, the B02b checks `ck_calculation_period_total_total_roundup`, `_in_roundup`, `_out_roundup` and `ck_calculation_parking_total_roundup` compare with `ceiling(x)`. W §9 rounds to 6 decimals first, so they become `rounded = ceiling(round(x, 6))`. Downgrade restores `ceiling(x)`. No new table or index; queries use `ix_calculation_rfp_id_status`, `ix_calculation_calc_option_id` (unique working row per option), `ix_calculation_period_total_calculation_id` (one governing row).
 
 **Seed:** none.
 

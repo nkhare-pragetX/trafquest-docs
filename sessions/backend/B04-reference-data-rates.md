@@ -44,7 +44,7 @@ Sheets are found by name, case-insensitive. `Weekday` and `Weekend` have header 
 | Peak Hour Generator | T / U / V | S / T / U | (`phg`) |
 | Parking | J "Parking Rate" | V "Car - Employees/ Resident", W "Car- Visitors", X "School/ Company Bus/ Trucks" (row 2) | `coefficient_parking_rate`, one row per `manual_parking_type` |
 
-- `day_type` comes from the sheet name. Columns A–I of `Weekday` and `Weekend` must match row by row.
+- `day_type` comes from the sheet name. Columns A–I of `Weekday` and `Weekend` are compared row by row. Decided 18 December 2026 (G2 build): the group, category and class numbers and the conversion factor (A, C, E, I) must match, or it is an error. A different text in B, D, F, G or H is a warning and the `Weekday` text is stored. The sanitised workbooks have 11 such rows, for example AD 235-B (GFA on one sheet, GLA on the other).
 - Layout is detected from the headers: one parking column at J = Dubai layout; parking block V–X = AD layout. Any other header text is an error.
 - Every number is stored at 6 decimals. If rounding changes a value by more than 1e-9 it is an error (the DB design loss check found none).
 - **Out share is stored as 1 − In** (FR-AD-01, W §16.1). Where the workbook Out differs from 1 − In by more than 0.000001 on a row with a rate above 0, the reader records a warning. Known rows: Dubai Weekday 141 PHG (In 0.42, Out 0.48) and AD Weekend 333 PM and PHG (In 0.57, Out 0.44). Decided (BQ11): the FRD wins over DB design OQ-02, which kept the workbook Out.
@@ -74,7 +74,7 @@ Dubai rows: `applies_to_zones = NULL`. AD rows: match the normalised class name 
 - Seed only (Rule Book Step 1): Dubai `superseded_by_rate_class_id` 711, 712, 713 → 701 and 311 → 301.
 
 ### R4 Reader issues
-Every issue is `{ sheet, row, column, severity: error|warning, message }`. Errors: missing sheet, wrong header, bad class code (`^[0-9]{3}(-[A-Z][0-9]?)?$`), duplicate code, Weekday/Weekend mismatch, negative or non-numeric rate, In outside 0–1, unknown variable (import only), zone gap or overlap. One error means nothing is written.
+Every issue is `{ sheet, row, column, severity: error|warning, message }`. Errors: missing sheet, wrong header, bad class code (`^[0-9]{3}(-[A-Z][0-9]?)?$`), duplicate code, Weekday/Weekend number or factor mismatch, negative or non-numeric rate, In outside 0–1, unknown variable (import only), zone gap or overlap. One error means nothing is written.
 
 ### R5 Lookup `rate_for(manual, class, zone, version, bedrooms=None)`
 1. `class` is a base number (`115`) or a full code (`115-A`). Load the `coefficient` rows of that `rate_table_version` for the base class, skipping `is_reserved`.
@@ -103,7 +103,7 @@ Labels are the W §9 names ("Circulation plan", "Level 1", "TIS", "ACS 1" …); 
 ## Data
 **Reads and writes:** `emirate`, `manual`, `manual_parking_type`, `study_level_scheme`, `study_level_scheme_version`, `study_level_band`, `rate_variable`, `rate_class`, `rate_table_version`, `coefficient`, `coefficient_rate`, `coefficient_parking_rate`, `location_exception`, `setting`, `audit_entry`.
 
-**Migration `b04_seed_published_by`:** `ck_rate_table_version_published_fields` becomes `CHECK (status NOT IN ('published','superseded') OR (published_at IS NOT NULL AND (published_by IS NOT NULL OR source = 'seed')))`, because the seed runs before the first account exists (W §18.5). Downgrade restores the original check (it fails while seed rows exist; documented in the migration).
+**Migration `b04_seed_published_by`:** not needed, no file (G2 build): B02a's `0001_schema_core` already creates the check below. For the record, `ck_rate_table_version_published_fields` is `CHECK (status NOT IN ('published','superseded') OR (published_at IS NOT NULL AND (published_by IS NOT NULL OR source = 'seed')))`, because the seed runs before the first account exists (W §18.5). Downgrade restores the original check (it fails while seed rows exist; documented in the migration).
 
 **Seed (one transaction per step; natural key in brackets decides "exists"):**
 | Step | Rows |

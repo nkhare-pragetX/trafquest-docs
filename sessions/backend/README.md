@@ -28,10 +28,10 @@ Status values: Not started · In progress · Done · **Blocked** (waits on an op
 |---|---|---|---|---|
 | 1 | [B01 Project setup, configuration, CI database, backups](B01-project-setup.md) | `feature/be-auth` (G1) | scaffold | Done |
 | 2 | [B02a Schema part 1: auth, intake, reference data, rates, jobs, audit](B02a-schema-core.md) | `feature/be-auth` (G1) | B01 | Done |
-| 3 | [B02b Schema part 2: extraction, calculation, review, rules, chat, output](B02b-schema-pipeline.md) | `feature/be-rates-calc` (G2) | B02a | Not started |
+| 3 | [B02b Schema part 2: extraction, calculation, review, rules, chat, output](B02b-schema-pipeline.md) | `feature/be-rates-calc` (G2) | B02a | Done |
 | 4 | [B03 Sign-in, sessions, users, audit log](B03-auth-users-audit.md) | `feature/be-auth` (G1) | B02a | Done |
-| 5 | [B04 Reference data and rates load, zone lookup](B04-reference-data-rates.md) | `feature/be-rates-calc` (G2) | B02a | Not started |
-| 6 | [B05 Calculation engine and study level](B05-calculation-engine.md) | `feature/be-rates-calc` (G2) | B04, B02b | Not started |
+| 5 | [B04 Reference data and rates load, zone lookup](B04-reference-data-rates.md) | `feature/be-rates-calc` (G2) | B02a | Done |
+| 6 | [B05 Calculation engine and study level](B05-calculation-engine.md) | `feature/be-rates-calc` (G2) | B04, B02b | Done |
 | 7 | [B06a Storage, upload, ZIP, documents](B06a-storage-upload.md) | `feature/be-intake` (G3) | B02a, B03 | Not started |
 | 8 | [B06b Job queue, processing pipeline, progress](B06b-jobs-pipeline.md) | `feature/be-intake` (G3) | B06a | Not started |
 | 9 | [B07 Read PDF and DOCX, OCR, page images](B07-read-pdf-docx-ocr.md) | `feature/be-reading` (G4) | B06b | Not started |

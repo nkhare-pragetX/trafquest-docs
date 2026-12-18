@@ -48,6 +48,8 @@ Create the models and the second Alembic migration for the 38 tables README §4 
 | `template_kind` | Created without `needs_input_email`: `tg_sheet`, `proposal`, `cover_email`, `clarification_email` | FRD 1.1 FR-AM-01, BQ22 |
 | `email_kind` | Created without `needs_input`: `clarification`, `cover` | FRD 1.1 FR-AM-01, BQ22 |
 | `output_approval` | `fee_amount` and `fee_currency` become `NULL`: no fee field for now | BQ24 |
+| `review_item` | `ck_review_item_flag_has_section` is not created: flags have no section once sections are gone (reported, G2 build) | FQ14 |
+| `calculation_period_total`, `calculation_parking_total` | The four ROUNDUP checks use `ceiling(round(x, 6))`, which takes in B05's `b05_roundup_six_decimals` | W §9 |
 | `calculation` | `is_provisional boolean NOT NULL DEFAULT false`: true when a line was left out of the totals because of an open `missing_input` item (B05). Not in DB design v2 (reported) | FRD 1.1 FR-QR-03, AC-QR-03 |
 | `calculation_period_total` | `ck_calculation_period_total_in_roundup`, `_out_roundup`, `_total_roundup` become `x_rounded = ceiling(round(x_raw, 6))` (was `ceiling(x_raw)`) | W §9, B05 |
 | `calculation_parking_total` | `ck_calculation_parking_total_roundup` becomes `requirement_rounded = ceiling(round(requirement_raw, 6))` | W §9, B05 |
@@ -120,7 +122,7 @@ Create the models and the second Alembic migration for the 38 tables README §4 
    - Inside B02b:
      - `rule (id, current_version)` → `rule_version`, against `rule_version.rule_id` → `rule`.
      - The three `land_use_line.*_field_value_id` → `field_value`, against `field_value.land_use_line_id` → `land_use_line`.
-   - Both are declared with `use_alter=True` and added with `op.create_foreign_key` after the tables.
+   - Both are declared with `use_alter=True` and added with `op.create_foreign_key` after the tables. The second cycle is broken at `field_value.land_use_line_id` (`fk_field_value_land_use_line_id_land_use_line`), one FK instead of three (reported, G2 build).
    - Into B02a tables, added at the end of the upgrade:
      - `fk_rfp_jurisdiction_rule_id_rule_version`: `rfp (jurisdiction_rule_id, jurisdiction_rule_version)` → `rule_version (rule_id, version_no)`, `RESTRICT`
      - `fk_audit_entry_rule_id_rule_version`: `audit_entry (rule_id, rule_version)` → `rule_version (rule_id, version_no)`, `RESTRICT`
