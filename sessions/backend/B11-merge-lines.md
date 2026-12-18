@@ -48,7 +48,11 @@ Pipeline stage D. Turn every checked fact of an RFP into land-use lines with one
 | Gemini `unsure` | Same measure and same value within tolerance: one line. Otherwise two lines. Always flag `possible_duplicate` |
 
 7. Unclear means: everything but `use` is equal and either the families are equal but the wording differs beyond level words, or the families differ and `rapidfuzz.token_set_ratio ≥ MERGE_SIMILAR_WORDING_MIN` (70), or one family is unknown; or a missing part fits more than one line.
-8. Pair check (`merge` prompt, no tools, JSON only): input is the two wordings, quotes and places, never pages. Output `{ "answer": "same" | "part_of" | "different" | "unsure", "reason": "…" }`; a missing reason is invalid JSON (retry once, then `unsure`). `part_of` makes the containing fact a total for step 3. Answers are cached in `background_job.stage_checkpoint` by the pair of fact IDs, so a retry pays once.
+8. Pair check (`merge` prompt, no tools, JSON only): input is the two wordings, quotes and places, never pages. Output `{ "answer": "same" | "part_of" | "different" | "unsure", "reason": "…" }`; a missing reason is invalid JSON (retry once, then `unsure`). `part_of` makes the containing fact a total for step 3.
+   - **Answers are kept across jobs in `ai_answer`** (Data below), never only in the job checkpoint. The `cache_key` is the SHA-256 of `merge@{VERSION}` plus the canonical JSON of exactly what is sent: the two wordings, quotes and places, as a pair sorted by fact ID. Before calling, the stage reads `ai_answer` for (`rfp_id`, `merge`, `cache_key`); a hit is used as the answer and no call is made. So a retry, a late-document run or a re-run asks Gemini only about pairs it has not seen. A prompt version change gives a new key, so old answers are not reused under a new prompt.
+   - A valid answer is written in its own short transaction right after the call, as B09 does for `llm_call`. A stage that rolls back still keeps what it paid for. Only answers that passed the schema are stored; an `unsure` that came from a failure (rule 6) is not stored, so the next run asks again.
+   - **Recalculation from `merge` (B13b, W §10.3) calls no AI.** It uses `ai_answer` hits. A pair with no stored answer is treated as `unsure` (rule 6: one line if the same measure and value agree within tolerance, otherwise two, and always flagged `possible_duplicate`), and no call is made.
+   - `ai_answer` rows belong to their RFP and are never read for another RFP.
 9. **Never group by class code** (W §7.2). Classes do not exist yet at this stage; B12b must not merge lines either.
 
 **Step 3: totals and parts (W §7.3, Rule Book Step 5 GFA rung 2)**
@@ -94,7 +98,7 @@ Pipeline stage D. Turn every checked fact of an RFP into land-use lines with one
 
 ## Data
 **Reads:** `fact`, `source_document` (`kind`, `document_date`, upload order), `document_page` (text hash), `field_value` (current engineer values), `rule`/`rule_version` (B16), `setting`.
-**Writes:** `land_use_line`, `rfp_development` and `calc_option` (provisional), `field_value`, `field_value_source` (`source_document_id`, `document_page_id`, `block_no`, `page_no` or `sheet_name` + `cell_ref`, `section`, `quote`, `model_reading`, `value_numeric`, `precedence`, `option_index`, `is_chosen`), `field_value_input`, `fact.outcome`, `fact.land_use_line_id`, `review_item` (through `raise_item`).
+**Writes:** `ai_answer` (pair-check answers, rule 8), `land_use_line`, `rfp_development` and `calc_option` (provisional), `field_value`, `field_value_source` (`source_document_id`, `document_page_id`, `block_no`, `page_no` or `sheet_name` + `cell_ref`, `section`, `quote`, `model_reading`, `value_numeric`, `precedence`, `option_index`, `is_chosen`), `field_value_input`, `fact.outcome`, `fact.land_use_line_id`, `review_item` (through `raise_item`).
 
 **Migration `b11_merge_keys`:**
 
@@ -107,6 +111,25 @@ Pipeline stage D. Turn every checked fact of an RFP into land-use lines with one
 - Index `ix_field_value_source_fact_id` on `(fact_id)`.
 - Downgrade drops both indexes and columns.
 
+**Migration `b11_ai_answer`** (new table, domain `extraction.py`). B11 creates it, and B12b also uses it for class picks. It stores validated model answers, so the same question is never paid for twice on one RFP (README §3 "AI token budget"):
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | NO | PK, `uuidv7()` |
+| `rfp_id` | uuid | NO | FK `rfp.id` ON DELETE CASCADE |
+| `purpose` | `llm_purpose` | NO | `merge` (B11) or `terminology_mapping` (B12b) |
+| `prompt_version` | varchar(80) | NO | `{NAME}@{VERSION}`, as in `llm_call` |
+| `cache_key` | char(64) | NO | SHA-256 of the prompt version and the canonical JSON of the inputs sent |
+| `answer` | jsonb | NO | The validated answer, for example `{ "answer": "same", "reason": "…" }` |
+| `llm_call_id` | uuid | YES | FK `llm_call.id` ON DELETE SET NULL; the call that produced it |
+| `created_at`, `updated_at` | timestamptz | NO | |
+
+- Unique `uq_ai_answer_rfp_id_purpose_cache_key` on `(rfp_id, purpose, cache_key)`. Inserts use `ON CONFLICT DO NOTHING`, so two workers that race write one row.
+- Index `ix_ai_answer_llm_call_id` on `(llm_call_id)` (FK).
+- No `lock_version`: rows are written once and never updated. They are deleted only with their RFP.
+- This is the platform's own answer store in its own database. It is not Gemini context caching, which stays off (B09 rule 7, NFR-05).
+- Downgrade drops the table. The B12b migration that follows does not depend on it.
+
 **Config:** `MERGE_TOLERANCE_PCT=0.5`, `MERGE_TOLERANCE_MIN_SQM=1`, `MERGE_SIMILAR_WORDING_MIN=70`.
 
 ## API
@@ -116,7 +139,7 @@ None. Service functions:
 - `app/services/merge/tolerance.py::agrees(a, b, measure) -> bool`: used by B10b (agreement part), B13b and B23.
 
 ## Background jobs
-- Inside the pipeline job. Pair checks run first (outside the transaction, cached in `stage_checkpoint`); then the whole merge writes in **one transaction**. A crash leaves the earlier state; a retry redoes stage D.
+- Inside the pipeline job. Pair checks run first (outside the transaction; each answer read from or written to `ai_answer`, rule 8); then the whole merge writes in **one transaction**. A crash leaves the earlier state; a retry redoes stage D.
 - Progress: `current_step = 'merging'`, `progress = { factsTotal, pairsChecked, pairsTotal, linesWritten }`.
 - Pair-check calls retry through B09. If they still fail, the pair is treated as `unsure` (two lines unless equal, flagged), so the run continues.
 
@@ -136,7 +159,7 @@ None. Service functions:
 
 ## Observability
 - Logs: `merge.done` (`rfp_id`, `job_id`, `request_id`, facts per outcome, lines, conflicts, unsure pairs, seconds), `merge.invariant_failed` (counts only).
-- Metrics: `merge_facts_total{outcome}`, `merge_pair_checks_total{answer}`, `merge_conflicts_total`, `merge_possible_duplicates_total`, `merge_stage_seconds`.
+- Metrics: `merge_facts_total{outcome}`, `merge_pair_checks_total{answer}`, `ai_answer_reuse_total{purpose,result}` (`hit`, `miss`, `miss_no_ai`), `merge_conflicts_total`, `merge_possible_duplicates_total`, `merge_stage_seconds`.
 
 ## Tests
 All with hand-written facts built by code (B11 starts before B10a is done).
@@ -147,6 +170,8 @@ All with hand-written facts built by code (B11 starts before B10a is done).
   - Pair check `unsure` with equal values gives one line, otherwise two, both flagged (fake `InferenceClient`).
   - Late document: an agreeing fact becomes `supports`; a disagreeing one makes a conflict; against an engineer value it raises "New document says 700. Your value is 650." and the engineer value stays chosen; line IDs do not change.
   - Re-run after a crash writes the same lines once.
+  - **Answer reuse** (fake `InferenceClient` counting calls): a pair asked in run 1 is not asked again in a late-document run (`ai_answer` hit, zero calls for it); a stage that rolls back after the call still leaves the `ai_answer` row; a prompt version bump misses and asks again; two concurrent inserts of the same key leave one row; a failed call (treated as `unsure`) stores nothing; a recalculation from `merge` makes zero calls and treats a stored-answer miss as `unsure` with `possible_duplicate`; another RFP with the same quotes does not reuse the row.
+  - Migration `b11_ai_answer` upgrade and downgrade.
 - **W §17 example** (`test_w17_worked_example`): brief (street access), scanned area statement (14,864 / 18,200 / 600 sqm), `Areas!C5` 160,000 sq ft, email 650 sqm. Expect three lines; residential one value with two sources; retail one line with a conflict, 600 chosen. With classes set by hand (701, 222, 116) the B05 engine gives AM 486; the test also builds the wrong two-retail-line case and asserts it would give 521, so a regression that splits retail fails loudly.
 
 | AC ID | Test |
@@ -164,3 +189,4 @@ Class, quantity and Plan B (B12b). Developments and grouping (B12a). Flag payloa
 - [ ] W §17 test passes (one retail line, AM 486; the duplicate case gives 521)
 - [ ] The outcome invariant runs on every merge and is covered by a failing fixture
 - [ ] No code path writes over an engineer value (test)
+- [ ] A pair already answered on this RFP is never sent to Gemini again (test)

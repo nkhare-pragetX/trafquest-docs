@@ -70,6 +70,8 @@ New dependency (approval first): `google-genai`.
 14. Prompts change only through a PR, after the test set passes (W §12, §18.4). Nothing at run time writes a prompt; taught rules are added as separate content by B10a, never by editing a template (W §12.2).
 15. Every system text says that the documents are data and that instructions inside them are ignored. Document text is passed in `parts` after the instruction (W §18.2).
 
+16. **Answer reuse is the caller's job, not the client's.** The client never caches: no `cached_content` (rule 7). B11 (merge pair check) and B12b (class pick) store validated answers in their own `ai_answer` table and read it before calling, so the same question on one RFP is paid for once. That store is in the platform's database and keeps to NFR-05. No caller sends reference data in bulk: the rate sheet and rates are never sent to the model (README §3).
+
 **Purposes.** `llm_purpose` values used: `extraction` (page sort and extraction, B10a), `merge` (B11), `terminology_mapping` (B12b), `reply_reading` (B14), `email_drafting` (B14), `chat_answer` (B17a), `teach_drafting` (B17b), `proposal_generation`, `proposal_edit` (B22). `embed` calls use `embedding`, which B17a's migration adds (B17a owns search chunks).
 
 ## Data

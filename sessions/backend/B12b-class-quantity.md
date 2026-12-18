@@ -15,7 +15,9 @@ Pipeline stage E, steps 3 to 5. Give every land-use line a class from the manual
 | B12a | `rfp.manual_id`, `rate_zone`, `rate_table_version_id`, `jurisdiction_decided_by`; final developments and options; `clarifications.ask`. |
 | B11 | Lines and their current `field_value` rows (`line.wording`, measures, attributes), development values (`development.permissible_gfa`, `.plot_area`, `.far`, `.total_gfa`), `check_possible_duplicates`, `agrees`. |
 | B10b | `score_value` (assumed and derived caps). |
-| B04 | Published `coefficient` rows (`class_name`, `class_description` from the Details tab, `rate_variable_id`, `applies_to_zones`, `unit_bedrooms_min/max`, `is_reserved`, `superseded_by_rate_class_id`), `rate_variable`, `land_use_alias` seed, the `plan_b_ratios` setting, and `variant_for(version, manual, base_class_no, zone, bedrooms) -> coefficient`. |
+| B04 | Published `coefficient` rows (`class_name`, `class_description` from the Details tab, `rate_variable_id`, `applies_to_zones`, `unit_bedrooms_min/max`, `is_reserved`, `superseded_by_rate_class_id`), `rate_variable`, the `plan_b_ratios` setting, and `variant_for(version, manual, base_class_no, zone, bedrooms) -> coefficient`. B04 seeds no dictionary; this session seeds it (Dictionary seed, below). |
+| B11 | The `ai_answer` table (migration `b11_ai_answer`) for class answers kept across jobs. |
+| B17a (later, optional) | `search_chunk` rows with `source_kind = 'class_description'` and their `embedding`, for the vector half of the shortlist (rule 5b). Until B17a is Done, or while a version has no class pieces, the shortlist is trigram only. |
 | B05 | `line_trips(...)` to compare 111 with 112 for a large mall. |
 | B09 | `InferenceClient` for the shortlist pick (`llm_purpose = 'terminology_mapping'`). |
 | B16 | `rules.active_for(stage="step_3", type="wording_to_class", scope)` and `stage="step_5"` source or ratio rules (exact, in code). |
@@ -29,10 +31,13 @@ Pipeline stage E, steps 3 to 5. Give every land-use line a class from the manual
 1. Residents-only gym, pool, health club, lobby or community room (`residents_only`, not `open_to_public`): `is_excluded = true`, `exclusion_reason = 'residents_only_amenity'`. Residents-only gardens and landscaping: `residents_only_landscape`. A mosque or prayer hall inside another use's plot: `mosque_inside_other_use` (counted in that use's GFA). The line stays visible; its facts get outcome `excluded`.
 2. The same amenity open to the public gets its own class (below).
 
-**Step 3: class, first match wins (W §8.3, FR-CM-01)**
+**Step 3: class, first match wins (W §8.3, FR-CM-01, FR-CL-10)**
+
+Levels 1 to 4 and the exact-name check (5a) are database lookups and code, and cost no tokens. Gemini is the last resort, and only chooses from a shortlist that code builds. The order of levels 1 to 3 is fixed by FR-CL-10 (RFP correction, taught rule, dictionary, baseline): a taught rule is the engineer's own decision, so it beats the generic dictionary.
+
 1. Engineer's class on this RFP (`matched_by = 'rfp_correction'`).
 2. Active taught rule (`taught_rule`, `set_by_rule_id` and version).
-3. Dictionary: `land_use_alias` for the manual, exact `wording_normalized`, valid at `rfp.dictionary_as_of` (`dictionary`, `set_by_alias_id`).
+3. Dictionary: `land_use_alias` for the RFP's manual, exact `wording_normalized`, valid at `rfp.dictionary_as_of` (`dictionary`, `set_by_alias_id`). Seeded by this session (Dictionary seed, below) and edited in B19. Entries are per manual, so the same wording can map to a different class in Dubai and in Abu Dhabi (B19 rule 1), and the lookup always filters by `rfp.manual_id`. An entry names a base class; its zone variant is picked afterwards (rule 8).
 4. Fixed special cases in code (`workbook_baseline`, `special_case_key` set, the case named in the class value's `derivation_explanation`, AC-CM-01):
 
 | `special_case_key` | Condition | Dubai (RTA) | Abu Dhabi (ITC) |
@@ -57,8 +62,17 @@ Pipeline stage E, steps 3 to 5. Give every land-use line a class from the manual
 | `public_amenity` | Gym or club open to the public | 531 members' club, 532 single-sport centre | 632 sports club, 634 special sport centre, 631 social club |
 
    Codes and thresholds are from Rule Book Step 3, FRD E8 and, for `restaurant_ad`, the AD TG sheet Details tab. 122 is by seats and 123 by GFA, so the alternative class takes its quantity from its own ladder (Step 5). Industry with goods or services unknown goes to step 5 with only that band's two classes.
-5. **Gemini shortlist** (`workbook_baseline`, `llm_call_id` on the class value): code picks the `CLASS_SHORTLIST_SIZE` (8, range 5–10) closest base classes by trigram similarity of the wording to `class_name` and `class_description` (`ix_coefficient_class_name`), from the RFP's rate-table version, without reserved or superseded classes. Gemini gets the wording, the line's quotes and each candidate's code, name and Details description, with no tools and JSON only, and returns `{ "classCode", "fits", "reason" }`. A code outside the shortlist is rejected (metric `class_outside_shortlist_total`), retried once, then treated as no fit.
-6. **No class fits** (`fits = false`, or rejected twice): the nearest class (Gemini's pick, else the top trigram candidate), `matched_by = 'workbook_baseline_nearest'`, flag `nearest_class` naming the class used (FR-CM-05).
+5. **Baseline lookup, then Gemini on a shortlist** (`workbook_baseline`):
+   - **a. Exact class name (no call).** If the normalised wording equals the name of exactly one non-reserved, non-superseded base class in the RFP's rate-table version, that class is used, with `special_case_key = 'exact_class_name'`. The wording is normalised as B19 does it. The class names are normalised too, with their zone words removed ("Abu Dhabi City", "Al Ain City", "CBD", "Non CBD", "Others"). For example "Pharmacy" gives Dubai 831 and Abu Dhabi 831; "Marina" gives Dubai 523 and Abu Dhabi 624. Two or more matches skip to 5b.
+   - **b. Shortlist (code).** Up to `CLASS_SHORTLIST_SIZE` (8, range 5–10) base classes from the RFP's rate-table version, without reserved or superseded classes. Code merges two ranked lists by reciprocal rank fusion (k = `CLASS_SHORTLIST_RRF_K`, 60, as B17a does):
+     - trigram similarity of the wording to `class_name` and `class_description` (`ix_coefficient_class_name`);
+     - vector similarity to the `class_description` pieces B17a already stores in `search_chunk` (`source_kind = 'class_description'`, `rate_table_version_id` = the RFP's version, one piece per class, rates never included). The line text embedded is its wording plus its first quote, in one `embed` call per batch (`purpose = 'embedding'`, B09). **The classes are never embedded again here.** This catches synonyms trigrams miss ("F&B outlet" and "restaurant").
+     - If that version has no class pieces with an embedding (B17a not yet deployed, or its index not built), the shortlist is trigram only and nothing else changes. `rulebook.shortlist.vector_unavailable` is logged once per run, and no `embed` call is made.
+   - **c. One batched call** (`terminology_mapping`, no tools, JSON only, temperature 0). Lines still without a class go together, up to `CLASS_BATCH_SIZE` (10) lines per call, all of one RFP and one manual. Each line goes as `{ "lineRef", "wording", "quotes", "candidates": [{ "code", "name", "description" }] }`, where `lineRef` is a short label made by code (`L1`, `L2` …). Only each candidate's code, name and Details description are sent: **never a rate, In share, factor, parking rate, variable value or the rate sheet** (README §3, rule never to bend). The answer is `{ "answers": [{ "lineRef", "classCode", "fits", "reason" }] }`. Each answer is checked against that line's own shortlist. A code outside it, an unknown `lineRef` or a missing line is rejected (metric `class_outside_shortlist_total`). Only the rejected lines are retried once, in a smaller call, and then treated as no fit (rule 6).
+   - **d. One question, asked once.** Lines with the same wording, quotes and shortlist (for example the same use in two options) share one entry in the call and take the same answer.
+   - **e. Answers kept across jobs.** Each line's answer is stored in `ai_answer` (B11), with `purpose = 'terminology_mapping'` and `cache_key` = SHA-256 of `{NAME}@{VERSION}` plus the canonical JSON of the line's wording, quotes and shortlist (codes, names, descriptions). Every line is looked up before any call; a hit is used, and that line is not sent. The key holds the shortlist content, not the version ID. So a rate publish that changes only rates still hits, while a changed class name or description, a changed wording or a prompt version bump misses and asks again. The class value stores the answering `llm_call_id` (from `ai_answer.llm_call_id` on a hit).
+   - **f. A recalculation makes no call** (B13b, W §10.3). A line with a stored answer uses it. A line with none takes the top shortlist candidate as in rule 6, with the `nearest_class` flag and the detail "Class chosen without the AI during recalculation. Check it, or set it with Fix." This happens when its wording or shortlist changed after the last processing run.
+6. **No class fits** (`fits = false`, or rejected twice): the nearest class (Gemini's pick, else the top shortlist candidate), `matched_by = 'workbook_baseline_nearest'`, flag `nearest_class` naming the class used (FR-CM-05).
 7. Wording that cannot be read at all: no class is invented; `rate_class_id = null`, flag `missing_value` "Class not found for this use. Set it with Fix." The line is left out of the totals until mapped and the result is provisional (FRD E8 failure case, rule below).
 
 **After the class**
@@ -111,9 +125,67 @@ Pipeline stage E, steps 3 to 5. Give every land-use line a class from the manual
 - `not_in_client_table`: our line with no client line ("added by us", W §8.5), `client_line_text` empty.
 Our class and number are always our own; the client table never sets them.
 
+**Dictionary seed (FR-EX-04; README §5 BQ34).** Common wordings, synonyms and alternative names are mapped to classes before the first RFP, so level 3 answers them with no tokens. B04 (Done) seeded no dictionary, and B19 adds only editing, so this session owns the seed.
+- Command: `python -m app.seed.dictionary --file seed/dictionary/land_use_aliases.csv [--dry-run]`. Run it after `app.seed.reference` (B04) at installation and in the CI database setup. It can be run again: it creates what is missing and skips what exists.
+- File: `seed/dictionary/land_use_aliases.csv`, with columns `manual_code`, `wording`, `class_code`, `note`. A wording that applies to both manuals has one row per manual, each with that manual's own class.
+- Validation, all or nothing (any error means nothing is written; issues listed as `{ row, column, message }`):
+  - the manual exists;
+  - `class_code` is a base class number of a non-reserved, non-superseded class in the manual's published version;
+  - the wording is normalised as in B19, with no duplicate (manual, normalised wording) in the file;
+  - **a wording whose use family (B11 `use_family`) is decided by a special case in rule 4 is refused.** These families are retail, shop, mall, supermarket, hypermarket, hotel, serviced or branded residence, villa, townhouse, office, industry, bank, gym, pool, club, Abu Dhabi restaurant and café, and Abu Dhabi apartments (split by type, rule 16). A seeded entry must never cut a rule-book case short. An engineer can still add such an entry later in B19, knowingly, because FR-CL-10 puts the dictionary above the baseline.
+- Rows written: `land_use_alias` with a new `entry_key`, `version_no = 1`, `kind = 'wording'`, `business_code` `DI-001` onward in file order, `status = 'active'`, `valid_from` = seed time and `note` from the file. For an Abu Dhabi class with zone variants, `rate_class_id` is its first variant row (`-A`). Step 3 always takes `base_class_no` from it and picks the zone variant with rule 8. The natural key is (manual, `wording_normalized`, any version): an existing row, even a retired one, is skipped and never brought back (as in B04). B19's `land_use_alias_code_seq` starts after the highest seeded code.
+- One `audit_entry` per seed run (`action = 'dictionary_seeded'`, rows per manual, rows skipped).
+- **Starter content.** This is reference vocabulary, not RFP data. Codes are taken from the two TG workbooks (Weekday sheets); TrafQuest reviews the list (BQ34). "—" means no entry for that manual. Exact class names (for example "Pharmacy", "Library") need no row, because rule 5a finds them.
+
+| Wordings (one row each) | Dubai (RTA) | Abu Dhabi (ITC) |
+|---|---|---|
+| petrol station, fuel station, filling station, service station, gas station | 131 | 131 |
+| car wash | 325 | — |
+| furniture store, furniture showroom | 141 | 141 |
+| electronics store, electronics showroom | 142 | 142 |
+| car showroom, vehicle showroom, car dealership | 147 | 144 |
+| government office, government building, administrative building | 211 | 211 |
+| post office, courier office | 231 | 231 |
+| embassy, consulate | 234 | 234 |
+| nursery, child care, childcare centre, day care | 301 | 511 |
+| private school | 315 | 515 |
+| university, college, higher education institute | 321 | 521 |
+| driving school, driving institute | 323 | 523 |
+| museum | 332 | 533 |
+| art gallery, exhibition gallery | 332 | 532 |
+| jumma mosque, friday mosque | 333 | 534 |
+| local mosque | — | 535 |
+| cinema, theatre | 511 | — |
+| public park, park | 521 | 621 |
+| beach | 521 | — |
+| marina | 523 | 624 |
+| zoo | 524 | — |
+| golf course | 534 | — |
+| warehouse, storage warehouse | 613 | 713 |
+| residential apartments, residential building, apartment building | 701 | — |
+| labour camp, labour accommodation, workers accommodation | 731 | 332 |
+| staff accommodation, company accommodation | 732 | 331 |
+| hostel | — | 333 |
+| farm house | — | 324 |
+| wedding hall | — | 615 |
+| police station | — | 236 |
+| fire station | — | 237 |
+| souk | — | 117 |
+| fish market, vegetable market | — | 116 |
+| government hospital | 811 | 811 |
+| private hospital | 812 | 812 |
+| government clinic | 821 | 821 |
+| private clinic, polyclinic | 822 | 822 |
+| pharmacy | 831 | 831 |
+| bus station, bus terminal | 911 | 911 |
+| multi-storey car park, parking building | 921 | — |
+| taxi stand | — | 921 |
+
+   Class 921 is "Multi-storey Car Parking" in Dubai but "Taxi Stand" in Abu Dhabi, so the same wording must never be copied across manuals by code. The seed test checks each row's class name.
+
 ## Data
-**Reads:** `land_use_line`, `field_value`, `fact`, `coefficient`, `rate_class`, `rate_variable`, `land_use_alias`, `setting`, `rule`/`rule_version`, `rfp`.
-**Writes:** `land_use_line` (columns above), `field_value` (`line.class`, quantities) + sources + inputs, `client_tg_line`, `fact.outcome` (`excluded`), `review_item`.
+**Reads:** `land_use_line`, `field_value`, `fact`, `coefficient` (class name, description, variable and zones only: rates are read by B05, never here), `rate_class`, `rate_variable`, `land_use_alias`, `search_chunk` (`class_description` pieces, rule 5b), `ai_answer` (rule 5e), `setting`, `rule`/`rule_version`, `rfp`.
+**Writes:** `land_use_line` (columns above), `field_value` (`line.class`, quantities) + sources + inputs, `client_tg_line`, `fact.outcome` (`excluded`), `review_item`, `ai_answer` (rule 5e), `land_use_alias` (seed command only).
 
 **Migration `b12b_line_class_extras`:**
 
@@ -124,9 +196,12 @@ Our class and number are always our own; the client table never sets them.
 
 - Index `ix_land_use_line_alt_rate_class_id` on `(alt_rate_class_id)` (FK).
 - Downgrade drops the index and both columns.
-- `matched_by` keeps the DB enum: special cases and the shortlist are `workbook_baseline`, told apart by `special_case_key` and `llm_call_id`.
+- `matched_by` keeps the DB enum: special cases, the exact class name and the shortlist are `workbook_baseline`, told apart by `special_case_key` (a rule-4 key or `exact_class_name`) and `llm_call_id`.
+- No migration for `ai_answer` (B11 creates it) or `search_chunk` (B02b creates it, B17a fills it).
 
-**Config:** `CLASS_SHORTLIST_SIZE=8`.
+**Seed:** `seed/dictionary/land_use_aliases.csv` through `python -m app.seed.dictionary` (Dictionary seed above).
+
+**Config:** `CLASS_SHORTLIST_SIZE=8`, `CLASS_SHORTLIST_RRF_K=60`, `CLASS_BATCH_SIZE=10`.
 
 ## API
 None. Service functions:
@@ -135,7 +210,7 @@ None. Service functions:
 - B13b reruns from step 3 or 4 through these functions.
 
 ## Background jobs
-- Inside the pipeline job, after B12a. Each step writes in one transaction. Shortlist answers are cached in `stage_checkpoint` by line and wording hash, so a retry pays once.
+- Inside the pipeline job, after B12a. Each step writes in one transaction. Shortlist answers are kept in `ai_answer` (rule 5e), written in their own short transaction right after each call, so a retry, a late-document run and a recalculation never pay twice for the same question.
 - Progress: `current_step = 'rule_book_step_3'` / `'rule_book_step_4_5'`, `progress = { linesDone, linesTotal }`.
 - Shortlist calls retry through B09; if they still fail, the line gets the nearest class and the `nearest_class` flag, so the run continues.
 
@@ -143,20 +218,31 @@ None. Service functions:
 None of its own. Missing information is a `missing_input` flag, not an error.
 
 ## Security and audit
-- Worker only; scoped by `rfp_id`. The shortlist prompt holds wording and quotes of one RFP and reference descriptions.
+- Worker only; scoped by `rfp_id`. The shortlist prompt holds wording and quotes of one RFP and reference descriptions. It never holds a rate, share, factor or parking value, or the rate sheet (rule 5c). `ai_answer` rows are read only for their own RFP.
 - `audit_entry` per line: class and what set it (alias, rule version, special case, model, nearest), quantity with basis, ladder and rung (FRD E8 and E9 data); each missing information flag with its reason and the line left out.
 - Never logged: wordings, quotes, quantities.
 
 ## Scale and performance
-- 3 to 30 lines; 0 to 10 shortlist calls. Under 60 seconds at 50 pages. The trigram query uses `ix_coefficient_class_name`; aliases `ix_land_use_alias_manual_id_wording_normalized`.
+- 3 to 30 lines. Most are decided by levels 1 to 4 or the exact name with no call. The rest take **0 to 3 batched calls** (10 lines each) and at most 3 `embed` calls, instead of one call per line. A late-document run or recalculation asks only about lines not yet answered (rule 5e). Under 60 seconds at 50 pages.
+- Each line sends at most 8 candidates (code, name, description), a few hundred tokens, never the 73 Dubai or 162 Abu Dhabi classes and never any rate.
+- Queries: trigram on `ix_coefficient_class_name`; aliases on `ix_land_use_alias_manual_id_wording_normalized`; class pieces by `ix_search_chunk_reference` filtered by version (about 70 to 160 rows, exact cosine); answers by `uq_ai_answer_rfp_id_purpose_cache_key`.
 
 ## Observability
 - Logs: `rulebook.step3.done` (`rfp_id`, `job_id`, `request_id`, lines by `matched_by`, judgement calls, nearest), `rulebook.step45.done` (rungs used, missing information by reason, lines left out).
-- Metrics: `class_matched_total{matched_by}`, `class_outside_shortlist_total`, `plan_b_rung_total{ladder,rung}`, `missing_input_raised_total{reason}`, `client_tg_result_total{result}`.
+- Logs also: `rulebook.shortlist.vector_unavailable` (once per run), `rulebook.shortlist.calls` (lines asked, lines reused from `ai_answer`, calls, lines per call). `seed.dictionary.done` (rows per manual, skipped, issues).
+- Metrics: `class_matched_total{matched_by}` (with `special_case_key = exact_class_name` counted apart), `class_shortlist_calls_total`, `class_shortlist_lines_per_call`, `ai_answer_reuse_total{purpose,result}`, `class_outside_shortlist_total`, `plan_b_rung_total{ladder,rung}`, `missing_input_raised_total{reason}`, `client_tg_result_total{result}`.
 
 ## Tests
 - **Unit:** every row of the special-case table, both manuals; industry bands at 7,500 and 20,000; villa at 800 sqm; each ladder rung including 512,362 − 2,185 and 3,169 × 3.65; GFA ÷ 107 with the 50/40/10 split; settings change the ratios; superseded 711 → 701.
 - **Integration:** a shortlist answer outside the list is rejected and the line flagged `nearest_class` (fake `InferenceClient`); a residents-only gym is excluded but listed; each gap writes one blocking `missing_input`, leaves that line out of the totals, marks the result provisional, and the run completes with the other lines and developments calculated; Al Ain line in class 115 gets `zone_unclear` with the CBD variant as alt; a re-run keeps an engineer class.
+- **Class order and tokens** (fake `InferenceClient` that counts calls and records parts):
+  - Order: a wording with a correction, a taught rule, a dictionary entry and a special case each stops at its own level, with zero calls; "Pharmacy" is decided by the exact class name with zero calls; "podium retail" in the dictionary seed file is refused.
+  - Same wording, two manuals: "university" gives Dubai 321 and Abu Dhabi 521; the zone variant comes from rule 8, never from the alias.
+  - Shortlist: with class pieces embedded for the version, a Dubai synonym that trigrams rank below 8 ("F&B outlet") reaches the shortlist; with no pieces (B17a absent), the shortlist is trigram only, no `embed` call is made, and one `vector_unavailable` log is written.
+  - Batching: 23 unresolved lines make 3 calls (10, 10, 3); two lines with the same wording, quotes and shortlist are sent once and take the same class; one bad `lineRef` causes a retry of that line only.
+  - No rates sent: across every recorded call, no `coefficient_rate`, In share, factor or parking value of the rate-table version appears in any part (`test_no_rate_sent_to_model`).
+  - Reuse: a late-document run asks only for the new line; a rate publish that changes only rates still hits; a changed class description misses and asks; a recalculation from step 3 makes zero calls, uses stored answers, and gives a line with no stored answer the top candidate and a `nearest_class` flag.
+- **Dictionary seed:** loads on the sanitised B04 seed and writes the starter rows; a second run writes nothing; an unknown, reserved or superseded class code, a duplicate wording or a special-case family fails the whole file with nothing written; each row's class name is checked against the expected name (Dubai 921 "Multi-storey Car Parking", Abu Dhabi 921 "Taxi Stand"); a retired entry is not brought back.
 
 | AC ID | Test |
 |---|---|
@@ -179,4 +265,6 @@ Trips and levels (B05). Flag payload, trip effects, Low flags, `result.provision
 - [ ] README §7 checklist
 - [ ] No class code, threshold or ratio in code that is not in Rule Book Step 3, 5 or the TG sheets (reviewed line by line)
 - [ ] A shortlist answer outside the list is never accepted (test)
+- [ ] No rate or rate-sheet value is ever sent to the model (test); shortlist calls are batched and never repeated for an answered line (tests)
+- [ ] Dictionary seed file and command in place, run in CI setup, starter list reviewed by TrafQuest or noted open in the PR (BQ34)
 - [ ] `plan_b_ratios` keys agreed with B04's seed

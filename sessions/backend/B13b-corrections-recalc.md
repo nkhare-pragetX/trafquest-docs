@@ -57,7 +57,7 @@ One review-change service for every change an engineer makes to an RFP: a correc
 
 **2. Correction strength** (W §7.4, FR-CL-10). An engineer's value is level 1: no rule, dictionary, taught source preference or later document overwrites it. A late document that disagrees raises a `cross_doc_conflict` flag on the line, with the detail "New document says {a}. Your value is {b}." (W §7.7), and the engineer's value stays in use.
 
-**3. Recalculate from the owning step** (W §10.3). Nothing is read by the AI again (W §10.3); no `InferenceClient` call is allowed in the job (a test fakes the client and asserts zero calls).
+**3. Recalculate from the owning step** (W §10.3). Nothing is read by the AI again (W §10.3); no `InferenceClient` call is allowed in the job (a test fakes the client and asserts zero calls). The merge pair check and the class pick reuse the answers stored in `ai_answer` on earlier runs. A question with no stored answer takes its no-AI default: `unsure` for a pair (B11 rule 8), or the top shortlist candidate with a `nearest_class` flag for a class (B12b rule 5f). A recalculation for `rate_publish` moves the RFP to the new published rates before stage F (B12a rule 15a, B06b rule 10a).
 
 | Change | From | Runs |
 |---|---|---|

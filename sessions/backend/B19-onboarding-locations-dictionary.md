@@ -60,7 +60,7 @@ Let any signed-in user onboard a same-method emirate from a workbook, maintain l
 ### Dictionary (FR-AD-06, FR-EX-04, W §16.4)
 1. Entries belong to one manual. The same wording may map to different classes in different manuals. One active entry per manual and normalised wording (`ix_land_use_alias_manual_id_wording_normalized`).
 2. `kind wording` needs `classCode`. The code must exist in the manual's published version, not reserved, not superseded (Dubai 711–713, 311). The base code (`115`) or a variant (`115-A`) is allowed. `kind exclusion` has no class (residents-only gyms, pools, lobbies, W §8.3).
-3. Edit and retire with `PATCH` (FQ13) make a new version, as for exceptions. `business_code` from sequence `land_use_alias_code_seq` (`DI-001` onward).
+3. Edit and retire with `PATCH` (FQ13) make a new version, as for exceptions. `business_code` comes from sequence `land_use_alias_code_seq`, which starts after the highest code B12b's starter seed used. Seeded entries are ordinary entries here: listed, edited, retired and versioned the same way.
 4. **Conflict**: B16 returns an active wording rule for the same manual and wording with another class (or exclusion) → 409 `RULE_CONFLICT` (AC-AD-06).
 5. **Marks**: open RFPs of that manual with a `land_use_line` whose `set_by_alias_id` is a version of this entry, or whose normalised `rfp_wording` equals the wording, get `reason dictionary_change`.
 
@@ -68,20 +68,22 @@ Let any signed-in user onboard a same-method emirate from a workbook, maintain l
 **Reads:** `emirate`, `manual`, `rfp`, `land_use_line`, `rate_class`, `coefficient`, `review_item`.
 **Writes:** `emirate_onboarding`, `rate_import`, `manual`, `manual_parking_type`, `rate_table_version` and children, `study_level_scheme`, `_version`, `study_level_band`, `emirate`, `location_exception`, `land_use_alias`, `review_item`, `stored_file`, `audit_entry`.
 
+**Already in the schema (B02a, Done; do not create again).** These exist from B02a's `0001_schema_core`:
+- the enum `alias_kind` (`wording`, `exclusion`) and `land_use_alias.kind` (`NOT NULL DEFAULT 'wording'`);
+- nullable `land_use_alias.rate_class_id`, with check `ck_land_use_alias_class_for_wording` (`kind <> 'wording' OR rate_class_id IS NOT NULL`);
+- index `ix_land_use_alias_manual_id_kind` on `(manual_id, kind)`;
+- `emirate_onboarding.workbook_file_id`, `levels_file_id` and `rate_import_id`, with their FKs.
+
+Check the live schema before writing the migration. Anything above that is somehow missing is added with `IF NOT EXISTS`, never created twice. B02a's check lets an `exclusion` entry carry a class; rule 2 (no class on an exclusion) is enforced in the service and tested, with no second check.
+
 **Migration `b19_admin_reference`:**
 | Change | Detail |
 |---|---|
-| enum `alias_kind` | `wording`, `exclusion` |
-| `land_use_alias.kind` | `alias_kind NOT NULL DEFAULT 'wording'` |
-| `land_use_alias.rate_class_id` | becomes NULL-able; `ck_land_use_alias_kind_class CHECK ((kind = 'wording') = (rate_class_id IS NOT NULL))` |
-| `emirate_onboarding.workbook_file_id`, `levels_file_id` | `uuid NULL`, FK `stored_file.id` ON DELETE RESTRICT |
-| `emirate_onboarding.rate_import_id` | `uuid NULL`, FK `rate_import.id` (the check result) |
-| sequences | `location_exception_code_seq`, `land_use_alias_code_seq`, started after the highest seeded code |
-| index `ix_land_use_alias_manual_id_kind` | `(manual_id, kind) WHERE valid_to IS NULL` for the `manualId`/`kind` filter |
+| sequences | `location_exception_code_seq`, `land_use_alias_code_seq`, started after the highest seeded code (B04 exceptions, B12b dictionary) |
 
-Downgrade drops the index, sequences, columns and check, refuses if exclusion rows exist, and restores `rate_class_id NOT NULL`.
+Downgrade drops the two sequences.
 
-Other filter indexes: `ix_location_exception_manual_id_status` (`manualId`, `status`), `ix_location_exception_match_value_normalized_p` (trigram `q`), `ix_land_use_alias_wording_normalized` (trigram `q`), `ix_land_use_line_rate_class_id` and the `set_by_alias_id` join for dictionary marks (open RFPs are few). **Seed:** none (B04).
+Other filter indexes: `ix_location_exception_manual_id_status` (`manualId`, `status`), `ix_location_exception_match_value_normalized_p` (trigram `q`), `ix_land_use_alias_wording_normalized` (trigram `q`), `ix_land_use_line_rate_class_id` and the `set_by_alias_id` join for dictionary marks (open RFPs are few). **Seed:** none here. B04 seeds the location exceptions and CBD list; B12b seeds the starter dictionary (`seed/dictionary/land_use_aliases.csv`, `DI-001` onward), so `land_use_alias_code_seq` starts after the highest seeded code.
 
 ## API
 All under `/api/v1`, signed-in session required. Lists use `page`, `pageSize` and return `{ items, total, page, pageSize }`.
@@ -146,6 +148,7 @@ Tens of exceptions, a few hundred dictionary entries per manual, one onboarding 
 - Jobs log the `background_job` ID and the request ID that started them.
 
 ## Tests
+- **Seeded dictionary:** entries written by B12b's seed are listed, edited (new version), retired and marked like any other; the first entry added here gets the code after the highest seeded one.
 - **Unit:** overlap detection (equal, contains, contained, whole words only); levels-file checks (gap, overlap, open band not last); class code validation for dictionary (reserved, superseded refused); CBD list diff (insert, version, retire); sector read from a plot number (readable and unreadable).
 - **Integration:**
   - Onboarding "No" → `change_request`; rejected workbook → nothing created; valid → go-live creates manual, version 1, scheme and bands, and recalculates an invented RFP flagged `no_default_manual` once (the flag closes when Step 1 now finds the manual).

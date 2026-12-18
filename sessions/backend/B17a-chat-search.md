@@ -63,6 +63,7 @@ Give every signed-in screen a chat that answers questions and never changes data
 
 **Search (W §11.2)**
 1. Content: this RFP's documents (`rfp_id` set), and reference content with `rfp_id` null: the rule book, `coefficient.class_description` per published rates version, and active rules (`when_text`, `then_text`, scope).
+   - **Class pieces are also B12b's shortlist vectors** (B12b rule 5b). There is one piece per base class and published version, with `rate_table_version_id` and `class_code` set. The body is the class code, class name and Details description only, never a rate, share, factor or parking value. `index_reference classes` indexes every published version that has no pieces yet. It runs at installation (so B04's seeded version 1 is covered) and from B18's publish, and it skips pieces whose `content_sha256` exists. B12b reuses these embeddings and never embeds classes itself.
 2. Pieces: one table, or one section of 300 to 800 tokens. A table is never cut: a longer table stays one piece and only its first 8,192 tokens are embedded (`gemini-embedding-2` limit, W §3.2); full text covers it all. Tokens are counted as characters ÷ 4 (shortcut: estimate, use the model's counter if pieces overshoot in tests). Each piece keeps document, page or `sheet!cell` range, folder path.
 3. Query: on an RFP thread `WHERE rfp_id = :rfp OR rfp_id IS NULL`, on the general thread `WHERE rfp_id IS NULL`. The filter is applied first, in the same SQL, never after ranking. Another RFP's chunks can never be returned.
 4. Two ranked lists: cosine distance on `embedding` and `ts_rank` on `tsv` (`'simple'` configuration, so codes like `116` and plot numbers match exactly). Merge by reciprocal rank fusion (k = 60), take the best 8.
@@ -177,6 +178,7 @@ Each embedding batch writes `llm_call` (`purpose = 'embedding'`, `rfp_id` for RF
 - Messages paged oldest first; unread count rises with a question and clears on read.
 - Search on RFP A never returns RFP B's chunks, even with identical text; general thread sees reference chunks only.
 - Index job: rerun with the same key does nothing; changed document replaces its chunks; embedding failure leaves `embedding` null and full text still finds it.
+- Class pieces: `index_reference classes` on B04's seeded version 1 writes one piece per base class with `rate_table_version_id` and `class_code`, and no piece body contains a rate, share or factor of that version; a B18 publish adds pieces for the new version and leaves the old version's pieces in place for RFPs still pinned to it; B12b's shortlist query (rule 5b) finds them.
 - AI failure stores the user message as `failed` and returns 503.
 - `/` text reaches `commands.dispatch`.
 

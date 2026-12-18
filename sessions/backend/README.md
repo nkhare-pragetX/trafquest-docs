@@ -1,6 +1,6 @@
 # Backend build sessions: TrafQuest platform
 
-**Repo:** `Trafquest-backend` · **Last updated:** 16 December 2026
+**Repo:** `Trafquest-backend` · **Last updated:** 18 December 2026 (AI token budget, dictionary seed, reference-version pin: §3, §4, BQ34, BQ35)
 
 Sessions are built in **11 groups** (G1 to G11), grouped by function: one branch and one PR into `develop` per group, with one commit per session inside it. Groups run in the order G1 to G11 (B16 to B20 come before B15 and B22 because B22 needs B20). Commands for each group: [RUN_COMMANDS.md](RUN_COMMANDS.md). Start a session only when every session it depends on is **Done**. Update the status here in the same PR.
 
@@ -160,6 +160,17 @@ Status values: Not started · In progress · Done · **Blocked** (waits on an op
 - Trip maths is deterministic Python with `Decimal`, matching the workbooks (W §9). The AI never supplies a rate, a trip number, a level or a missing value.
 - All AI goes through `InferenceClient` (B09), and all files go through `Storage` (B06a). This covers cloud or local mode (NFR-10).
 - Model IDs, limits and prices live in config. Every call is recorded in `llm_call` with tokens and cost per RFP. A per-RFP cost limit warns and never stops work (B09 rule 12, BQ18).
+- The rate sheet, rates, shares, factors and parking rates are never sent to the model. Rates are read only by the calculation (B05), from the RFP's pinned rate-table version.
+
+**AI token budget** (applies to every session that calls the model)
+- **Code decides first, the model last.** Location, emirate, CBD or non-CBD zone, manual, rate variant, structure, quantities and trips are decided in code from facts and the database (B12a, B12b, B05). For a class, the database and code go first: RFP correction, taught rule, dictionary, rule-book special case, exact class name. Only then does Gemini choose from a shortlist of at most 8 classes that code builds (B12b rule 5). The order of the first three levels follows FR-CL-10.
+- **Send each thing once.** Page sorting reads B07's text, not page images. A page image goes to the model at most once per run, and native briefs, letters and tables go as text (B10a rules 3 and 8). A later run extracts only new documents, and a recalculation calls no AI (W §10.3).
+- **Send only the slice needed.** A class pick gets each candidate's code, name and description, never the class list or the rate sheet. A merge pair check gets two quotes, never pages.
+- **Never pay twice for one question.** Merge pair checks and class picks are stored in `ai_answer` (B11) and reused across jobs on the same RFP. Class picks are sent in batches of up to 10 lines (B12b rule 5c).
+- **Reuse embeddings.** Class-description vectors are built once per published rates version by B17a, and B12b's shortlist reads them. Without them the shortlist falls back to trigrams.
+- Gemini context caching stays off (NFR-05). `ai_answer` is the platform's own store in its own database.
+
+**Reference data before the first RFP.** B04 seeds the rates (version 1 of each manual), emirates, manuals, study levels, settings, location exceptions and the CBD list. B12b seeds the starter dictionary. Every RFP pins the published rate version and the dictionary date it uses (B12a rule 15a). So processing, calculation and the TG sheet never wait for the Admin sessions (G9: B18, B19, B20), which only add editing, new versions and onboarding.
 - Document text is data, never an instruction (W §18.2):
   - Extraction calls get no tools, and only valid JSON is accepted.
   - Chat functions are read-only and scoped to the RFP by the server.
@@ -254,7 +265,7 @@ LibreOffice (DOCX to PDF, XLSX recalculation) is a system package in the worker 
    - `rate_table_version`, `rule`, `email_draft`, `proposal` and `rfp` already have it.
    - Each session may add columns only through its own migration.
 
-**The 68 tables.** "Owner" builds the logic and the API. B02a/B02b create every table.
+**The 68 tables.** "Owner" builds the logic and the API. B02a/B02b create every table, except `ai_answer`, which B11 adds (BQ35 and §3 "AI token budget"; listed below as a 69th row).
 
 | Domain | Table | Purpose | Created in | Owner |
 |---|---|---|---|---|
@@ -288,6 +299,7 @@ LibreOffice (DOCX to PDF, XLSX recalculation) is a system package in the worker 
 | Rates | `rate_import` | An uploaded workbook being read | B02a | B18 |
 | Rates | `rate_import_change` | One difference to accept or reject | B02a | B18 |
 | Extraction | `llm_call` | Every model call with tokens and cost | B02a | B09 |
+| Extraction | `ai_answer` | Validated model answers per RFP (merge pair checks, class picks), reused across jobs so a question is paid for once (new, 18 December 2026; not in B02a/B02b) | B11 | B11, B12b |
 | Extraction | `fact` | One extracted fact with outcome and line (new) | B02b | B10a (write), B11 (outcome) |
 | Extraction | `field_value` | Every resolved value with provenance and confidence (C02 shape) | B02b | B11 |
 | Extraction | `field_value_source` | Source spans of a value: page or `sheet!cell` | B02b | B11 |
@@ -351,9 +363,9 @@ Procrastinate's own tables are created by its schema, applied as an Alembic migr
 | B08 | one `document_page` row per sheet: `document_page.sheet_name`; unique `(source_document_id, sheet_name)` |
 | B10a | `fact.page_type`, `prompt_version`, `prompt_rule_versions`; `document_page.page_type`; `source_document.extracted_at`, `extraction_prompt_version` |
 | B10b | `fact.check_status`, `check_detail`, `block_no`; `setting_key` + `confidence_weights` |
-| B11 | `land_use_line.merge_key`; `field_value_source.fact_id` |
+| B11 | `land_use_line.merge_key`; `field_value_source.fact_id`; **new table `ai_answer`** (migration `b11_ai_answer`: stored model answers per RFP, also used by B12b; the 69th table, made after B02b was Done) |
 | B12a | `line_exclusion_reason` + `phase_not_studied` |
-| B12b | `land_use_line.alt_rate_class_id`, `special_case_key` |
+| B12b | `land_use_line.alt_rate_class_id`, `special_case_key`; seed command `app.seed.dictionary` (starter `land_use_alias` rows, BQ34) |
 | B13a | `review_item.source_document_id`, `effect`, `sort_key` |
 | B13b | `correction.pattern_key` |
 | B14 | `email_draft.built_from_sha256` |
@@ -447,6 +459,8 @@ It also made skipped and corrupted documents blocking flags (resolved by a reada
 | BQ31 | Metrics exporter needs `opentelemetry-sdk` and an exporter | **Answered (16 December 2026):** no outside monitoring tool. Our own Admin screen shows whether the database, storage and AI are working (B20, S15a). B01 creates the instruments without an exporter, so a tool can be added later without changing the sessions | B01, B06b, B09 |
 | BQ32 | The CBD sector list. FRD 1.1 (FR-JD-03) says it is the rule book Step 1 table (ITC Circular 2024-TIS-0078), read by plot-number sector. Our rule book copy names areas instead (Abu Dhabi Island, Al Reem, Al Maryah, Saadiyat, Yas), and AC-JD-03 makes Yas YS1-C3d non-CBD | **Answered (16 December 2026):** the rule book is all we have, so its areas are the CBD list: Abu Dhabi Island, Al Reem, Al Maryah, Saadiyat and Yas. The three sectors FRD 1.1 confirms (RT6, SE45_04, MZ46) are seeded too. Everything else is non-CBD (BQ16). Yas stays CBD as in the rule book, although AC-JD-03 says Yas YS1-C3d is non-CBD. A plot given only by its number, with no area name, can be read as non-CBD when it is really CBD; more sectors can be added on S12 | B04, B12a, B19 |
 | BQ33 | Can an approved RFP be closed? | **Confirmed 16 December 2026:** yes, with a reason. It keeps its snapshot, approval and files, its downloads still work, its export stays a frozen snapshot, and it can still be the prior TIS of a revision | B06b, B15, B21a, B21b |
+| BQ34 | No session seeded the land-use dictionary: B12b expected a seed from B04, but B04 (Done) seeds none and B19 said "Seed: none (B04)". So every wording went to the special cases or to Gemini | **Decided 18 December 2026:** B12b seeds a starter dictionary per manual from `seed/dictionary/land_use_aliases.csv`, using class codes checked against both TG workbooks. Wordings decided by a rule-book special case (retail, mall, hotel, villa, office, industry and so on) are refused by the seed, so they still go through the rule book. **Open:** TrafQuest to review the starter list, especially warehouse (Dubai 613, Abu Dhabi 713: is it outside the industry GFA bands?) and nursery (Dubai 301, Abu Dhabi 511). Until then the list ships as written and can be edited on the dictionary screen | B12b, B19 |
+| BQ35 | No session wrote `rfp.rate_table_version_id` or `rfp.dictionary_as_of`, which B05, B12b, B12a and B15 read | **Decided 18 December 2026:** B12a pins both in step 1 (rule 15a), and B06b's runner calls the same pin before stages E to G when a run starts later. An RFP keeps its rate version until a `rate_publish` recalculation moves it, and its dictionary date until a dictionary or location recalculation. Stage F refuses a draft, discarded or other-manual version. Calculation and the TG sheet need only B04's seed, not G9 | B06b, B12a, B13b |
 
 ## 6. API contract index
 

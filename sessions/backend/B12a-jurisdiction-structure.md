@@ -21,7 +21,7 @@ Pipeline stage E, steps 1 and 2. Decide the emirate of the plot, the manual, the
 
 ## Inputs and outputs
 - **In:** location facts (`place.emirate`, `place.community`, `place.plot`, `place.road`, `page_type`), structure facts (`plot_ids`, `internal_roads`, `driveways_only`, `studied_phase`, `client_chosen_option`), lines from B11.
-- **Out:** `rfp` jurisdiction fields, `field_value` rows for them, `rfp_plot`, `development_signal`, final `rfp_development` and `calc_option` rows, lines moved to them, phase exclusions, flags, at most one chat question per unclear item, and the blocking `no_default_manual` flag.
+- **Out:** `rfp` jurisdiction fields, the pinned `rfp.rate_table_version_id` and `rfp.dictionary_as_of` (rule 15a), `field_value` rows for them, `rfp_plot`, `development_signal`, final `rfp_development` and `calc_option` rows, lines moved to them, phase exclusions, flags, at most one chat question per unclear item, and the blocking `no_default_manual` flag.
 
 ## Rules
 **Step 1: emirate (FR-JD-01, Rule Book Step 1)**
@@ -48,6 +48,16 @@ Pipeline stage E, steps 1 and 2. Decide the emirate of the plot, the manual, the
 13. Anything in Abu Dhabi that is not on the CBD list is `abu_dhabi_city_non_cbd` (BQ16). With a readable sector there is no flag (FR-JD-03). When `resolve_zone` can read no sector and finds no listed area (`certain = false`), use the same zone and flag `zone_unclear` on `rfp.rate_zone`, so the engineer sees that the zone was not read (AC-JD-03).
 14. Never choose a rate row by its suffix letter. B12b looks up the class variant by class plus zone through `coefficient.applies_to_zones` (W §8.1).
 15. Write `rfp.emirate_id`, `manual_id`, `authority_name`, `rate_zone`, `sector_code`, `location_text`, `jurisdiction_decided_by`, `jurisdiction_location_exception_id` or `jurisdiction_rule_id` + version, and one `field_value` each for `rfp.emirate`, `rfp.manual`, `rfp.rate_zone` (`section_no` 1), with the deciding facts as sources. An exception-decided value has `driven_by = 'derivation'` and the exception named in `derivation_explanation`; a rule-decided value has `driven_by = 'taught_rule'` and `set_by_rule_id`.
+
+**Step 1: reference versions pinned (README §3 "Data": an RFP stores the exact versions it used; FR-AD-07)**
+
+15a. `pin_reference_versions(session, rfp)` in `app/pipeline/rulebook/pin.py` runs in step 1 after the manual is known. When a run starts after step 1 (B13b recalculation from `step_2` onward, `calculation` or `flags`), the B06b runner calls it before the first of stages E, F or G (B06b rule 10a). Same pattern as B16's `rfp.rules_as_of`:
+   - `rfp.rate_table_version_id` gets the manual's **published** `rate_table_version` when it is null, when it belongs to another manual (the emirate or manual changed), or when the RFP has an open `recalc` item with reason `rate_publish` (B18). Otherwise it stays as it is, so a re-run calculates with the same rates.
+   - `rfp.dictionary_as_of` gets the run's start time when it is null, or when the RFP has an open `recalc` item with reason `dictionary_change` or `location_exception_change` (B19). Dictionary entries (B12b) and location exceptions (this session) are read as of it.
+   - A manual with no published version is treated as having no manual. This should not happen, because B04 seeds version 1 and B18 always keeps one published. The development gets rule 8's blocking `no_default_manual` flag, with the detail "No published rates for {manual}.", and no trips or level.
+   - A changed value writes one `audit_entry` with the old and new version. Approved and closed RFPs never run, so they keep their versions (FR-AD-07, AC-AD-07).
+15b. **No dependency on the Admin sessions (G9).** The rates, CBD list, location exceptions and dictionary this stage and B12b, B05 read are seeded before the first RFP: B04 seeds the rates, CBD list and exceptions, and B12b seeds the dictionary. B18 and B19 only add editing and new versions. With nothing but the seed, an RFP pins rates version 1 and gets its TG sheet.
+15c. **No AI in steps 1 and 2** (W §8.1). The emirate, manual, authority, Abu Dhabi zone (CBD or non-CBD) and structure are decided in code, from the facts and the database (`resolve_zone`, location exceptions, the CBD list, taught rules). The model's only part is reading the printed place names in stage C (B10a). No rate is read here: B05 reads rates only during calculation.
 
 **Step 2: structure and grouping (W §8.2, Rule Book Step 2, FR-DV-01, FR-MD-01, FR-MD-04)**
 16. Plots: one `rfp_plot` per distinct normalised plot number, with `sector_code` from `resolve_zone` and the source `field_value_id`.
@@ -92,7 +102,7 @@ Pipeline stage E, steps 1 and 2. Decide the emirate of the plot, the manual, the
 
 ## Data
 **Reads:** `fact`, `land_use_line`, `emirate`, `manual`, `location_exception`, CBD list (B04), `rule`/`rule_version`, `field_value` (engineer values), `rfp`.
-**Writes:** `rfp` (fields above, `lock_version` not touched: a pipeline write is not a user write), `field_value` + `field_value_source`, `rfp_plot`, `development_signal` (replaced each run), `rfp_development`, `calc_option`, `land_use_line` (`rfp_development_id`, `calc_option_id`, `line_no`, `is_excluded`, `exclusion_reason`), `fact.outcome` (`excluded`), `review_item`.
+**Writes:** `rfp` (fields above, plus `rate_table_version_id` and `dictionary_as_of` from rule 15a; `lock_version` not touched: a pipeline write is not a user write), `field_value` + `field_value_source`, `rfp_plot`, `development_signal` (replaced each run), `rfp_development`, `calc_option`, `land_use_line` (`rfp_development_id`, `calc_option_id`, `line_no`, `is_excluded`, `exclusion_reason`), `fact.outcome` (`excluded`), `review_item`.
 
 **Migration `b12a_reasons`:**
 - `review_reason` enum: add `location_exception` (W §10.1; not in README §4 item 7).
@@ -106,6 +116,7 @@ Pipeline stage E, steps 1 and 2. Decide the emirate of the plot, the manual, the
 None. Service functions:
 - `app/pipeline/rulebook/step1.py::run_step_1(ctx)` and `step2.py::run_step_2(ctx)`: stage `E`, steps `step_1` and `step_2` in the B06b runner.
 - `app/services/clarifications.py::ask(...)`: used by B12b too.
+- `app/pipeline/rulebook/pin.py::pin_reference_versions(session, rfp)`: rule 15a. Called by step 1 and by the B06b runner.
 - `run_from_step(rfp_id, step)` is B13b's; it calls these two functions.
 
 ## Background jobs
@@ -134,6 +145,9 @@ None of its own. The no default manual flag is a `missing_input` item, not an er
 
 ## Tests
 - **Unit:** evidence order (affection plan beats brief; a Dubai letterhead does not move an Abu Dhabi plot); signal decision table, every row; mixed signals; phase filter with an existing phase on the same plot; signal-set comparison.
+- **Reference versions** (rule 15a): the first run pins the manual's published rates and `dictionary_as_of`; a re-run with no recalc mark keeps both; an open `rate_publish` mark moves the RFP to the new published version, with one audit entry; a corrected emirate with another manual re-pins to that manual's version; `dictionary_change` and `location_exception_change` marks move `dictionary_as_of`; a manual with no published version raises the blocking `no_default_manual` flag; a recalculation from `calculation` still pins before stage F (with B06b).
+- **Seed only, no Admin** (`test_pipeline_runs_on_seed_without_admin`, rule 15b): with only B04's seed and B12b's dictionary seed loaded, and no B18 or B19 route or service imported, a Dubai and an Abu Dhabi RFP run from stage D to G and calculate with version 1.
+- **No AI** (rule 15c): steps 1 and 2 make zero `InferenceClient` calls (fake client asserts it).
 - **Integration:** Ajman writes one blocking `missing_input` item, nothing from steps 2 to 7, and the run completes to `flags_to_review`; onboarding the emirate recalculates the flagged RFP from step 1; RAK gets `al_ain_city_non_cbd` and the RAK scheme; separate plots give two developments with lines moved and IDs unchanged; a committed grouping survives a re-run; a changed plot structure re-flags; `clarifications.ask` called once per question key.
 
 | AC ID | Test |
@@ -163,4 +177,5 @@ Loading exceptions, the CBD list and the resolver (B04, B19). Overrides, groupin
 - [ ] README §7 checklist
 - [ ] Letterhead and address facts proven never to decide the emirate
 - [ ] Line IDs unchanged after any grouping move (test)
+- [ ] Every run leaves `rfp.rate_table_version_id` and `rfp.dictionary_as_of` set before stage F, and a seed-only installation calculates (tests)
 - [ ] Enum additions reviewed with the B02b owner
