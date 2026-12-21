@@ -119,3 +119,15 @@ Type checks and encrypted-file detection (B06a). PDF and DOCX (B07). Extraction 
 - [ ] README §7 checklist
 - [ ] `XLSX_MAX_CELLS_PER_SHEET`, `XLSX_MAX_FILE_BYTES` in `config.py` and `.env.example`
 - [ ] Sheet mapping to `document_page` (rules 1–3) written back to README §4 notes in this PR
+
+## Build notes (G4, 21 December 2026)
+- **Sheet mapping** (rules 1 to 3) is written back to README §4 ("Workbooks in `document_page`").
+- **Blocks.** `row_ref` is the row number and `col_ref` the column letter, so `{col_ref}{row_ref}` is the cell address. Each block also stores `value_type` (`number`, `text`, `date`, `datetime`, `time`, `bool`), which `read_cell` uses to return a `Decimal`, a date or a boolean from the stored text. `char_start`/`char_end` cover the value after `{address}: `.
+- **Number text.** A float is written from its shortest exact form (`0.1`, not `0.1000000000000000055`), with no exponent, trailing zeros or thousands separator; `600.0` is `600`. A date-time at midnight is written as a date.
+- **Workbook not read.** Its sheet rows are still written (hidden ones listed), with `read_state = not_read`, `status = rejected` and the reason. A file openpyxl cannot open gets no rows.
+- **Recalculated copy.** Stored as `{name} (recalculated).xlsx` in `rendition_file_id`; the original stays the download. A failed or missing sandbox leaves the cells empty, adds "Some formulas had no calculated value." to that sheet, and logs `xlsx.recalculation_failed`.
+- **Large file** (over `XLSX_MAX_FILE_BYTES`): read-only mode, no merged copies, and the note "This workbook is large, so merged headers were not copied across their columns." Charts and images are only counted in normal mode.
+- **Cell limit note** writes the number with a thousands separator: "Only the first 20,000 cells of this sheet were read."
+- **S04.** "Read: {n} sheets" now counts the sheets read (B06b's view took `page_count`), and a sheet over the cell limit is not called "too unclear to use".
+- **`read_cell` and `row_text`** take one indexed row fetch each; `sheet_cells(session, document_id, sheet_name)` returns the cells by address so B10b can keep the dict for its run.
+- **Metrics:** `tq.xlsx.sheets{result}`, `tq.xlsx.recalculations`.

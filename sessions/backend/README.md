@@ -35,7 +35,7 @@ Status values: Not started · In progress · Done · **Blocked** (waits on an op
 | 7 | [B06a Storage, upload, ZIP, documents](B06a-storage-upload.md) | `feature/be-intake` (G3) | B02a, B03 | Done |
 | 8 | [B06b Job queue, processing pipeline, progress](B06b-jobs-pipeline.md) | `feature/be-intake` (G3) | B06a | Done |
 | 9 | [B07 Read PDF and DOCX, OCR, page images](B07-read-pdf-docx-ocr.md) | `feature/be-reading` (G4) | B06b | Done |
-| 10 | [B08 Read XLSX](B08-read-xlsx.md) | `feature/be-reading` (G4) | B06b | Not started |
+| 10 | [B08 Read XLSX](B08-read-xlsx.md) | `feature/be-reading` (G4) | B06b | Done |
 | 11 | [B09 InferenceClient, Gemini, cost and retries](B09-inference-client.md) | `feature/be-extraction` (G5) | B02a | Not started |
 | 12 | [B10a Extract facts: page sort and extraction](B10a-extract-facts.md) | `feature/be-extraction` (G5) | B07, B08, B09, B02b | Not started |
 | 13 | [B10b Check facts and score confidence](B10b-check-and-score.md) | `feature/be-extraction` (G5) | B10a | Not started |
@@ -353,6 +353,8 @@ Procrastinate's own tables are created by its schema, applied as an Alembic migr
 - New enums `document_format`, `document_read_state`, `not_read_reason`, `fact_covers`, `fact_state`, `fact_outcome`, `search_source_kind`.
 - `search_chunk` has no vector index at first (exact search after the `rfp_id` filter); B17a adds HNSW if search gets slow.
 
+**Workbooks in `document_page` (B08, 21 December 2026).** A workbook has one `document_page` row per sheet, hidden sheets included, in workbook order: `page_no` is the sheet's position from 1 and `sheet_name` its name. So "page n" of a workbook means "sheet n", and `field_value_source.document_page_id` points at the sheet row while `sheet_name` and `cell_ref` give the exact cell. A sheet that was read is `native` with `text_content` the `{address}: {value}` grid and one `table_cell` block per non-empty cell (`table_ref` the sheet, `row_ref` the row number, `col_ref` the column letter, `value_type`, `merged_from` for a copied header). A sheet not read has `not_read_reason` `hidden_sheet` or `no_table` and no text or blocks. `source_document.page_count` counts every sheet; S04's "Read: {n} sheets" counts the sheets read.
+
 **Columns later sessions add through their own migrations** (each with its downgrade):
 
 | Session | Adds |
@@ -360,7 +362,7 @@ Procrastinate's own tables are created by its schema, applied as an Alembic migr
 | B06a | `source_document.replaces_document_id`; sequence `rfp_reference_seq` |
 | B06b | `job_kind` + `intake` (`ADD VALUE IF NOT EXISTS`); `uq_background_job_rfp_id_active_run` |
 | B07 | `source_document.rendition_file_id`; `document_page.tiles` |
-| B08 | one `document_page` row per sheet: `document_page.sheet_name`; unique `(source_document_id, sheet_name)` |
+| B08 | one `document_page` row per sheet: `document_page.sheet_name`, `document_page.not_read_reason` (`hidden_sheet`, `no_table`); unique `(source_document_id, sheet_name)` |
 | B10a | `fact.page_type`, `prompt_version`, `prompt_rule_versions`; `document_page.page_type`; `source_document.extracted_at`, `extraction_prompt_version` |
 | B10b | `fact.check_status`, `check_detail`, `block_no`; `setting_key` + `confidence_weights` |
 | B11 | `land_use_line.merge_key`; `field_value_source.fact_id`; **new table `ai_answer`** (migration `b11_ai_answer`: stored model answers per RFP, also used by B12b; the 69th table, made after B02b was Done) |
