@@ -40,9 +40,9 @@ Status values: Not started · In progress · Done · **Blocked** (waits on an op
 | 12 | [B10a Extract facts: page sort and extraction](B10a-extract-facts.md) | `feature/be-extraction` (G5) | B07, B08, B09, B02b | Done |
 | 13 | [B10b Check facts and score confidence](B10b-check-and-score.md) | `feature/be-extraction` (G5) | B10a | Done |
 | 14 | [B11 Merge facts into land-use lines](B11-merge-lines.md) | `feature/be-extraction` (G5) | B10b (start on hand-written facts after B02b) | Done |
-| 15 | [B12a Rule book steps 1 and 2: manual, zone, structure, grouping](B12a-jurisdiction-structure.md) | `feature/be-rule-book` (G6) | B04, B11 | Not started |
-| 16 | [B12b Rule book steps 3 to 5: class, quantity, Plan B, missing information](B12b-class-quantity.md) | `feature/be-rule-book` (G6) | B12a | Not started |
-| 17 | [B13a Flags and the review payload](B13a-flags-review.md) | `feature/be-review` (G7) | B05, B12b | Not started |
+| 15 | [B12a Rule book steps 1 and 2: manual, zone, structure, grouping](B12a-jurisdiction-structure.md) | `feature/be-rule-book` (G6) | B04, B11 | Done |
+| 16 | [B12b Rule book steps 3 to 5: class, quantity, Plan B, missing information](B12b-class-quantity.md) | `feature/be-rule-book` (G6) | B12a | Done |
+| 17 | [B13a Flags and the review payload](B13a-flags-review.md) | `feature/be-review` (G7) | B05, B12b | Done |
 | 18 | [B13b Corrections, overrides and recalculation](B13b-corrections-recalc.md) | `feature/be-review` (G7) | B13a | Not started |
 | 19 | [B14 Missing information, email drafts, client reply](B14-missing-info-emails.md) | `feature/be-review` (G7) | B13a | Not started |
 | 20 | [B15 Proceed, snapshot, TG sheet, cover email, approval, reopen](B15-snapshot-output-approval.md) | `feature/be-output-workspace` (G10) | B13b, B14 | Not started |

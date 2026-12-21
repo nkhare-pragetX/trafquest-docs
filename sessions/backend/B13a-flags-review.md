@@ -265,8 +265,19 @@ Keep and reopen are allowed in `flags_to_review` only.
 ## Out of scope
 Corrections, conflict choice and recalculation (B13b). Missing-input and document flag texts, the assumption block and emails (B14). Reading the added copy and re-running (B06a, B06b). Proceed and snapshot (B15). Chat `/source` (B17a). The flag signals themselves (B10b to B12b, B05).
 
+## As built (G7, 21 December 2026)
+- Migration 0013 adds `review_item.source_document_id` (FK, RESTRICT), `effect` (jsonb) and `sort_key` (integer), plus a unique partial index on `(source_document_id, reason)` for live items. It also widens `ck_review_item_kind_status`: a flag may now be `resolved`, `replaced` or `cleared`, and a missing item `cleared`. `ix_review_item_field_value_id_reason` now ignores `cleared` rows. The downgrade maps flag `resolved`/`replaced` to `acknowledged` and `cleared` to `superseded`, then drops the columns. `location_exception` already existed, so the enum is unchanged.
+- Raisers keep one row per subject and reason, and the rebuild groups the live rows of a subject into one card: the primary is the first reason in rule 1.3, and the others go to `reasons` and `alsoReasons`. Keep and reopen act on every member. That way a partial recalculation, where only some raisers run again, never loses a reason. A card's state is fixed if any member is fixed, else kept if any is kept, else open.
+- The rebuild (`app/services/review/flags.py`) raises the flags no earlier session raised: `low_confidence` (its own card only when the value has no other live flag), `borderline` (`field_key` `level.{developmentId}`, one per development), the document flags and `low_confidence_page` (adopting the extractor's `document.{id}` items). It also clears open flags whose value is no longer current, supersedes kept flags whose value was replaced by a document value, and marks a document flag `replaced` when a copy with `replaces_document_id` is read. `register_after_rebuild` is the hook B14 uses.
+- Stage G (`flags`) runs the rebuild after every calculation and clears open `recalc` marks.
+- `setByRule` is `{ ruleId, version }` (C02, B16 AC-RU-07). A value set by a dictionary alias has no rule link (`null`).
+- The `recalculating` blocker also covers a failed recalculation: "the recalculation failed. Try the change again."
+- The borderline effect shows the other value rounded ("about" in the swing text), for example "855 sqm".
+- The payload loads by set in a fixed number of queries; `test_review_query_count_does_not_grow_with_flags` compares two cold-session counts, before and after adding three more Low values.
+- Tests: `tests/unit/test_review_unit.py`, `tests/integration/test_review_flags.py`, `tests/acceptance/test_ac_review_flags.py`, and the invented "Example Tower" in `tests/fixtures/review.py`. The borderline governs on PM 527 (swing input: the assumed podium retail, so `soft`), and PHG 569 is above PM without governing (AC-TG-02).
+
 ## Done
-- [ ] README §7 checklist
-- [ ] Payload shape written back to S06a "API (proposed)" and C02 if a field differs
-- [ ] Every reason in rule 2 has a title test; texts in the design's wording where the design has one
-- [ ] `GET /review` query count fixed by a test
+- [x] README §7 checklist
+- [x] Payload shape written back to S06a "API (proposed)" and C02 if a field differs (no field differs; `setByRule` follows C02)
+- [x] Every reason in rule 2 has a title test; texts in the design's wording where the design has one (the B13a-raised reasons and document texts in `test_review_unit.py`; the B11 and B12 raisers test their own)
+- [x] `GET /review` query count fixed by a test
