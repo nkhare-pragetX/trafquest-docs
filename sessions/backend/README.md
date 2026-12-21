@@ -43,7 +43,7 @@ Status values: Not started · In progress · Done · **Blocked** (waits on an op
 | 15 | [B12a Rule book steps 1 and 2: manual, zone, structure, grouping](B12a-jurisdiction-structure.md) | `feature/be-rule-book` (G6) | B04, B11 | Done |
 | 16 | [B12b Rule book steps 3 to 5: class, quantity, Plan B, missing information](B12b-class-quantity.md) | `feature/be-rule-book` (G6) | B12a | Done |
 | 17 | [B13a Flags and the review payload](B13a-flags-review.md) | `feature/be-review` (G7) | B05, B12b | Done |
-| 18 | [B13b Corrections, overrides and recalculation](B13b-corrections-recalc.md) | `feature/be-review` (G7) | B13a | Not started |
+| 18 | [B13b Corrections, overrides and recalculation](B13b-corrections-recalc.md) | `feature/be-review` (G7) | B13a | Done |
 | 19 | [B14 Missing information, email drafts, client reply](B14-missing-info-emails.md) | `feature/be-review` (G7) | B13a | Not started |
 | 20 | [B15 Proceed, snapshot, TG sheet, cover email, approval, reopen](B15-snapshot-output-approval.md) | `feature/be-output-workspace` (G10) | B13b, B14 | Not started |
 | 21 | [B16 Rules store, conflicts and history](B16-rules-store.md) | `feature/be-rules-chat` (G8) | B02b, B03 | Not started |

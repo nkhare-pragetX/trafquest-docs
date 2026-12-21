@@ -177,8 +177,27 @@ The API enqueues the job and waits up to `RECALC_INLINE_WAIT_SECONDS` (default 1
 ## Out of scope
 Client reply and professional figure entry points (B14, calling this service). `/correct` and `/teach` chat handling and the rule suggestion message (B17b). Merge and split screens (frontend gap W7). Proceed (B15).
 
+## As built (G7, 21 December 2026)
+- `app/services/review/change.py` is the one service (`apply`, then `after_commit` for rule 9). Every change writes an engineer `field_value` and a `correction` row, because `correction.new_field_value_id` is required. Grouping writes `rfp.grouping`, include and exclude write `line.included`, a level decision writes `level.decision`, and a merge or split writes the new lines' quantity values. The audit entry has `decision_level = rfp_correction`.
+- The order of checks is version, then status, then an active job. A recalculation that is still queued or running gives 409 `PIPELINE_RUNNING` with "The RFP is recalculating. Try again in a moment." A 422 from a change names the field (`details: [{ field, message }]`).
+- From steps (rule 3): a change on a `client_class` (the client's own TG table) runs from `flags`, because it is not an input of our trips. A development figure runs from Step 4, because it feeds Plan B. Value parsing reads unit labels as loaded ("Sqm of GFA", "No. of Units"): a count unit needs a whole number, and an area unit gets the 1 sqm split floor.
+- `pattern_key` is built for class corrections only. Quantity-basis corrections are not a field of their own yet. The hook `rules.suggestions.on_repeated_correction(db, correction_id, count)` runs once per pattern, on the change that brings it to three RFPs. A second identical correction on the same RFP does not count again.
+- The emirate corrected on a `no_default_manual` item keeps `resolution = emirate_corrected` (`manual_forced` for the manual). Other closed missing items get the channel's resolution.
+- Correction strength in later steps:
+  - Step 2 rebuilds the developments from the engineer's `grouping_choice` when it differs from the built structure.
+  - Step 3 keeps a line the engineer included (`line.included = "true"`) and does not apply its special-case exclusion.
+  - The engine carries a level decision while the calculated band is unchanged. Otherwise it clears the decision and reopens the borderline flag.
+- Including a line that a rule had excluded restores its facts through Step 3's `restore_excluded_line`.
+- Fixes found by these tests:
+  - `move_lines` gives every line a temporary number below `_renumber`'s range before the flush, so lines from two options can join one.
+  - Stage F skips a development with no line and supersedes its working rows. Step 2 keeps such a row while an old calculation holds it.
+  - The review payload lists only developments that still hold lines.
+- The inline wait (`RECALC_INLINE_WAIT_SECONDS`, default 15, 0 to 60) polls the job every 0.1 s. The runner logs `recalc.started`, `recalc.finished` and `recalc.failed`, and records duration and failure metrics by `from_step`.
+- Fixture: the Example Tower's beach club (class 521, rated per site area) now lacks its site area (`line.site_area`), not seats. No Dubai class is rated per seat, so Step 4 would not use a seat count. Recalculating the hand-built tower from Step 4 drops its hand-made Plan B retail value, so the "no longer provisional" check runs on the real two-plot RFP (`build_two_plots`). Tests that recalculate from `merge` or Step 1 also use that RFP.
+- Tests: `tests/unit/test_review_change_unit.py`, `tests/integration/test_review_change.py`, `tests/acceptance/test_ac_review_change.py`.
+
 ## Done
-- [ ] README §7 checklist
-- [ ] Every change path goes through `review_change.apply` (one test per channel)
-- [ ] Zero AI calls in recalculation, proved by a test
-- [ ] `RECALC_INLINE_WAIT_SECONDS` in `config.py` and `.env.example`
+- [x] README §7 checklist
+- [x] Every change path goes through `review_change.apply` (one test per channel)
+- [x] Zero AI calls in recalculation, proved by a test
+- [x] `RECALC_INLINE_WAIT_SECONDS` in `config.py` and `.env.example`
