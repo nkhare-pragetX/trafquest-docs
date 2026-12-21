@@ -133,6 +133,12 @@ None of its own. Retries happen inside the call (rule 8). Callers in jobs let `I
 ## Out of scope
 The prompts themselves and their schemas (B10a, B11, B12b, B14, B17a, B17b, B22 add them here). Chat tools (B17a). Deployment health checks and the settings page (B20). OCR (B07). The test-set runs (B23). A local model (W6).
 
+## As built (G5, 21 December 2026)
+- `generate_json` returns `JsonResult(value, llm_call_id)` so callers can link facts and answers to their `llm_call` row.
+- `InferenceUnavailable` is an `AppError` (503 `AI_UNAVAILABLE`); `ModelOutputInvalid` carries the validation errors for one retry.
+- `FakeInferenceClient` replays recordings from `tests/fixtures/inference/{prompt_version}/*.json`, keyed by `contentHash` (the field is not called `key`, which gitleaks flags).
+- Not done in code: the Google Cloud budget alert and the deployment checklist items (caching, logging, grounding, abuse-logging exemption) are for the project owner at handover.
+
 ## Done
 - [ ] README §7 checklist
 - [ ] Settings in rule 5, `INFERENCE_BACKEND`, `GOOGLE_CLOUD_PROJECT`, `VERTEX_LOCATION`, `AI_*` in `config.py` and `.env.example` (no key values)

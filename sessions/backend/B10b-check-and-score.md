@@ -145,6 +145,13 @@ None of its own: a failed check is a fact status, not an error. A database error
 ## Out of scope
 Writing `field_value` and the outcome of each fact (B11). Raising the flags (`not_traceable`, `ocr_mismatch` by B11 on the value; `low_confidence` by B13a). Showing scores (C06, B13a payload). Calibration (B23).
 
+## As built (G5, 21 December 2026)
+- Tolerance settings (`MERGE_TOLERANCE_PCT`, `MERGE_TOLERANCE_MIN_SQM`) and `QUOTE_MATCH_MIN_SCORE` were added here, as the scorer's agreement part needs them.
+- Workbook facts skip check 4 (quote on page); the cell read-back replaces it.
+- On a native page, the page's own reading of the number is stored in `ocr_value`, so the `not_traceable` flag can show both.
+- Fact-level agreement is keyed on (measure, use, plot, building).
+- Audit event: UPDATE `fact`, reason `facts_checked`.
+
 ## Done
 - [ ] README §7 checklist
 - [ ] `rapidfuzz` approved and pinned

@@ -175,6 +175,13 @@ No endpoint, so no response errors. Codes stored in `background_job.error_code` 
 ## Out of scope
 Reading files and OCR (B07, B08). Quote matching, unit conversion, scores (B10b). Merging (B11). Exact taught rules (B12a, B12b). The `/processing` endpoints (B06b). The test-set harness (B23).
 
+## As built (G5, 21 December 2026)
+- Audit events use the existing actions with `reason` (`document_extracted`), because the audit action enum is append-only.
+- `current_step` stays the runner key (`extract`); the step inside it is in `progress.detail.step`.
+- The runner gained a `finish(ctx)` hook for per-document stages; B10b checks run from it once every document is extracted.
+- Attribute numbers are stored as JSON numbers (`json_numbers`), not strings, so the B10b schema check accepts them.
+- Rule hooks (`app/services/rules`) return no rules until B16.
+
 ## Done
 - [ ] README §7 checklist
 - [ ] Prompt files versioned under `prompts/v1/`; the version is stored on every fact and `llm_call`

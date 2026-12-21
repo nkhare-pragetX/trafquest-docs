@@ -36,10 +36,10 @@ Status values: Not started · In progress · Done · **Blocked** (waits on an op
 | 8 | [B06b Job queue, processing pipeline, progress](B06b-jobs-pipeline.md) | `feature/be-intake` (G3) | B06a | Done |
 | 9 | [B07 Read PDF and DOCX, OCR, page images](B07-read-pdf-docx-ocr.md) | `feature/be-reading` (G4) | B06b | Done |
 | 10 | [B08 Read XLSX](B08-read-xlsx.md) | `feature/be-reading` (G4) | B06b | Done |
-| 11 | [B09 InferenceClient, Gemini, cost and retries](B09-inference-client.md) | `feature/be-extraction` (G5) | B02a | Not started |
-| 12 | [B10a Extract facts: page sort and extraction](B10a-extract-facts.md) | `feature/be-extraction` (G5) | B07, B08, B09, B02b | Not started |
-| 13 | [B10b Check facts and score confidence](B10b-check-and-score.md) | `feature/be-extraction` (G5) | B10a | Not started |
-| 14 | [B11 Merge facts into land-use lines](B11-merge-lines.md) | `feature/be-extraction` (G5) | B10b (start on hand-written facts after B02b) | Not started |
+| 11 | [B09 InferenceClient, Gemini, cost and retries](B09-inference-client.md) | `feature/be-extraction` (G5) | B02a | Done |
+| 12 | [B10a Extract facts: page sort and extraction](B10a-extract-facts.md) | `feature/be-extraction` (G5) | B07, B08, B09, B02b | Done |
+| 13 | [B10b Check facts and score confidence](B10b-check-and-score.md) | `feature/be-extraction` (G5) | B10a | Done |
+| 14 | [B11 Merge facts into land-use lines](B11-merge-lines.md) | `feature/be-extraction` (G5) | B10b (start on hand-written facts after B02b) | Done |
 | 15 | [B12a Rule book steps 1 and 2: manual, zone, structure, grouping](B12a-jurisdiction-structure.md) | `feature/be-rule-book` (G6) | B04, B11 | Not started |
 | 16 | [B12b Rule book steps 3 to 5: class, quantity, Plan B, missing information](B12b-class-quantity.md) | `feature/be-rule-book` (G6) | B12a | Not started |
 | 17 | [B13a Flags and the review payload](B13a-flags-review.md) | `feature/be-review` (G7) | B05, B12b | Not started |

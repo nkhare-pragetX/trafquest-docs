@@ -184,6 +184,15 @@ All with hand-written facts built by code (B11 starts before B10a is done).
 ## Out of scope
 Class, quantity and Plan B (B12b). Developments and grouping (B12a). Flag payload and trip effects (B13a). Merge, split and exclude actions (B13b, W7). Chat questions about conflicts (B17a).
 
+## As built (G5, 21 December 2026)
+- Every fact becomes its own `field_value_source` with a sequential `option_index`; only the chosen one has `is_chosen`. `field_value_source.fact_id` (migration 0009) links each back.
+- Development values are keyed per plot (`development.<name>.<plot>`); unit counts split by bedrooms as `line.units.br_<n>`.
+- An engineer value gets the new sources added and a `cross_doc_conflict` flag ("New document says 700. Your value is 650."), never a new version.
+- Audit event: CREATE `land_use_line`, reason `facts_merged`, with the outcome counts.
+- `check_possible_duplicates` compares lines inside one option only: the same use in two options is not a duplicate.
+- No `assumed` values are produced in B11 (assumptions come from rules later); stated beats derived is tested.
+- Concurrent `ai_answer` inserts are covered by `ON CONFLICT DO NOTHING`; the test runs both inserts on one connection, not two workers.
+
 ## Done
 - [ ] README §7 checklist
 - [ ] W §17 test passes (one retail line, AM 486; the duplicate case gives 521)
