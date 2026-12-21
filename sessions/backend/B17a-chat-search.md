@@ -202,6 +202,20 @@ Each embedding batch writes `llm_call` (`purpose = 'embedding'`, `rfp_id` for RF
 - Grouping changes (B13b, FR-AC-05). Corrections that change values (B13b).
 - Proposal Edit with AI (B22). Streaming replies, attachments.
 
+## As built (G8, 21 December 2026; built together with B17b in one commit)
+- Modules (`app/services/chat/`): `threads.py` (threads, read state, unread, message shape, `post_system_message`), `search.py` (pieces, hybrid query, index jobs, `enqueue_reference_index`), `tools.py` (the seven read-only tools), `answers.py` (tool rounds, number guard, texts), `questions.py` (`ask_question`, answers to questions), `commands.py` (send flow and the B17b commands). Importing the package registers the B16 hooks `conflict_outcome` and `rules_changed`, the clarification asker and the two job handlers. Routes: `app/api/routes/chat.py`.
+- Migration `0017` (`b17a_chat_search`): `chat_message.sources`, `llm_purpose` + `embedding`, `job_kind` + `search_index_rfp` and `search_index_reference`, `search_chunk` + `rate_table_version_id`, `class_code`, `heading`, `content_sha256` (backfilled, then NOT NULL), `ix_search_chunk_source_document_id`, partial `ix_search_chunk_reference`. The downgrade recreates both types and re-adds the old correction check as NOT VALID.
+- Deviations (reported):
+  - `ck_correction_value_or_rule` is relaxed to allow a clarification row with no value and no rule. The B02b check required a rule, which FR-AC-04 rules out.
+  - `search_chunk` keeps the B02b names `content`, `content_tsv`, `cell_ref` and the enum value `rate_class` (this file says `body`, `tsv`, `cell_range`, `class_description`). The API `Source.kind` is still `class`.
+  - The pipeline already asks through `clarifications.ask` (B12a, B12b) with the keys `zone_unclear:emirate`, `zone_unclear:rate_zone`, `structure_unclear:grouping`, `adjoining_plots:grouping` and `judgement_class:{lineId}`. B17a registers the asker and keeps these keys; the spec keys `grouping:`, `figure:` and `class:` are also understood. Options for the narrower question come from a flag title "A or B".
+  - An unknown `/command` follows B17b (422, nothing stored), not the B17a default reply.
+  - The full-text query matches any word of the question (OR), not all words.
+  - No embedding price configured: search answers from full text alone; indexing fails the job (a configuration error must be seen).
+  - The index job runs after the run because of the per-RFP queue lock; it is enqueued by stage B's `finish`.
+- Install: `python -m app.jobs.index_reference rule_book|classes|rules` (rule book files are read from Storage under `reference/rule_book/`, Markdown or PDF).
+- Tests: `tests/unit/test_chat_unit.py`, `tests/integration/test_chat.py`, `tests/acceptance/test_ac_chat.py` (B17a ACs). The concurrent-thread test commits on its own engine and cleans up after itself. The B18 publish case of the class pieces is covered per version (a new version gets pieces, others keep theirs) but not with a second published version.
+
 ## Done
 - [ ] README §7 checklist
 - [ ] `search_chunk` columns checked against B02b; missing ones added in `b17a_chat_search`

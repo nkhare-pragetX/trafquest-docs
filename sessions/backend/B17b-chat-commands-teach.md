@@ -185,6 +185,18 @@ A model failure during drafting is not an error. The reply says so (Rule 8).
 - Applying rules during a run, and precedence: B10a, B12a, B12b.
 - Setting `correction.resulting_rule_id` after a suggestion is taught: not built.
 
+## As built (G8, 21 December 2026; built together with B17a in one commit)
+- `app/services/chat/commands.py` (parsing, `dispatch`, `/help`, `/source`, `/correct`, the three-times `suggest`), `app/services/chat/teach.py` (`preview`, `post_outcome`, `preview_of`). A refused command is rolled back to a savepoint, so nothing is stored.
+- Migration `0018` (`b17b_chat_card_and_correction_signature`): `chat_message.card`, partial `ix_correction_field_key_new_value_text`.
+- B16 changes in this PR: `hooks.Outcome.user_id` (the "Confirm" line needs its author), `store.check_head`, `errors.UnknownClassError`, `committed` also dispatches index jobs.
+- Deviations (reported):
+  - The three-times count is B13b's (`pattern_key`, distinct RFPs, once per RFP, all channels); B17b registers the handler. It skips non-class fields and an active or conflict-open `wording_to_class` rule with the same wording and class. Outside `/correct` (the review dialog) the suggestion is posted in the RFP thread as an agent message.
+  - `/correct` commits the correction before the reply (B13b dispatches the recalculation after the commit), then waits inline like `POST /corrections`; the reply is written in a second transaction.
+  - AC-CL-04: B13b already records a line value changed by `POST /corrections` with channel `chat_correct` and `driven_by = chat_correction` (`change._channel_of`), so the dialog and `/correct` do not differ by channel as this file says. Not changed here (B13b's code); the test asserts the chat side only.
+  - Conflict reply: the heading "This rule conflicts with an active rule" is `card.title`; the text is B16's outcome message.
+  - The drafted scope kind is bound by code to the thread's RFP (manual or development); the model gives no IDs.
+- Tests: `tests/unit/test_chat_unit.py`, `tests/integration/test_chat_commands.py`, `tests/acceptance/test_ac_chat.py` (B17b ACs). The C03b and C03c API sections already carried these shapes, so they were not changed.
+
 ## Done
 - [ ] README §7 checklist
 - [ ] `/learn` works the same as `/teach`
