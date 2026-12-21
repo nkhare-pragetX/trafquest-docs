@@ -179,3 +179,11 @@ Loading exceptions, the CBD list and the resolver (B04, B19). Overrides, groupin
 - [ ] Line IDs unchanged after any grouping move (test)
 - [ ] Every run leaves `rfp.rate_table_version_id` and `rfp.dictionary_as_of` set before stage F, and a seed-only installation calculates (tests)
 - [ ] Enum additions reviewed with the B02b owner
+
+## As built (G6, 21 December 2026)
+- Step 1 locks the RFP row, pins `dictionary_as_of`, decides emirate, manual and zone, then pins the rate version (rule 15a). The `manual_id` audit compares with the value from before the pin.
+- Plots are ordered by plot number with digits read as numbers (0000002 before 0000010), not by fact order, so a late document never reorders developments.
+- `line_exclusion_reason` gains `phase_not_studied` (migration 0011).
+- `rules.active_for` returns no rules until B16; tests patch it.
+- Stage F (`app/pipeline/calculate.py`) registers itself; the B06b runner calls the reference pin before stages E to G.
+- `test_pipeline_runs_on_seed_without_admin` runs a Dubai and an Abu Dhabi RFP from stage D to F on B04's seed and the dictionary seed, with no AI call and no Admin module loaded. Stage G is not built yet (B13a).

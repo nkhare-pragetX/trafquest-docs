@@ -268,3 +268,14 @@ Trips and levels (B05). Flag payload, trip effects, Low flags, `result.provision
 - [ ] No rate or rate-sheet value is ever sent to the model (test); shortlist calls are batched and never repeated for an answered line (tests)
 - [ ] Dictionary seed file and command in place, run in CI setup, starter list reviewed by TrafQuest or noted open in the PR (BQ34)
 - [ ] `plan_b_ratios` keys agreed with B04's seed
+
+## As built (G6, 21 December 2026)
+- Class order: engineer correction, taught rule, dictionary (as of `dictionary_as_of`), rule-book special case, exact class name, then the shortlist. Audit names the deciding level.
+- The shortlist is trigram only for now: `search_chunk` has no class-description `source_kind` or `rate_table_version_id`, and `LlmPurpose` has no `embedding`. Vectors are used once B17a builds them; until then one `vector_unavailable` log per run.
+- Shortlist answers are stored in `ai_answer` per question (wording, quotes, candidates) and reused; batches of up to 10 lines; a code outside the shortlist is refused and the line retried alone once.
+- Abu Dhabi restaurants: fine dining 121, casual 122, clear fast food 123; café, juice bar and drive-through flagged with both classes (W4).
+- Abu Dhabi apartments split into 311, 312 and 313 lines (`special_case_key` ending `:split`); step 3 skips split lines, so a re-run keeps three lines and asks nothing.
+- `assumption_flag` is a generated column; code sets only `quantity_basis`.
+- Migration 0012: `land_use_line.alt_rate_class_id` (FK, indexed) and `special_case_key`.
+- Dictionary seed: `seed/dictionary/land_use_aliases.csv` (98 rows), command `python -m app.seed.dictionary [--file] [--dry-run]`, all-or-nothing, run twice in CI. It refuses only generic family wordings (decided by special cases); audit CREATE with reason `dictionary_seeded`. BQ34 review still open.
+- Settings added: `class_shortlist_size` 8, `class_shortlist_rrf_k` 60, `class_batch_size` 10.
