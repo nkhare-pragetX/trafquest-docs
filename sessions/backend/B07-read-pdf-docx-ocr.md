@@ -138,3 +138,18 @@ XLSX (B08). ZIP unpacking and type checks (B06a). Page sorting and extraction (B
 - [ ] Settings `LIBREOFFICE_*`, `READ_*`, `PAGE_IMAGE_DPI`, `PAGE_TILE_DPI`, `OCR_*`, `DOCUMENTAI_*` in `config.py` and `.env.example`
 - [ ] Worker image has LibreOffice and bubblewrap; a test proves the conversion has no network
 - [ ] Document AI processor created in `eu`; proof kept for the NFR-05 checklist
+
+## Build notes (G4, 21 December 2026)
+Decisions made while building, kept here so later sessions read the same rules:
+- **OCR failure.** A document whose OCR still fails after the retries is `not_read` / `corrupt` with `status = failed` and no `rejection_reason` (the reason is the OCR error code in the `read.not_read` log). The processing screen shows it as `corrupted`, as rule 12 says.
+- **No processor configured.** Without `DOCUMENTAI_PROJECT` and `DOCUMENTAI_PROCESSOR_ID`, every OCR call fails at once (`ocr_failures{code=not_configured}`), so a scanned document is `corrupted` rather than read without OCR.
+- **No LibreOffice.** Where the sandbox is missing (any non-Linux host), a DOCX is `not_read` / `corrupt`, "The Word file could not be converted.", with an error log `read.libreoffice_unavailable`.
+- **Scanned page with a few native characters.** When a page has fewer than `READ_MIN_TEXT_CHARS` native characters and OCR returns words, the OCR words replace them (a scanner's text layer would otherwise be read twice). A page OCR returns nothing for keeps its native text.
+- **Confidence.** The page mean uses the OCR tokens kept on the page (on a mixed page, only those in image areas). A page that went to OCR but returned no tokens is `ocr` with `ocr_confidence` null and is not routed to review.
+- **Threshold read.** `ocr_page_threshold` is read once per document, and only when a page needs OCR, so native-only documents never touch the setting.
+- **Tables.** pdfplumber tables with fewer than 2 rows or 2 columns are read as text. `table_ref` is `p{page}t{n}`. The `table` block's text is rows on lines with cells joined by ` | `; each `table_cell` points into it. Native tables only: an OCR-only page has no table blocks.
+- **Extra settings** beyond the session list: `PAGE_IMAGE_MAX_PX` (2,500), `PAGE_TILE_MAX_PX` (2,048), `OCR_MAX_REQUEST_BYTES` (20 MB), `OCR_MAX_RETRIES` (3), `DOCUMENTAI_TIMEOUT_SECONDS` (120), `LIBREOFFICE_BINARY`, `LIBREOFFICE_BWRAP_BINARY`, `LIBREOFFICE_RO_BINDS` (the read-only system folders the sandbox sees).
+- **Metrics** follow the existing `tq.` names: `tq.read.pages{method}`, `tq.ocr.pages`, `tq.ocr.request.duration`, `tq.ocr.failures{code}`, `tq.read.low_confidence_pages`, `tq.libreoffice.duration`.
+- **Threads.** PDFium is not thread-safe and stage B reads documents in parallel, so every PDFium call holds one process-wide lock; OCR requests still run 4 at once.
+- **CI.** The `libreoffice` job installs LibreOffice and bubblewrap and runs `pytest -m libreoffice` with `TQ_REQUIRE_LIBREOFFICE=1`, where a skip fails the run. It also lifts Ubuntu 24.04's user-namespace limit for bubblewrap.
+- **Not done here:** the Document AI processor in `eu` and its NFR-05 proof need the Google Cloud project (docs/deployment.md has the steps).
