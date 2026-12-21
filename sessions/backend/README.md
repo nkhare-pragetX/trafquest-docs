@@ -46,7 +46,7 @@ Status values: Not started · In progress · Done · **Blocked** (waits on an op
 | 18 | [B13b Corrections, overrides and recalculation](B13b-corrections-recalc.md) | `feature/be-review` (G7) | B13a | Done |
 | 19 | [B14 Missing information, email drafts, client reply](B14-missing-info-emails.md) | `feature/be-review` (G7) | B13a | Done |
 | 20 | [B15 Proceed, snapshot, TG sheet, cover email, approval, reopen](B15-snapshot-output-approval.md) | `feature/be-output-workspace` (G10) | B13b, B14 | Not started |
-| 21 | [B16 Rules store, conflicts and history](B16-rules-store.md) | `feature/be-rules-chat` (G8) | B02b, B03 | Not started |
+| 21 | [B16 Rules store, conflicts and history](B16-rules-store.md) | `feature/be-rules-chat` (G8) | B02b, B03 | Done |
 | 22 | [B17a Chat threads, answers and search](B17a-chat-search.md) | `feature/be-rules-chat` (G8) | B13a, B09, B16 | Not started |
 | 23 | [B17b Chat commands and teach](B17b-chat-commands-teach.md) | `feature/be-rules-chat` (G8) | B17a, B13b, B16 | Not started |
 | 24 | [B18 Admin: rates draft, publish, import, lock](B18-rates-admin.md) | `feature/be-admin` (G9) | B04, B06b | Not started |

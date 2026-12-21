@@ -224,6 +224,23 @@ None. Saves apply at once. `rules_changed` asks B17a to re-index the active rule
 - Dictionary and location screens and their saves: B19 (it calls `conflicts_for_location` and `conflicts_for_wording`).
 - Archiving retired rules after a period (FRD A2 open question): not built.
 
+## As built (G8, 21 December 2026)
+- Modules (`app/services/rules/`):
+  - `types.py`: the registry of the eight types: param schemas (strict, snake_case), mode, clash family, title noun, and the matchers the pipeline runs.
+  - `invariants.py`: the four invariants, on the Then params at any depth, the When params at the top level, the Then text, and the When text for the two rule-book invariants. A harmless "rate" in a class name passes: the text check needs a number or a setter.
+  - `store.py`: draft checks, `find_conflicts`, save, edit, retire, restore and the four decisions. `lookup.py`: the pin, `exact_rules`, `soft_rules`, `read_for_draft`, `list_active`, `conflicts_for_location`, `conflicts_for_wording`. `views.py`: the read payloads. `scopes.py`: overlap, labels, `narrowOptions`.
+  - `app/services/rules/__init__.py` keeps the pipeline calls (`active_for`, `soft_rules_for`, `record_application`) and reads the store for the RFP in `Scope.rfp_id` (`rules.scope_of(rfp)` in B10a, B11, B12a, B12b). B11's `merge`/`preferred_source` maps to `step_4_5`/`preferred_quantity_source`. `record_application` counts and logs only: the application is the value's `set_by_rule_*` (rule 10).
+- A fifth hook, `preview_of(db, *, chat_message_id) -> card.draft | None`, filled by B17b. Before B17b, a confirm with `chatMessageId` is refused ("Preview the rule again before confirming."). `chat_outcome` returns the reply message ID, which a conflict save stores in `raised_message_id`.
+- `also_correct` is filled by B13b (`app/services/review/taught.py`): `start_recalculation` from the owning step (`step_1`, `step_2`, `step_3`, `step_4` for Steps 4 and 5, `flags` for Step 7), dispatched after the commit. A run already going on the RFP gives 409 `PIPELINE_RUNNING` and nothing is saved. `alsoCorrectRfpId` without `chatMessageId` is refused: the server never trusts an RFP ID alone.
+- The version window uses `clock_timestamp()`, not `now()`, for `active_from`, `active_to` and `rules_as_of`, so a pin and a save in one transaction keep their order.
+- A version stays `active` after it stops applying; `active_to` ends it. An edit, restore or replace that activates a new version closes the previous one's window.
+- An edit, retire or restore discards a pending version that is still in conflict: its open conflicts close as `narrow_new` ("Changed in chat as v{n}") and the version becomes `deleted`.
+- `keep` on a rule that was active before puts it back on its in-force version (or its last retired version); only a never-active rule becomes `deleted`.
+- `replace` while the new version still has other open conflicts answers "{old} retired. {new} v{n} still conflicts with another active rule."; `narrow` into a scope that still meets another active rule opens new conflicts on v+1 ("… narrowed, but it still conflicts with another active rule.").
+- Rule codes skip a code already taken (test fixtures insert `R-9xx`).
+- `GET /rules` `counts.conflicts` is the number of open conflicts; `status=conflict_open` lists rules whose status is Conflict open (a pending edit of an active rule shows under Open conflicts only).
+- 409 `VERSION_CONFLICT` `details` is `[{ currentVersion, rule }]`. Retire on a rule that is not active gives 422.
+
 ## Done
 - [ ] README §7 checklist
 - [ ] `rfp.rules_as_of` and the `rule_version` columns added to README §4; B10a, B12a, B12b, B13a call `exact_rules`/`soft_rules` only through this service
