@@ -162,8 +162,36 @@ None of its own. The reply match is one AI call inside the request (timeout 30 s
 ## Out of scope
 Raising the missing information signals (B12a, B12b). The provisional mark and `leftOut` in the payload (B13a). The B13b service and recalculation. Close (B21a). Onboarding an emirate and recalculating its flagged RFPs (B19). Reading an added document and re-running (B06a, B06b). Cover email (B15). Editing templates (B20).
 
+## As built (G7, 21 December 2026)
+- Modules:
+  - `app/services/review/assumptions.py`: assumption items, the missing wording, the payload block, Keep and `fee_clause_required(db, rfp_id, revision_no)`.
+  - `app/services/review/emails.py`: render, refresh, save and redraft.
+  - `app/services/review/reply.py`: the prompt `reply@1`, the match checks and the apply step.
+  - `app/services/review/clarification.py`: registers the B13a hooks (after rebuild, flag value, assumption block). The API routes and the worker's stage list import it.
+- After every rebuild, `assumptions.sync`:
+  - gives each assumed, included quantity one `assumption` item (`assumed_value`);
+  - moves a live item, open or kept, to the line's new value when a recalculation assumes the line again;
+  - marks an item `replaced` when its line is no longer assumed.
+  The missing flags get "Missing: {line} {measure}" and the S06c detail. `no_default_manual` keeps its own wording.
+- The assumption block lists the open items only: assumptions first, then missing values, in line order. Items have `state: "open"`. `valueId` is the assumed value, or the item ID for a missing value.
+- The email is rendered by code from the published template (migration 0015, invented wording):
+  - Numbering runs across both lists: missing values first, then assumptions. Each line comes from the line wording, the Plan B explanation and the ladder rung.
+  - `{rfp_name}` is the project name, else the development name. `{user_email}` is the RFP creator's email on refresh, and the engineer's on redraft.
+  - The fingerprint is a SHA-256 of the open items (kind, ID, label, value, how assumed, rung).
+- The email PUT is idempotent: the same subject and body add no version. Empty fields → 422 naming `subject` or `body`. Its audit entry holds no text.
+- Reply:
+  - The model sees only the open line quantities, assumed or missing. `no_default_manual` cannot be answered by a reply.
+  - No lock is held during the AI call. The B13b service checks the version again when it applies the values.
+  - All matches go through the new `review_change.apply_all`: one version check, one recalculation from the earliest step. A reply that only replaces an assumed quantity therefore runs from Step 6, not Step 4.
+  - The value's source is the `pasted_reply` document, page 1, with the quote (`client_stated`, chosen). Then the assumption is `confirmed_by_client` (same number) or `replaced`.
+- Every closed missing item logs `missing.resolved`. A professional figure adds to `professional_figures_total`.
+- `result.provisional` is true when any development leaves a line out, not only the governing one (found by AC-QR-03 on five plots).
+- The 4 to 7 document texts were built in B13a (`texts.DOCUMENT_TEXTS`). B14 adds their C02 `none` value (`short`, `text`).
+- Docs differ: rule 2 says a default Fix sets `driven_by='engineer_override'`, while B13b rule 1 says `chat_correction` for Fix. The B13b behaviour is kept; please confirm.
+- Tests: `tests/unit/test_missing_info_unit.py`, `tests/integration/test_missing_info.py`, `tests/acceptance/test_ac_missing_info.py`, and the fixture `build_reply_rfp` (an office assumed from a 20,000 sqm permissible GFA and a marina with no berths). The B13a Example Tower supplies the skipped and corrupted documents.
+
 ## Done
-- [ ] README §7 checklist
-- [ ] The four missing cases and `no_default_manual` covered by tests; the run completes and the result is provisional
-- [ ] No mail dependency or setting (test)
-- [ ] README §2 updated: B14 seeds the clarification email template (no needs-input template)
+- [x] README §7 checklist
+- [x] The four missing cases and `no_default_manual` covered by tests; the run completes and the result is provisional
+- [x] No mail dependency or setting (test)
+- [x] README §2 updated: B14 seeds the clarification email template (no needs-input template)

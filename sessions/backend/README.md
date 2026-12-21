@@ -44,7 +44,7 @@ Status values: Not started · In progress · Done · **Blocked** (waits on an op
 | 16 | [B12b Rule book steps 3 to 5: class, quantity, Plan B, missing information](B12b-class-quantity.md) | `feature/be-rule-book` (G6) | B12a | Done |
 | 17 | [B13a Flags and the review payload](B13a-flags-review.md) | `feature/be-review` (G7) | B05, B12b | Done |
 | 18 | [B13b Corrections, overrides and recalculation](B13b-corrections-recalc.md) | `feature/be-review` (G7) | B13a | Done |
-| 19 | [B14 Missing information, email drafts, client reply](B14-missing-info-emails.md) | `feature/be-review` (G7) | B13a | Not started |
+| 19 | [B14 Missing information, email drafts, client reply](B14-missing-info-emails.md) | `feature/be-review` (G7) | B13a | Done |
 | 20 | [B15 Proceed, snapshot, TG sheet, cover email, approval, reopen](B15-snapshot-output-approval.md) | `feature/be-output-workspace` (G10) | B13b, B14 | Not started |
 | 21 | [B16 Rules store, conflicts and history](B16-rules-store.md) | `feature/be-rules-chat` (G8) | B02b, B03 | Not started |
 | 22 | [B17a Chat threads, answers and search](B17a-chat-search.md) | `feature/be-rules-chat` (G8) | B13a, B09, B16 | Not started |
@@ -80,7 +80,7 @@ Status values: Not started · In progress · Done · **Blocked** (waits on an op
 | B21 | B21a + B21b | The audit export is a job with its own file format, used from two screens. |
 | B04 | also seeds emirates, manuals, study levels, settings defaults, the CBD list and location exceptions | B05 and B12a need this data before the Admin sessions exist. The Admin sessions add editing. |
 | B15 | also loads the TrafQuest templates as seed data | As W §19.2 says, so B15 does not wait for the B20 screens. |
-| B14 | builds missing information as flags | FRD 1.1 E9: missing information is a flag and the run never stops (FQ9). |
+| B14 | builds missing information as flags, and seeds the `clarification_email` template (v1, published; no needs-input template) | FRD 1.1 E9: missing information is a flag and the run never stops (FQ9). FRD 1.1 FR-AM-01: one clarification email per revision (BQ22, BQ26). |
 | none | B24 Deployment proposed, not written | No session owned the container images, the deploy pipeline or backup automation (BQ29). Write it when the hosting is set up. |
 
 ## 3. Conventions for every session
@@ -329,7 +329,7 @@ LibreOffice (DOCX to PDF, XLSX recalculation) is a system package in the worker 
 | Chat | `chat_message` | Messages, commands, context and actions | B02b | B17a |
 | Chat | `chat_read_state` | Unread counts | B02b | B17a |
 | Chat | `search_chunk` | Text pieces with vector and full text (new) | B02b | B17a |
-| Output | `output_template` | TG sheet, proposal and email templates | B02b | B20 (seeded in B15) |
+| Output | `output_template` | TG sheet, proposal and email templates | B02b | B20 (clarification email seeded in B14, the rest in B15) |
 | Output | `template_version` | Template versions and placeholder check | B02b | B20 |
 | Output | `email_draft` | Clarification, cover and missing-information drafts | B02b | B14 (cover: B15) |
 | Output | `generated_output` | Generated files per attempt | B02b | B15 |
