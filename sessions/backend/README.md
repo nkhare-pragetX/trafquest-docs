@@ -55,7 +55,7 @@ Status values: Not started · In progress · Done · **Blocked** (waits on an op
 | 27 | [B21a Workspace list, developments, revisions, closing](B21a-workspace-revisions.md) | `feature/be-output-workspace` (G10) | B06b, B13a | Done |
 | 28 | [B21b Audit log export](B21b-audit-export.md) | `feature/be-output-workspace` (G10) | B21a, B15 | Done |
 | 29 | [B22 Proposal: generate and edit with AI](B22-proposal-ai-edit.md) | `feature/be-output-workspace` (G10) | B09, B15, B20 | Done |
-| 30 | [B23 Test set and quality report](B23-test-set-quality.md) | `feature/be-quality` (G11) | B10a, then runs throughout | Not started. Build the harness on invented RFPs first, then run the real ones (W8 accepted for now) |
+| 30 | [B23 Test set and quality report](B23-test-set-quality.md) | `feature/be-quality` (G11) | B10a, then runs throughout | Done (invented set, 13 RFPs). Real runs wait for the set in TrafQuest's bucket; W8 written confirmation still needed before go-live |
 
 **Run in parallel:**
 - After B02a: B03, B04 and B09.

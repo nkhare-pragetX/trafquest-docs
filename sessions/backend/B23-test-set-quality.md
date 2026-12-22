@@ -19,7 +19,7 @@ A harness that runs the whole pipeline on a test set of RFPs with known answers 
 | B04 | The two TG workbooks and the published rate tables for the calculation check. |
 
 ## Inputs and outputs
-- **In:** a test-set folder. One sub-folder per RFP: `documents/` (the files, any folders inside kept as the ZIP path) and `truth.json`.
+- **In:** a test-set folder. One sub-folder per RFP: `documents/` (the files, any folders inside kept as the ZIP path), `truth.json` and, for `recorded` mode, `recorded/` (model answers in `recorded/<prompt>@<version>/`, OCR answers in `recorded/ocr/`).
 - **Out:** `report.json` and `report.md` in an output folder, and an exit code (non-zero when a target is missed). Nothing is written to the repo by a run.
 
 `truth.json` (written by an engineer, camelCase):
@@ -34,13 +34,21 @@ A harness that runs the whole pipeline on a test set of RFPs with known answers 
   "expectedConflicts": [ { "line": "Retail", "field": "line.gfa", "values": [600, 650] } ],
   "duplicateTraps": [ { "line": "Retail", "facts": 3 } ],
   "expectedBlockingFlags": [],
-  "expectedTrips": { "am": 486, "lt": 455, "pm": 452, "governing": "am", "level": "Level 1" }
+  "expectedTrips": { "am": 486, "lt": 455, "pm": 452, "governing": "am", "level": "Level 1" },
+  "lateDocuments": [], "engineerValues": []
 }
 ```
+Also allowed (added while building):
+- On a line: `quantityInDocuments`, for when the documents state a different figure from the one truth counts, such as a units rung derived from GFA. Also `attributes`, a map of `field_key` to an expected value.
+- `expectedTrips` on each development when there is more than one development. The top-level form needs exactly one development.
+- `lateDocuments`: file names under `documents/` that are uploaded after the first run ends.
+- `engineerValues` (`line`, `field`, `value`, `note`): set through the B13b change service after the first run and before the late documents.
+
+Validation errors name the location only, never the value.
 
 ## Rules
 **Running (W §18.4)**
-1. For each RFP: create it in an empty test database, upload its files, start processing, run every stage in-process, wait for the end state (`flags_to_review` or `processing_failed`), then read the results. One RFP's failure is recorded and the next one runs.
+1. For each RFP: create it in the run's throwaway database (one database per run, created from the migrations plus the reference seed, and dropped afterwards even on failure), upload its files, start processing, run every stage in-process, wait for the end state (`flags_to_review` or `processing_failed`), then read the results. One RFP's failure is recorded and the next one runs.
 2. Each run records: git commit SHA, `prompt_version` per purpose, `model_name` and `model_version` (from `llm_call`), `scorer_version`, rate-table version IDs, setting versions, mode (`recorded` or `live`), tokens and cost. These go on every per-RFP result, not only the run header (W §18.4 "save the prompt and model version with every result").
 3. A set marked `"real": true` is refused unless `QUALITY_REAL_DATA_ALLOWED=true` and the inference mode is Vertex AI `eu` with logging and caching off (README §3, W §3.2). The default is `false` in every environment.
 
@@ -60,9 +68,14 @@ Also reported, without a target: **token checks** for the AI budget (README §3)
 4. **Calibration (NFR-12):** accuracy of values per confidence band (`band_for` with the current settings). The report shows whether High meets the agreed accuracy. Until it does, scores stay `is_provisional = true` and the weights setting `confidence_weights` (B10b) is tuned from this table, never in code.
 5. **Release rule (W §12):** a prompt, model or parser change ships only when the set passes. The PR that changes a prompt version attaches the report summary (numbers only).
 
+Shortlist recall is reported for the configuration that ran. A fresh throwaway database has no class vectors, so the invented set reports the run without vectors. A run against a database that has vectors reports that configuration.
+
 **Invented test set (not blocked)**
 6. At least 12 invented RFPs, built by code in `tests/fixtures/quality/` with the B07/B10a fixture builders: the W §17 example; separate plots; a master plan with internal roads; existing plus proposed with phases; Al Ain (W1); Al Marjan Island exception; Ajman (`no_default_manual` flag, no trips for that development); a Plan B GFA rung 4 and an Abu Dhabi units rung 5; an XLSX with merged headers; a scan with an OCR mismatch; two drawing revisions; a late document against an engineer value; a residents-only gym; a podium retail judgement call. Names and plots are invented ("Example Harbour", "0000000").
-7. Each has `truth.json` and recorded model answers, so the CI run makes no network call and costs nothing.
+7. Each has `truth.json`, recorded model answers and recorded OCR answers, so the CI run makes no network call and costs nothing.
+   - OCR recordings are keyed by a hash of the inflated PDF content streams plus the page numbers, because the subset PDF gets a new date and `/ID` on every save.
+   - The harness swaps the OCR client through `override_ocr_client` (in `app/integrations/ocr`, mirroring `override_inference_client`).
+   - `python -m tests.fixtures.quality.build --out <folder> [--only K] [--record]` writes the set. `--record` regenerates the answers from a scripted model after a case changes.
 
 **Real test set (W8 accepted for now)**
 8. The 50 past RFPs are available, each with its final TG sheet (BQ9, answered). The final TG sheet is the reference: it gives the classes, quantities, trips, governing figure and level in `truth.json`. It does not say which file and page each value came from, nor which documents disagreed, so an engineer adds `source`, `expectedConflicts` and `duplicateTraps`, and checks the file before `verified` is set to true. Where the final sheet uses a value that is not in the RFP files (a later client reply, a professional figure), the engineer leaves that field out of the field-accuracy count.
@@ -82,7 +95,7 @@ None. Entry points:
 - `app/quality/metrics.py`: one pure function per metric, unit-tested.
 - `app/quality/report.py`: JSON and Markdown writers.
 
-**CI job** (added to `.github/workflows/ci.yml`): `quality-invented`, on pull requests, with the PostgreSQL 18 service container (B01), runs the invented set in `recorded` mode, uploads `report.md` and `report.json` as artifacts, and fails when a target is missed. Timeout 20 minutes. No secrets.
+**CI job** (added to `.github/workflows/ci.yml`): `quality-invented`. It runs on pull requests once the workflow trigger is turned back on; while the trigger is paused (`workflow_dispatch` only), the job follows it. It runs with the PostgreSQL 18 service container (B01), runs the invented set in `recorded` mode, uploads `report.md` and `report.json` as artifacts, and fails when a target is missed. Timeout 20 minutes. No secrets.
 
 ## Background jobs
 None in the app. The harness calls the pipeline stages in-process; it uses `background_job` only because the pipeline does. A live run on the real set is a one-off job in TrafQuest's project (rule 10).
@@ -126,8 +139,8 @@ The CLI exits 0 (all targets met), 1 (a target missed), 2 (harness error, such a
 The pipeline stages themselves (B07 to B13a). Prompt writing (B10a, B11, B12b). Confirming W8 (TrafQuest and Google).
 
 ## Done
-- [ ] README §7 checklist
+- [x] README §7 checklist
 - [ ] `quality-invented` CI job green, report uploaded as an artifact
-- [ ] Every per-RFP result carries prompt, model and scorer versions and the commit SHA
-- [ ] Real-set guard tested; no real file, truth or report in the repo
+- [x] Every per-RFP result carries prompt, model and scorer versions and the commit SHA
+- [x] Real-set guard tested; no real file, truth or report in the repo
 - [ ] Written confirmation of W8 from TrafQuest collected before go-live
