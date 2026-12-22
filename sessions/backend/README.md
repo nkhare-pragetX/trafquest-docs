@@ -45,16 +45,16 @@ Status values: Not started · In progress · Done · **Blocked** (waits on an op
 | 17 | [B13a Flags and the review payload](B13a-flags-review.md) | `feature/be-review` (G7) | B05, B12b | Done |
 | 18 | [B13b Corrections, overrides and recalculation](B13b-corrections-recalc.md) | `feature/be-review` (G7) | B13a | Done |
 | 19 | [B14 Missing information, email drafts, client reply](B14-missing-info-emails.md) | `feature/be-review` (G7) | B13a | Done |
-| 20 | [B15 Proceed, snapshot, TG sheet, cover email, approval, reopen](B15-snapshot-output-approval.md) | `feature/be-output-workspace` (G10) | B13b, B14 | Not started |
+| 20 | [B15 Proceed, snapshot, TG sheet, cover email, approval, reopen](B15-snapshot-output-approval.md) | `feature/be-output-workspace` (G10) | B13b, B14 | Done |
 | 21 | [B16 Rules store, conflicts and history](B16-rules-store.md) | `feature/be-rules-chat` (G8) | B02b, B03 | Done |
 | 22 | [B17a Chat threads, answers and search](B17a-chat-search.md) | `feature/be-rules-chat` (G8) | B13a, B09, B16 | Done |
 | 23 | [B17b Chat commands and teach](B17b-chat-commands-teach.md) | `feature/be-rules-chat` (G8) | B17a, B13b, B16 | Done |
 | 24 | [B18 Admin: rates draft, publish, import, lock](B18-rates-admin.md) | `feature/be-admin` (G9) | B04, B06b | Done |
 | 25 | [B19 Admin: onboarding, location exceptions, dictionary](B19-onboarding-locations-dictionary.md) | `feature/be-admin` (G9) | B16, B18 | Done |
 | 26 | [B20 Admin: templates, settings, deployment health](B20-templates-settings-health.md) | `feature/be-admin` (G9) | B03, B06a | Done |
-| 27 | [B21a Workspace list, developments, revisions, closing](B21a-workspace-revisions.md) | `feature/be-output-workspace` (G10) | B06b, B13a | Not started |
-| 28 | [B21b Audit log export](B21b-audit-export.md) | `feature/be-output-workspace` (G10) | B21a, B15 | Not started |
-| 29 | [B22 Proposal: generate and edit with AI](B22-proposal-ai-edit.md) | `feature/be-output-workspace` (G10) | B09, B15, B20 | Not started |
+| 27 | [B21a Workspace list, developments, revisions, closing](B21a-workspace-revisions.md) | `feature/be-output-workspace` (G10) | B06b, B13a | Done |
+| 28 | [B21b Audit log export](B21b-audit-export.md) | `feature/be-output-workspace` (G10) | B21a, B15 | Done |
+| 29 | [B22 Proposal: generate and edit with AI](B22-proposal-ai-edit.md) | `feature/be-output-workspace` (G10) | B09, B15, B20 | Done |
 | 30 | [B23 Test set and quality report](B23-test-set-quality.md) | `feature/be-quality` (G11) | B10a, then runs throughout | Not started. Build the harness on invented RFPs first, then run the real ones (W8 accepted for now) |
 
 **Run in parallel:**
@@ -79,7 +79,7 @@ Status values: Not started · In progress · Done · **Blocked** (waits on an op
 | B17 | B17a + B17b | Answers and search (read-only) are separate from commands that write (`/correct`, `/teach`). |
 | B21 | B21a + B21b | The audit export is a job with its own file format, used from two screens. |
 | B04 | also seeds emirates, manuals, study levels, settings defaults, the CBD list and location exceptions | B05 and B12a need this data before the Admin sessions exist. The Admin sessions add editing. |
-| B15 | also loads the TrafQuest templates as seed data | As W §19.2 says, so B15 does not wait for the B20 screens. |
+| B15 | also loads the TrafQuest templates as seed data: the TG sheet and cover email templates (B14 seeds the clarification email) | As W §19.2 says, so B15 does not wait for the B20 screens. |
 | B14 | builds missing information as flags, and seeds the `clarification_email` template (v1, published; no needs-input template) | FRD 1.1 E9: missing information is a flag and the run never stops (FQ9). FRD 1.1 FR-AM-01: one clarification email per revision (BQ22, BQ26). |
 | none | B24 Deployment proposed, not written | No session owned the container images, the deploy pipeline or backup automation (BQ29). Write it when the hosting is set up. |
 

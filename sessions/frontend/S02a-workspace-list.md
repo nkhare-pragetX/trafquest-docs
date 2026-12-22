@@ -50,7 +50,7 @@ The home screen after sign-in: every RFP in one table with its status and one cl
 |---|---|---|
 | GET | `/rfps?status=&q=&page=&pageSize=` | Rows `{ id, reference, name, development, status, governing: { trips, period } \| null, level \| null, openFlags \| null }` and counts per status. Filter by `status`, one of the eight FRD 1.1 values (`uploaded`, `processing`, `processing_failed`, `flags_to_review`, `generate_proposal`, `approval_required`, `approved`, `closed`), which map 1:1 to the design labels. There is no `stage` field (FQ8, B21a) |
 | POST | `/rfps/{id}/processing/retry` | Retry processing |
-| POST | `/rfps/{id}/audit-log/export` | One file; the server picks snapshot or working copy from the status. Backend change (backend README §5–§6): returns 202 `{ exportId }`; poll `GET /exports/{exportId}` until `ready`, then download `GET /exports/{exportId}/file` (BQ5, B21b). Show "Preparing…" on the menu item meanwhile |
+| POST | `/rfps/{id}/audit-log/export` | One file; the server picks snapshot or working copy from the status. Backend change (backend README §5–§6): returns 202 `{ exportId, jobId }`; poll `GET /exports/{exportId}` until `ready`, then download `GET /exports/{exportId}/file` (BQ5, B21b). Show "Preparing…" on the menu item meanwhile |
 | POST | `/rfps/audit-logs/export` | `{ rfpIds }` → one zip. Same job flow as above (BQ5) |
 
 **Backend contract (backend README §6):** Rows also carry `development { id, name }`, `emirate`, `revision` and `exportLabel` (`frozen_snapshot` or `working_copy`). Use `exportLabel` for the export note: a closed RFP that was never approved exports as a working copy (BQ28). Backend: B21a, B21b.

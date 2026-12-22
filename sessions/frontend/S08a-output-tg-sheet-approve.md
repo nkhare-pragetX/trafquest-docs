@@ -46,7 +46,7 @@ Engineers check the TG sheet row by row against its sources, fill the fields the
 | POST | `/rfps/{id}/output/reopen` | `{ baseVersion }` → new revision |
 | POST | `/rfps/{id}/output/retry` | `{ baseVersion }` → 202; retry a failed TG sheet or cover email generation (B15) |
 | GET | `/rfps/{id}/output/files/{kind}` | Download `tg-sheet`, `proposal`, `cover-email` (after approval) |
-| POST | `/rfps/{id}/audit-log/export` | Export audit log (shared with S02a). Backend change (backend README §5–§6): 202 `{ exportId }`, then `GET /exports/{exportId}` and `/file` (BQ5, B21b) |
+| POST | `/rfps/{id}/audit-log/export` | Export audit log (shared with S02a). Sends `{ origin: "output" }`. Backend change (backend README §5–§6): 202 `{ exportId, jobId }`, then `GET /exports/{exportId}` and `/file` (BQ5, B21b) |
 
 **Backend contract (backend README §6):** `tgSheet.sheets[]` holds one table per development (BQ21). There is no fee field for now (BQ24, 16 December 2026): approval needs only Analyst and Client contact name, and a fee placeholder is left blank for the engineer to fill in the downloaded Word file. The `rtaTisNo` label follows `header.authority` (RTA or ITC). PATCH fields returns `version`. Generation progress and failure are in `generation: { status, steps, attempt, maxAttempts, error }` on this payload (FQ11); a failed generation is not a status, the RFP stays `generate_proposal`. There is no `/generation` endpoint. Backend: B15.
 

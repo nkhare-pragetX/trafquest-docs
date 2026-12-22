@@ -84,7 +84,7 @@ No new columns. Indexes used: `ix_export_job_created_by_created_at` (who exporte
 ## Background jobs
 **Audit export** (`background_job.kind='audit_export'`):
 - Trigger: either `POST` above.
-- Idempotency key: `audit_export:{user_id}:{sha256 of the sorted RFP IDs and their lock_version}`. A double click while the first is running returns the same `exportId`.
+- Idempotency key: `audit_export:{sha256 of the user ID, the kind, and the sorted RFP IDs with their lock_version}` (the user is inside the digest so the key fits `idempotency_key`, 100 characters). After a failed run the next request adds `:{n}`. A double click while the first is running returns the same `exportId`.
 - Steps (`current_step`): `collect`, `write`, `store`; `progress` `{ "done": 3, "total": 12 }` (RFPs written).
 - Each RFP file is built in memory and the whole result stored once; a retry rebuilds from the start (exports are cheap and read-only). 3 attempts, waits 5 s then 30 s.
 - Failure: `export_job.status='failed'`, `error` "The audit log could not be prepared. Try again." The user starts a new export.

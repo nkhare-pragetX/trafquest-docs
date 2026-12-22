@@ -27,8 +27,8 @@ Engineers improve the proposal wording by asking the AI in a side panel, see eac
 ## API (proposed)
 | Method | Path | Use |
 |---|---|---|
-| POST | `/rfps/{id}/output/proposal/edits` | `{ instruction, baseVersion }` → `{ reply, changedSection?, sections }` or 422 `NUMBER_CHANGE_REFUSED` with the reply |
-| POST | `/rfps/{id}/output/proposal/edits/{editId}/undo` | Undo |
+| POST | `/rfps/{id}/output/proposal/edits` | `{ instruction, baseVersion }` → `{ reply, editId, changedSection, sections, lockVersion }` (`editId` and `changedSection` are null when the model gave no usable answer) or 422 `NUMBER_CHANGE_REFUSED` with the reply and `details: [{ editId, refusalCode }]` |
+| POST | `/rfps/{id}/output/proposal/edits/{editId}/undo` | Undo → `{ message, sections, lockVersion }` |
 | GET | `/rfps/{id}/output/proposal/edits` | Messages, suggestions and edit history |
 
 **Backend contract (backend README §6):** Edits send `baseVersion` = `proposal.lockVersion`. `GET …/edits` returns `{ messages, suggestions, edits }`. A model failure is a 200 reply, not an error. Backend: B22.

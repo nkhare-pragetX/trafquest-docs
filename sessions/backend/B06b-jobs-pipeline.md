@@ -80,6 +80,7 @@ New dependency (approval first): `procrastinate` (psycopg 3 connector).
 | `flags_to_review` | `generate_proposal` | B15 Proceed to output (snapshot, TG sheet, cover email) |
 | `generate_proposal` | `approval_required` | B15 (proposal generated) |
 | `approval_required` | `approved` | B15 approve (required fields complete) |
+| `approval_required` | `generate_proposal` | B22 Change template: a new generation replaces the ready proposal (B22 rule 3) |
 | `generate_proposal`, `approval_required`, `approved` | `flags_to_review` | B15 reopen (next revision) |
 | any status except `closed` | `closed` | B21a Close as not quotable, reason required (allowed from `uploaded`, BQ27, and from `approved`, BQ33) |
 
