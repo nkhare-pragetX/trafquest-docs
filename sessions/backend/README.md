@@ -49,9 +49,9 @@ Status values: Not started · In progress · Done · **Blocked** (waits on an op
 | 21 | [B16 Rules store, conflicts and history](B16-rules-store.md) | `feature/be-rules-chat` (G8) | B02b, B03 | Done |
 | 22 | [B17a Chat threads, answers and search](B17a-chat-search.md) | `feature/be-rules-chat` (G8) | B13a, B09, B16 | Done |
 | 23 | [B17b Chat commands and teach](B17b-chat-commands-teach.md) | `feature/be-rules-chat` (G8) | B17a, B13b, B16 | Done |
-| 24 | [B18 Admin: rates draft, publish, import, lock](B18-rates-admin.md) | `feature/be-admin` (G9) | B04, B06b | Not started |
-| 25 | [B19 Admin: onboarding, location exceptions, dictionary](B19-onboarding-locations-dictionary.md) | `feature/be-admin` (G9) | B16, B18 | Not started |
-| 26 | [B20 Admin: templates, settings, deployment health](B20-templates-settings-health.md) | `feature/be-admin` (G9) | B03, B06a | Not started |
+| 24 | [B18 Admin: rates draft, publish, import, lock](B18-rates-admin.md) | `feature/be-admin` (G9) | B04, B06b | Done |
+| 25 | [B19 Admin: onboarding, location exceptions, dictionary](B19-onboarding-locations-dictionary.md) | `feature/be-admin` (G9) | B16, B18 | Done |
+| 26 | [B20 Admin: templates, settings, deployment health](B20-templates-settings-health.md) | `feature/be-admin` (G9) | B03, B06a | Done |
 | 27 | [B21a Workspace list, developments, revisions, closing](B21a-workspace-revisions.md) | `feature/be-output-workspace` (G10) | B06b, B13a | Not started |
 | 28 | [B21b Audit log export](B21b-audit-export.md) | `feature/be-output-workspace` (G10) | B21a, B15 | Not started |
 | 29 | [B22 Proposal: generate and edit with AI](B22-proposal-ai-edit.md) | `feature/be-output-workspace` (G10) | B09, B15, B20 | Not started |
